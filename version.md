@@ -4,6 +4,13 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.30.1] - 2026-12-01
+
+### 🔄 Alterado (Changed)
+- **Férias de 15 dias exigem o outro mês**: ao escolher 15 dias, o formulário pede o mês dos outros 15 dias (obrigatório e diferente do primeiro). São gravados dois lançamentos ligados por `pairId`; editar ou excluir um atualiza os dois, e o total do colaborador soma 30.
+
+---
+
 ## [v4.30.0] - 2026-12-01
 
 ### 🚀 Novas Funcionalidades (Added)

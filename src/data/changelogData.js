@@ -1,13 +1,29 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.30.0';
+export const CURRENT_VERSION = 'v4.30.1';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.30.0',
+    version: 'v4.30.1',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.30.1: férias de 15 dias agora exigem informar o mês dos outros 15 dias.',
+    items: [
+      {
+        icon: CalendarDays,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Férias de 15 dias em dois meses',
+        category: 'Escalas',
+        description: 'Ao marcar 15 dias, é obrigatório informar o outro mês dos 15 dias restantes. Os dois períodos aparecem na escala e somam 30 dias.'
+      }
+    ]
+  },
+  {
+    version: 'v4.30.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.30.0: leitores da Qualidade fora das listas da operação e escala de férias por mês.',
     items: [
       {

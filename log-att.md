@@ -4,6 +4,15 @@ Este arquivo é um registro contínuo e mandatório de todas as adições, alter
 
 ---
 
+## [01/12/2026] — Versão v4.30.1 (Férias de 15 dias exigem o outro mês)
+
+| Ação | Arquivo | Descrição da Alteração |
+| :--- | :--- | :--- |
+| **Alterado** | `package.json` / `package-lock.json` | Versão `4.30.0` para `4.30.1`. |
+| **Alterado** | `src/pages/VacationSchedule.jsx` | Campo obrigatório do outro mês com 15 dias; salvar e excluir tratam o par. |
+| **Alterado** | `src/data/changelogData.js` / `version.md` / `log-att.md` | Registro da versão. |
+
+
 ## [01/12/2026] — Versão v4.30.0 (Leitores da Qualidade fora das listas e férias por mês)
 
 | Ação | Arquivo | Descrição da Alteração |

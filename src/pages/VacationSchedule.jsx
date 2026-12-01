@@ -45,12 +45,15 @@ const VIEWS = [
 // ───────────────────────── Modal de período (edição ou detalhe) ─────────────────────────
 function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDelete, onClose }) {
     const isEditing = Boolean(initial.id);
+    // Férias de 15 dias vêm em par: o outro mês (outros 15 dias) é um segundo lançamento ligado por pairId
+    const partner = initial.pairId ? entries.find((e) => e.pairId === initial.pairId && e.id !== initial.id) : null;
     const [form, setForm] = useState({
         id: initial.id || null,
         colabId: initial.colabId || '',
         month: entryMonth(initial) ?? '',
         // Registros antigos (com datas): arredonda para a duração mais próxima
         days: initial.id ? (entryDays(initial) <= 15 ? 15 : 30) : '',
+        otherMonth: partner ? (entryMonth(partner) ?? '') : '',
         status: initial.status || 'planejada',
         notes: initial.notes || '',
     });
@@ -65,38 +68,52 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
     const person = people.find((p) => p.id === form.colabId);
     const hasPeriod = form.month !== '' && form.days !== '';
     const range = hasPeriod ? monthEntryRange(Number(form.month), Number(form.days)) : { start: '', end: '' };
+    const isHalf = form.days !== '' && Number(form.days) === 15;
+    const hasOther = form.otherMonth !== '';
+    const otherRange = isHalf && hasOther ? monthEntryRange(Number(form.otherMonth), 15) : null;
     const days = hasPeriod ? Number(form.days) : 0;
-    const errors = readOnly ? [] : validateEntry({ ...form, ...range, colabName: person?.name, shift: person?.shift }, entries);
+    // Lançamentos deste par (o atual e o outro mês) saem da validação, pois serão substituídos
+    const replacedIds = new Set([initial.id, partner?.id].filter(Boolean));
+    const rest = entries.filter((e) => !replacedIds.has(e.id));
+    const base = { colabId: form.colabId, colabName: person?.name, shift: person?.shift };
+    const errors = [];
+    if (!readOnly) {
+        errors.push(...validateEntry({ ...base, ...range }, rest));
+        if (isHalf) {
+            if (!hasOther) errors.push('Informe o outro mês para os 15 dias restantes.');
+            else if (Number(form.otherMonth) === Number(form.month)) errors.push('O outro mês precisa ser diferente do primeiro.');
+            else errors.push(...validateEntry({ ...base, ...otherRange }, rest));
+        }
+    }
     // Só mostra os erros depois que mês e duração foram escolhidos (formulário vazio não "grita")
-    const shownErrors = hasPeriod ? errors : [];
+    const shownErrors = hasPeriod && !(isHalf && !hasOther && !form.colabId) ? [...new Set(errors)] : [];
 
-    // Prévia: total do colaborador e conflito de turno ao salvar este período
-    const others = entries.filter((e) => e.id !== form.id && e.colabId === form.colabId);
-    const totalAfter = others.reduce((s, e) => s + entryDays(e), 0) + days;
-    const candidate = { id: form.id || '__new', colabId: form.colabId, colabName: person?.name, shift: person?.shift, start: range.start, end: range.end };
+    // Prévia: total do colaborador e conflito de turno ao salvar
+    const totalAfter = rest.filter((e) => e.colabId === form.colabId).reduce((s, e) => s + entryDays(e), 0) + (isHalf ? (hasOther ? 30 : 15) : days);
+    const candidates = [{ id: '__a', ...base, ...range }, ...(otherRange ? [{ id: '__b', ...base, ...otherRange }] : [])];
     const conflictNames = useMemo(() => {
         if (errors.length || !person) return [];
-        return shiftConflicts([...entries.filter((e) => e.id !== form.id), candidate], 2)
-            .filter((c) => c.names.includes(person.name) && periodsOverlap(c, candidate))
+        return shiftConflicts([...rest, ...candidates], 2)
+            .filter((c) => c.names.includes(person.name) && candidates.some((cd) => periodsOverlap(c, cd)))
             .map((c) => `${c.names.filter((n) => n !== person.name).join(', ')} (${formatShortBR(c.start)}–${formatShortBR(c.end)})`);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [entries, form.month, form.days, form.colabId, errors.length]);
+    }, [entries, form.month, form.days, form.otherMonth, form.colabId, errors.length]);
 
     const submit = (e) => {
         e.preventDefault();
         if (readOnly || errors.length || !hasPeriod) return;
-        onSave({
-            id: form.id || newEntryId(),
+        const common = {
             colabId: form.colabId,
             colabName: person?.name || initial.colabName || '',
             shift: person?.shift || initial.shift || '',
-            month: Number(form.month),
-            days: Number(form.days),
-            start: range.start,
-            end: range.end,
             status: form.status,
             notes: form.notes.trim(),
-        });
+        };
+        const pairId = isHalf ? (initial.pairId || newEntryId()) : null;
+        const first = { ...common, id: initial.id || newEntryId(), month: Number(form.month), days: Number(form.days), ...range, ...(pairId ? { pairId } : {}) };
+        const list = [first];
+        if (isHalf) list.push({ ...common, id: partner?.id || newEntryId(), month: Number(form.otherMonth), days: 15, ...otherRange, pairId });
+        onSave(list, [...replacedIds]);
     };
 
     const input = 'w-full px-3 py-2.5 bg-surface border border-subtle rounded-xl text-sm text-primary-hub outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500 disabled:opacity-70';
@@ -140,6 +157,16 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
                         </div>
                     </div>
 
+                    {isHalf && (
+                        <div>
+                            <label htmlFor="vac-other-month" className="block text-[11px] font-bold uppercase tracking-wider text-secondary-hub mb-1">Mês dos outros 15 dias</label>
+                            <select id="vac-other-month" value={form.otherMonth} onChange={set('otherMonth')} disabled={readOnly} className={input}>
+                                <option value="">Selecione…</option>
+                                {MONTH_NAMES.map((m, i) => i !== Number(form.month) && <option key={m} value={i}>{m}</option>)}
+                            </select>
+                            <p className="text-[11px] text-muted-hub mt-1">Obrigatório: férias de 15 dias precisam informar onde ficam os outros 15.</p>
+                        </div>
+                    )}
                     <div>
                         <label htmlFor="vac-status" className="block text-[11px] font-bold uppercase tracking-wider text-secondary-hub mb-1">Situação</label>
                         <select id="vac-status" value={form.status} onChange={set('status')} disabled={readOnly} className={input}>
@@ -153,8 +180,8 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
 
                     {days > 0 && (
                         <div className="rounded-xl border border-subtle bg-subtle px-3 py-2.5 text-xs flex items-center justify-between gap-3">
-                            <span className="font-semibold text-primary-hub">{MONTH_NAMES[Number(form.month)]} de {VACATION_YEAR}</span>
-                            <span className="font-mono font-bold">{days} dias</span>
+                            <span className="font-semibold text-primary-hub">{MONTH_NAMES[Number(form.month)]}{isHalf && hasOther ? ` + ${MONTH_NAMES[Number(form.otherMonth)]}` : ''} de {VACATION_YEAR}</span>
+                            <span className="font-mono font-bold">{isHalf && hasOther ? '15 + 15 dias' : `${days} dias`}</span>
                         </div>
                     )}
                     {!readOnly && form.colabId && days > 0 && (
@@ -175,7 +202,7 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
 
                     <div className="flex items-center gap-2 pt-1">
                         {!readOnly && isEditing && (
-                            <button type="button" onClick={() => onDelete(form.id)} disabled={saving} className="p-2.5 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50" title="Excluir período" aria-label="Excluir período">
+                            <button type="button" onClick={() => onDelete([...replacedIds])} disabled={saving} className="p-2.5 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50" title="Excluir período" aria-label="Excluir período">
                                 <Trash2 className="w-4 h-4" />
                             </button>
                         )}
@@ -278,14 +305,17 @@ export default function VacationSchedule({ readOnly = true }) {
         }
     };
 
-    const handleSave = async (entry) => {
-        const exists = entries.some((e) => e.id === entry.id);
-        const next = exists ? entries.map((e) => (e.id === entry.id ? entry : e)) : [...entries, entry];
-        if (await persist(next, exists ? 'Período atualizado.' : 'Período adicionado.')) setModal(null);
+    // Salva substituindo os lançamentos `removeIds` (o editado e, nas férias de 15 dias, o outro mês)
+    const handleSave = async (list, removeIds = []) => {
+        const drop = new Set(removeIds);
+        const kept = entries.filter((e) => !drop.has(e.id));
+        const exists = removeIds.length > 0;
+        if (await persist([...kept, ...list], exists ? 'Período atualizado.' : 'Período adicionado.')) setModal(null);
     };
 
-    const handleDelete = async (id) => {
-        if (await persist(entries.filter((e) => e.id !== id), 'Período removido.')) setModal(null);
+    const handleDelete = async (ids) => {
+        const drop = new Set(ids);
+        if (await persist(entries.filter((e) => !drop.has(e.id)), 'Período removido.')) setModal(null);
     };
 
     const openEntry = (entry) => setModal({ initial: entry });
