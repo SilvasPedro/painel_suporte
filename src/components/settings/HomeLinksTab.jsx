@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Compass, Plus, Pencil, Trash2, Check, X, Loader2, FolderPlus, ExternalLink } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Compass, Plus, Pencil, Trash2, Check, X, Loader2, FolderPlus, ExternalLink, Search } from 'lucide-react';
 import { subscribeHomeLinks, saveHomeLinks } from '../../services/homeLinks';
 import {
     ICON_CATALOG, MAX_LINKS, MAX_CATEGORIES, MAX_NAME, MAX_CATEGORY,
@@ -13,6 +13,19 @@ const EMPTY_FORM = { id: null, name: '', url: '', categoryId: '', iconMode: 'aut
 
 const inputCls = 'w-full bg-subtle border border-subtle rounded-xl px-3 py-2 text-sm text-primary-hub placeholder:text-secondary-hub focus:outline-none focus:ring-2 focus:ring-rose-500/40 disabled:opacity-60';
 const labelCls = 'block text-xs font-semibold text-secondary-hub mb-1';
+
+/** Rola até o topo o primeiro contêiner com barra de rolagem acima do elemento (e a janela, se for o caso). */
+const scrollToTop = (el) => {
+    let node = el?.parentElement;
+    while (node && node !== document.body) {
+        const { overflowY } = getComputedStyle(node);
+        if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
+            node.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        node = node.parentElement;
+    }
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
+};
 
 const formToIcon = (f) => {
     if (f.iconMode === 'lucide') return `lucide:${f.iconLucide}`;
@@ -37,6 +50,9 @@ export const HomeLinksTab = () => {
     const [newCategory, setNewCategory] = useState('');
     const [editingCategory, setEditingCategory] = useState(null); // { id, name }
     const [form, setForm] = useState(EMPTY_FORM);
+    const [search, setSearch] = useState('');
+    const rootRef = useRef(null);
+    const nameInputRef = useRef(null);
 
     useEffect(() => {
         const unsubscribe = subscribeHomeLinks((fresh) => {
@@ -128,6 +144,22 @@ export const HomeLinksTab = () => {
         await persist({ ...data, links: data.links.filter(l => l.id !== link.id) }, `"${link.name}" removido.`);
     };
 
+    // Ao editar, volta ao topo da tela e leva o cursor ao nome do serviço
+    const handleEditLink = (link) => {
+        setForm(linkToForm(link));
+        scrollToTop(rootRef.current);
+        setTimeout(() => nameInputRef.current?.focus({ preventScroll: true }), 250);
+    };
+
+    const filteredLinks = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        if (!q) return data.links;
+        const catName = (id) => data.categories.find(c => c.id === id)?.name || 'Outros';
+        return data.links.filter(l =>
+            l.name.toLowerCase().includes(q) || l.url.toLowerCase().includes(q) || catName(l.categoryId).toLowerCase().includes(q)
+        );
+    }, [data, search]);
+
     const previewIcon = normalizeIconRef(formToIcon(form));
     const previewUrl = normalizeUrl(form.url);
 
@@ -138,7 +170,7 @@ export const HomeLinksTab = () => {
     const categoryName = (id) => data.categories.find(c => c.id === id)?.name || 'Outros';
 
     return (
-        <div className="w-full min-w-0 space-y-6">
+        <div ref={rootRef} className="w-full min-w-0 space-y-6">
             <div className="w-full bg-surface rounded-3xl border border-subtle shadow-xs p-6 lg:p-8 space-y-6">
                 <div className="border-b border-subtle pb-5">
                     <h2 className="text-lg sm:text-xl font-bold text-primary-hub flex items-center gap-2">
@@ -216,7 +248,7 @@ export const HomeLinksTab = () => {
                         <div className="grid gap-4 md:grid-cols-3">
                             <div>
                                 <label className={labelCls} htmlFor="hl-name">Nome do serviço</label>
-                                <input id="hl-name" value={form.name} maxLength={MAX_NAME} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex.: Zendesk" className={inputCls} />
+                                <input id="hl-name" ref={nameInputRef} value={form.name} maxLength={MAX_NAME} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex.: Zendesk" className={inputCls} />
                             </div>
                             <div>
                                 <label className={labelCls} htmlFor="hl-url">Endereço (URL)</label>
@@ -297,12 +329,31 @@ export const HomeLinksTab = () => {
 
                 {/* Lista */}
                 <section className="space-y-3 border-t border-subtle pt-6" aria-labelledby="home-list">
-                    <h3 id="home-list" className="text-sm font-bold text-primary-hub">Links cadastrados ({data.links.length})</h3>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <h3 id="home-list" className="text-sm font-bold text-primary-hub">
+                            Links cadastrados ({search.trim() ? `${filteredLinks.length} de ${data.links.length}` : data.links.length})
+                        </h3>
+                        {data.links.length > 0 && (
+                            <div className="relative w-full sm:w-72">
+                                <Search className="w-4 h-4 text-secondary-hub absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                                <input
+                                    type="search"
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    placeholder="Buscar por nome, endereço ou categoria..."
+                                    aria-label="Buscar nos links cadastrados"
+                                    className={`${inputCls} pl-9`}
+                                />
+                            </div>
+                        )}
+                    </div>
                     {data.links.length === 0 ? (
                         <p className="text-xs text-secondary-hub">Nenhum link cadastrado.</p>
+                    ) : filteredLinks.length === 0 ? (
+                        <p className="text-xs text-secondary-hub">Nenhum link encontrado para "{search.trim()}".</p>
                     ) : (
                         <ul className="divide-y divide-subtle border border-subtle rounded-2xl overflow-hidden">
-                            {data.links.map(link => (
+                            {filteredLinks.map(link => (
                                 <li key={link.id} className="flex items-center gap-3 px-3 py-2.5 bg-surface">
                                     <div className="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center bg-white text-slate-600 border border-slate-200">
                                         <LinkIcon icon={link.icon} url={link.url} className="w-5 h-5" />
@@ -314,7 +365,7 @@ export const HomeLinksTab = () => {
                                     <a href={link.url} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${link.name}`} className="p-2 rounded-lg text-secondary-hub hover:text-primary-hub hover:bg-subtle"><ExternalLink className="w-4 h-4" /></a>
                                     {isEditable && (
                                         <>
-                                            <button type="button" onClick={() => { setForm(linkToForm(link)); window.scrollTo?.({ top: 0 }); }} aria-label={`Editar ${link.name}`} className="p-2 rounded-lg text-secondary-hub hover:text-primary-hub hover:bg-subtle cursor-pointer"><Pencil className="w-4 h-4" /></button>
+                                            <button type="button" onClick={() => handleEditLink(link)} aria-label={`Editar ${link.name}`} className="p-2 rounded-lg text-secondary-hub hover:text-primary-hub hover:bg-subtle cursor-pointer"><Pencil className="w-4 h-4" /></button>
                                             <button type="button" onClick={() => handleDeleteLink(link)} disabled={saving} aria-label={`Remover ${link.name}`} className="p-2 rounded-lg text-rose-600 hover:bg-subtle cursor-pointer"><Trash2 className="w-4 h-4" /></button>
                                         </>
                                     )}

@@ -17,7 +17,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import ProductTour from '../components/tour/ProductTour';
 import MenuCustomizerModal from '../components/MenuCustomizerModal';
-import { applyMenuLayout, normalizeLayout, getMenuLayoutStorageKey, findSectionOfItem } from '../utils/menuLayout';
+import { applyMenuLayout, normalizeLayout, getMenuLayoutStorageKey, findSectionOfItem, readCollapsedMenus, saveCollapsedMenus, isMenuExpanded } from '../utils/menuLayout';
 import { TOUR_VERSION, getTourType, getTourStorageKey, buildTourSteps } from '../data/tourSteps';
 
 // Carregamento sob demanda (Code-Splitting) para máxima performance de inicialização
@@ -194,13 +194,6 @@ const AdminDashboard = () => {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
 
-    const [expandedMenus, setExpandedMenus] = useState({
-        individual: true,
-        equipe: true,
-        operacional: true,
-        escalas: true,
-        gestao: true
-    });
 
     // ---------------------------------------------------------------------
     // TOUR GUIADO DO PRIMEIRO ACESSO (Operacional/Apoio x Gestor/Supervisor)
@@ -209,6 +202,9 @@ const AdminDashboard = () => {
     const [tourIsMobile, setTourIsMobile] = useState(false);
     const tourType = getTourType({ normalizedRole, isMasterAdmin });
     const tourUserId = currentUser?.firestoreId || currentUser?.uid;
+
+    // Seções do menu: todas abertas por padrão (inclusive a Home); só guardamos as que o usuário recolheu
+    const [collapsedMenus, setCollapsedMenus] = useState(() => readCollapsedMenus(tourUserId));
 
     // ---------------------------------------------------------------------
     // PERSONALIZAÇÃO DO MENU (nome/ordem das seções e posição dos itens, por usuário)
@@ -267,8 +263,9 @@ const AdminDashboard = () => {
         if (step.target && !step.target.includes('mobile-menu')) setIsSidebarCollapsed(false);
         if (step.target?.includes('tour-replay')) setIsFooterToolsOpen(true);
         const sectionId = findSectionOfItem(navMenus, step.requires || step.id) || step.menu;
-        if (sectionId) setExpandedMenus(prev => (prev[sectionId] ? prev : { ...prev, [sectionId]: true }));
-    }, [setIsSidebarCollapsed, setExpandedMenus, setIsFooterToolsOpen, navMenus]);
+        // O tour abre a seção só nesta sessão (não grava a escolha do usuário)
+        if (sectionId) setCollapsedMenus(prev => (prev[sectionId] ? { ...prev, [sectionId]: false } : prev));
+    }, [setIsSidebarCollapsed, setCollapsedMenus, setIsFooterToolsOpen, navMenus]);
 
     const handleTourFinish = useCallback(async () => {
         setTourOpen(false);
@@ -293,12 +290,10 @@ const AdminDashboard = () => {
     }, [setIsMobileMenuOpen, setIsFooterToolsOpen]);
 
     const toggleMenu = (menuId) => {
-        if (isSidebarCollapsed) {
-            setIsSidebarCollapsed(false);
-            setExpandedMenus(prev => ({ ...prev, [menuId]: true }));
-        } else {
-            setExpandedMenus(prev => ({ ...prev, [menuId]: !prev[menuId] }));
-        }
+        const next = { ...collapsedMenus, [menuId]: isSidebarCollapsed ? false : isMenuExpanded(collapsedMenus, menuId) };
+        if (isSidebarCollapsed) setIsSidebarCollapsed(false);
+        setCollapsedMenus(next);
+        saveCollapsedMenus(tourUserId, next);
     };
 
 
@@ -595,7 +590,7 @@ const AdminDashboard = () => {
                                         <span>{menu.title}</span>
                                     </span>
                                     <span className="text-zinc-600 group-hover:text-zinc-400 transition-transform">
-                                        {expandedMenus[menu.id] ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                                        {isMenuExpanded(collapsedMenus, menu.id) ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
                                     </span>
                                 </button>
                             ) : (
@@ -605,7 +600,7 @@ const AdminDashboard = () => {
                             )}
 
                             {/* Itens da Categoria */}
-                            {(expandedMenus[menu.id] || isSidebarCollapsed) && (
+                            {(isMenuExpanded(collapsedMenus, menu.id) || isSidebarCollapsed) && (
                                 <div className="space-y-0.5">
                                     {menu.items.map(item => {
                                         const Icon = item.icon;

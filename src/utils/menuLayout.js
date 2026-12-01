@@ -158,3 +158,35 @@ export const renameSection = (draft, sectionId, title) =>
 export const findSectionOfItem = (menus, itemId) => menus.find(m => m.items.some(i => i.id === itemId))?.id ?? null;
 
 export const getMenuLayoutStorageKey = (userId) => `hubdesk_menu_layout_${userId}`;
+
+// ---------------------------------------------------------------------------
+// Seções recolhidas no menu lateral (por usuário, no navegador)
+// Guardamos só as seções RECOLHIDAS: tudo o que não está na lista (inclusive seções novas) abre expandido.
+// ---------------------------------------------------------------------------
+export const getCollapsedMenusStorageKey = (userId) => `hubdesk_menu_collapsed_${userId || 'guest'}`;
+
+/** Aceita lista ou texto JSON e devolve { idDaSeção: true } só com ids válidos. */
+export const normalizeCollapsedMenus = (raw) => {
+    let data = raw;
+    if (typeof raw === 'string') {
+        try { data = JSON.parse(raw); } catch { data = null; }
+    }
+    return Object.fromEntries(stringList(data).map(id => [id, true]));
+};
+
+export const readCollapsedMenus = (userId, storage = typeof localStorage !== 'undefined' ? localStorage : null) => {
+    try { return normalizeCollapsedMenus(storage?.getItem(getCollapsedMenusStorageKey(userId))); } catch { return {}; }
+};
+
+export const saveCollapsedMenus = (userId, collapsed, storage = typeof localStorage !== 'undefined' ? localStorage : null) => {
+    try {
+        const ids = Object.keys(collapsed || {}).filter(id => collapsed[id]);
+        if (ids.length > 0) storage?.setItem(getCollapsedMenusStorageKey(userId), JSON.stringify(ids));
+        else storage?.removeItem(getCollapsedMenusStorageKey(userId));
+    } catch {
+        // Armazenamento indisponível: a escolha vale só até recarregar
+    }
+};
+
+/** Aberta por padrão; só fica recolhida se o usuário a recolheu. */
+export const isMenuExpanded = (collapsed, sectionId) => !collapsed?.[sectionId];

@@ -4,6 +4,21 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.29.3] - 2026-12-01
+
+### 🚀 Novas Funcionalidades (Added)
+- **Busca na Central de Links** (Configurações): filtra os links cadastrados por nome, endereço ou categoria, com contagem "x de y".
+- **Seções do menu lembram o estado**: `localStorage` (`hubdesk_menu_collapsed_{usuário}`) guarda só as seções recolhidas (`readCollapsedMenus`/`saveCollapsedMenus` em `utils/menuLayout.js`).
+
+### 🐛 Corrigido (Fixed)
+- A seção `inicio` (Home) não estava no estado inicial de expansão e abria recolhida. Agora toda seção abre expandida por padrão.
+- Editar um link agora rola o contêiner da tela até o topo (o `window.scrollTo` anterior não tinha efeito, pois quem rola é a área principal) e foca o campo de nome.
+
+### ⚠️ Observações
+- O Tour guiado expande a seção do passo atual sem gravar a escolha do usuário.
+
+---
+
 ## [v4.29.2] - 2026-12-01
 
 ### 🐛 Corrigido (Fixed)

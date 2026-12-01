@@ -4,6 +4,18 @@ Este arquivo é um registro contínuo e mandatório de todas as adições, alter
 
 ---
 
+## [01/12/2026] — Versão v4.29.3 (Busca de links, edição ao topo e menus recolhidos persistentes)
+
+| Ação | Arquivo | Descrição da Alteração |
+| :--- | :--- | :--- |
+| **Alterado** | `package.json` / `package-lock.json` | Versão `4.29.2` para `4.29.3`. |
+| **Alterado** | `src/components/settings/HomeLinksTab.jsx` | Busca nos links, rolagem ao topo e foco no nome ao editar. |
+| **Alterado** | `src/utils/menuLayout.js` / `menuLayout.test.js` | Leitura e gravação das seções recolhidas e testes. |
+| **Alterado** | `src/pages/AdminDashboard.jsx` | Seções abertas por padrão (inclui Home) e estado recolhido salvo no localStorage. |
+| **Alterado** | `src/data/changelogData.js` / `version.md` / `log-att.md` | Registro da versão. |
+
+---
+
 ## [01/12/2026] — Versão v4.29.2 (Correção: botão flutuante bloqueava cliques)
 
 | Ação | Arquivo | Descrição da Alteração |

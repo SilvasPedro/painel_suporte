@@ -1,13 +1,34 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.29.2';
+export const CURRENT_VERSION = 'v4.29.3';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.29.2',
+    version: 'v4.29.3',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.29.3: busca na lista de links, edição que volta ao topo e menus que lembram se estavam recolhidos.',
+    items: [
+      {
+        icon: Compass,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Busca e edição mais rápidas na Central de Links',
+        category: 'Configurações',
+        description: 'A lista de links cadastrados ganhou busca por nome, endereço ou categoria, com contagem de resultados. Ao clicar em Editar, a tela volta ao topo e o cursor vai direto ao nome do serviço.'
+      },
+      {
+        icon: Layout,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Menus lembram o que você recolheu',
+        category: 'Navegação',
+        description: 'A seção Início (Home) agora abre expandida como as demais. Se você recolher alguma seção do menu lateral, ela continua recolhida depois de atualizar a página. A escolha fica salva no navegador.'
+      }
+    ]
+  },
+  {
+    version: 'v4.29.2',
+    date: 'Dezembro 2026',
     summary: 'Correção v4.29.2: o botão flutuante deixou de bloquear cliques nos botões de editar e excluir perto do canto da tela.',
     items: [
       {

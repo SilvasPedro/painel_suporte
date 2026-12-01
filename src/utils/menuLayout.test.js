@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
     cleanSectionTitle, normalizeLayout, buildDraft, applyMenuLayout, draftToLayout, isCustomLayout,
-    moveSection, moveItem, moveItemToSection, renameSection, findSectionOfItem, pinDraft
+    moveSection, moveItem, moveItemToSection, renameSection, findSectionOfItem, pinDraft,
+    getCollapsedMenusStorageKey, normalizeCollapsedMenus, readCollapsedMenus, saveCollapsedMenus, isMenuExpanded
 } from './menuLayout';
 
 const DEFAULTS = [
@@ -145,5 +146,48 @@ describe('Home fixada no topo', () => {
     it('não faz nada quando o menu não tem Home', () => {
         const d = buildDraft(DEFAULTS, null);
         expect(pinDraft(d)).toEqual(d);
+    });
+});
+
+describe('seções recolhidas (localStorage)', () => {
+    const fakeStorage = () => {
+        const store = {};
+        return {
+            store,
+            getItem: (k) => (k in store ? store[k] : null),
+            setItem: (k, v) => { store[k] = String(v); },
+            removeItem: (k) => { delete store[k]; }
+        };
+    };
+
+    it('por padrão tudo (inclusive a Home) fica expandido', () => {
+        const collapsed = readCollapsedMenus('u1', fakeStorage());
+        expect(collapsed).toEqual({});
+        expect(isMenuExpanded(collapsed, 'inicio')).toBe(true);
+        expect(isMenuExpanded(collapsed, 'qualquer')).toBe(true);
+    });
+
+    it('guarda e relê só as seções recolhidas, por usuário', () => {
+        const st = fakeStorage();
+        saveCollapsedMenus('u1', { gestao: true, escalas: true, equipe: false }, st);
+        expect(readCollapsedMenus('u1', st)).toEqual({ gestao: true, escalas: true });
+        expect(readCollapsedMenus('u2', st)).toEqual({});
+        expect(isMenuExpanded(readCollapsedMenus('u1', st), 'gestao')).toBe(false);
+        expect(isMenuExpanded(readCollapsedMenus('u1', st), 'inicio')).toBe(true);
+    });
+
+    it('limpa a chave quando nada está recolhido', () => {
+        const st = fakeStorage();
+        saveCollapsedMenus('u1', { gestao: true }, st);
+        saveCollapsedMenus('u1', {}, st);
+        expect(getCollapsedMenusStorageKey('u1') in st.store).toBe(false);
+    });
+
+    it('ignora dado inválido ou armazenamento quebrado', () => {
+        expect(normalizeCollapsedMenus('{nao json')).toEqual({});
+        expect(normalizeCollapsedMenus([1, 'a', null, 'b'])).toEqual({ a: true, b: true });
+        const broken = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); }, removeItem: () => {} };
+        expect(readCollapsedMenus('u1', broken)).toEqual({});
+        expect(() => saveCollapsedMenus('u1', { a: true }, broken)).not.toThrow();
     });
 });
