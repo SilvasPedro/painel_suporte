@@ -68,6 +68,12 @@ export const MANAGER_LEVEL = 'gestor';
 export const SYSTEM_MODULES = [
     // Grupo: Principal
     {
+        id: 'home',
+        label: 'Home',
+        group: 'Principal',
+        description: 'Central de acesso aos sistemas e serviços usados no dia a dia do suporte, em cartões por categoria. Os links são cadastrados em Configurações.'
+    },
+    {
         id: 'my_profile',
         label: 'Meu Perfil',
         group: 'Principal',
@@ -212,6 +218,7 @@ export const SYSTEM_MODULES = [
 // -------------------------------------------------------------
 export const DEFAULT_ROLE_PERMISSIONS = {
     gestor: {
+        home: { view: true, edit: true },
         my_profile: { view: true, edit: true },
         my_dashboard: { view: true, edit: true },
         my_history: { view: true, edit: true },
@@ -237,6 +244,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
         settings: { view: true, edit: true }
     },
     supervisor: {
+        home: { view: true, edit: false },
         my_profile: { view: true, edit: true },
         my_dashboard: { view: true, edit: false },
         my_history: { view: true, edit: false },
@@ -262,6 +270,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
         settings: { view: false, edit: false }
     },
     apoio: {
+        home: { view: true, edit: false },
         my_profile: { view: true, edit: true },
         my_dashboard: { view: true, edit: false },
         my_history: { view: true, edit: false },
@@ -287,6 +296,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
         settings: { view: false, edit: false }
     },
     colaborador: {
+        home: { view: true, edit: false },
         my_profile: { view: true, edit: true },
         my_dashboard: { view: true, edit: false },
         my_history: { view: true, edit: false },

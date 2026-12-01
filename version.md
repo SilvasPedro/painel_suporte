@@ -4,6 +4,23 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.29.0] - 2026-12-01
+
+### 🚀 Novas Funcionalidades (Added)
+- **Tela Home** (`src/pages/Home.jsx`): primeira tela após o login (`/home`), com "Bem-vindo, {nome}" e cartões dos sistemas do setor agrupados por categoria, busca e filtro por categoria. Cada cartão abre o link em nova aba (`rel="noopener noreferrer"`). Usa `icon-3d`, portanto respeita o efeito 3D ou Flat e os temas.
+- **Central de Links** em Configurações (`HomeLinksTab`): CRUD de categorias e de links (nome, URL, categoria e ícone). Ícone: automático (favicon do site), da lista de ícones ou por URL de imagem.
+- Módulo RBAC `home` (todos os níveis visualizam; a edição é feita em Configurações, conforme `settings`).
+- `src/utils/homeLinks.js` (normalização, validação de URL só http/https, agrupamento), `src/services/homeLinks.js` e testes.
+
+### 🔄 Alterado (Changed)
+- A aba padrão do painel passa de `dashboard` (Visão Geral KPIs) para `home`; a Visão Geral continua no menu Gestão & Sistema.
+
+### ⚠️ Observações
+- Dados em `system_settings/home_links`; as regras atuais já cobrem (leitura para logados, escrita para Supervisor e Líder). Sem mudança nas regras do Firestore.
+- O ícone automático usa o serviço de favicons do Google (envia só o domínio do link).
+
+---
+
 ## [v4.28.0] - 2026-11-28
 
 ### 🚀 Novas Funcionalidades (Added)

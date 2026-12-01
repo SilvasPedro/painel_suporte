@@ -6,7 +6,7 @@ import {
     TrendingUp, Clock, Star, ClipboardList, Target, Trophy,
     Rocket, Activity, CheckSquare, Phone, MessageCircle,
     Award, AlertTriangle, Database, CheckCircle, Loader2, ShieldCheck, CalendarDays, Calendar, Network,
-    ChevronDown, ChevronUp, ChevronRight, Menu, X, FileText, Info, Shield, User, History, Lock, Sparkles, Headphones, Coffee, Search, Compass, Wifi, SlidersHorizontal, Plane, CalendarCheck
+    ChevronDown, ChevronUp, ChevronRight, Menu, X, FileText, Info, Shield, User, History, Lock, Sparkles, Headphones, Coffee, Search, Compass, Wifi, SlidersHorizontal, Plane, CalendarCheck, Home as HomeIcon
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { logout } from '../services/auth';
@@ -42,6 +42,7 @@ const Agenda = lazy(() => import('./Agenda'));
 const MyDashboard = lazy(() => import('./MyDashboard'));
 const MyHistory = lazy(() => import('./MyHistory'));
 const MyProfile = lazy(() => import('./MyProfile'));
+const Home = lazy(() => import('./Home'));
 
 import ChangePasswordModal from '../components/ChangePasswordModal';
 import LogoutConfirmModal from '../components/LogoutConfirmModal';
@@ -67,6 +68,14 @@ const logo = faviconLogo;
 
 // Menu padrão. Cada usuário pode renomear as seções e reposicionar os itens (ver utils/menuLayout.js).
 const DEFAULT_NAV_MENUS = [
+    {
+        id: 'inicio',
+        title: 'Início',
+        icon: HomeIcon,
+        items: [
+            { id: 'home', label: 'Home', icon: HomeIcon },
+        ]
+    },
     {
         id: 'individual',
         title: 'Meu Espaço',
@@ -140,12 +149,12 @@ const AdminDashboard = () => {
     }, [currentUser?.badges]);
 
     const [searchParams, setSearchParams] = useSearchParams();
-    const activeTab = searchParams.get('tab') || 'dashboard';
+    const activeTab = searchParams.get('tab') || 'home';
 
     const setActiveTab = useCallback((tabId) => {
         setSearchParams(prev => {
             const next = new URLSearchParams(prev);
-            if (tabId === 'dashboard') {
+            if (tabId === 'home') {
                 next.delete('tab');
             } else {
                 next.set('tab', tabId);
@@ -349,6 +358,8 @@ const AdminDashboard = () => {
         }
 
         switch (effectiveActiveTab) {
+            case 'home':
+                return <Home onNavigate={setActiveTab} />;
             case 'my_profile':
                 return <MyProfile currentUserId={currentUser?.firestoreId || currentUser?.uid} currentUser={currentUser} />;
             case 'my_dashboard':

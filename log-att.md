@@ -4,6 +4,23 @@ Este arquivo é um registro contínuo e mandatório de todas as adições, alter
 
 ---
 
+## [01/12/2026] — Versão v4.29.0 (Home: central de links do setor)
+
+| Ação | Arquivo | Descrição da Alteração |
+| :--- | :--- | :--- |
+| **Alterado** | `package.json` / `package-lock.json` | Versão `4.28.0` para `4.29.0`. |
+| **Criado** | `src/utils/homeLinks.js` / `homeLinks.test.js` | Normalização, URL segura (http/https), ícones, agrupamento por categoria e testes. |
+| **Criado** | `src/services/homeLinks.js` | Leitura e gravação em `system_settings/home_links`. |
+| **Criado** | `src/pages/Home.jsx` | Tela Home com boas-vindas, busca, filtro e cartões por categoria. |
+| **Criado** | `src/components/home/LinkIcon.jsx` | Ícone do link (favicon, imagem ou ícone da lista). |
+| **Criado** | `src/components/settings/HomeLinksTab.jsx` | Aba de gestão de categorias e links. |
+| **Alterado** | `src/pages/Settings.jsx` | Aba "Central de Links". |
+| **Alterado** | `src/pages/AdminDashboard.jsx` | Seção Início > Home, rota padrão `home`. |
+| **Alterado** | `src/services/rbac.js` | Módulo `home` e permissões padrão. |
+| **Alterado** | `src/data/changelogData.js` / `version.md` / `log-att.md` | Registro da versão. |
+
+---
+
 ## [28/11/2026] — Versão v4.28.0 (Efeito 3D ou Flat)
 
 | Ação | Arquivo | Descrição da Alteração |

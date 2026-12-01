@@ -1,13 +1,34 @@
-import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock } from 'lucide-react';
+import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.28.0';
+export const CURRENT_VERSION = 'v4.29.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.28.0',
-    date: 'Novembro 2026',
+    version: 'v4.29.0',
+    date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.29.0: nova tela Home, uma central de acesso a todos os sistemas que o suporte usa no dia a dia.',
+    items: [
+      {
+        icon: Compass,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Home: central de links do setor',
+        category: 'Navegação',
+        description: 'Ao entrar, você vê "Bem-vindo, seu nome" e cartões com o ícone e o nome de cada plataforma, agrupados por categoria, com busca e filtro. Um clique abre o sistema em uma nova aba. Segue o tema e o efeito 3D ou Flat.'
+      },
+      {
+        icon: FolderPlus,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Cadastro de links e categorias',
+        category: 'Configurações',
+        description: 'Em Configurações > Central de Links dá para criar categorias e adicionar links com nome, endereço, categoria e ícone (automático do site, da lista ou por endereço de imagem).'
+      }
+    ]
+  },
+  {
+    version: 'v4.28.0',
+    date: 'Novembro 2026',
     summary: 'Versão v4.28.0: você escolhe se ícones e botões aparecem em 3D ou em um visual flat elegante.',
     items: [
       {

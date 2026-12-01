@@ -3,7 +3,7 @@ import {
     Settings as SettingsIcon, Target, ShieldCheck, Loader2, Save, Shield, Eye, 
     Clock, Headphones, CheckCircle2, Sparkles, Bell, Volume2, VolumeX, Send, 
     AlertTriangle, XCircle, Info, Tag, Activity, RotateCcw, Zap, Server, Check,
-    Sliders, Smartphone, ArrowRight
+    Sliders, Smartphone, ArrowRight, Compass
 } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
@@ -13,6 +13,7 @@ import { usePermissions } from '../context/PermissionsContext';
 import RbacSettingsTab from '../components/RbacSettingsTab';
 import QaProcessesTab from '../components/settings/QaProcessesTab';
 import FeedbackTagsTab from '../components/settings/FeedbackTagsTab';
+import HomeLinksTab from '../components/settings/HomeLinksTab';
 import TeamWebhookSettings from '../components/settings/TeamWebhookSettings';
 import { SYSTEM_SHIFTS, THIRD_PARTY_SCHEDULE_INFO, saveSystemShiftsInfo } from '../services/userProfile';
 
@@ -384,6 +385,16 @@ const Settings = () => {
                     }`}
                 >
                     <Tag className="w-4 h-4" /> Tags de Feedback
+                </button>
+                <button 
+                    onClick={() => setActiveTab('home_links')} 
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs transition-all whitespace-nowrap cursor-pointer border ${
+                        activeTab === 'home_links' 
+                            ? 'bg-rose-600 text-white border-transparent shadow-xs font-bold' 
+                            : 'bg-subtle text-secondary-hub hover:bg-surface border-subtle font-medium'
+                    }`}
+                >
+                    <Compass className="w-4 h-4" /> Central de Links
                 </button>
                 <button 
                     onClick={() => setActiveTab('notifications')} 
@@ -1057,6 +1068,12 @@ const Settings = () => {
             {activeTab === 'feedback_tags' && (
                 <div className="w-full">
                     <FeedbackTagsTab />
+                </div>
+            )}
+
+            {activeTab === 'home_links' && (
+                <div className="w-full">
+                    <HomeLinksTab />
                 </div>
             )}
 
