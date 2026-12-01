@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import { 
     CalendarDays, Calendar, Save, Loader2, Users, GripVertical, 
     X, Phone, MessageCircle, LifeBuoy, Search, ChevronLeft, 
@@ -194,7 +195,7 @@ export const OperationalSchedules = ({
     useEffect(() => {
         const unsub = subscribeSharedCollection("collaborators", (items) => {
             const active = items
-                .filter(c => c.active !== false && String(c.status || '').toLowerCase() !== 'inativo')
+                .filter(c => c.active !== false && String(c.status || '').toLowerCase() !== 'inativo' && !isViewerOnly(c))
                 .map(c => ({
                     id: c.id || c.firestoreId || c.uid,
                     name: c.name || c.email?.split('@')[0] || 'Colaborador',

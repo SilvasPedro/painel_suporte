@@ -1,13 +1,36 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.29.3';
+export const CURRENT_VERSION = 'v4.30.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.29.3',
+    version: 'v4.30.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.30.0: leitores da Qualidade fora das listas da operação e escala de férias por mês.',
+    items: [
+      {
+        icon: Filter,
+        iconColor: 'text-violet-500 bg-violet-500/10 border-violet-500/20',
+        title: 'Leitores da Qualidade fora das listas',
+        category: 'Hub da Equipe',
+        description: 'Quem tem acesso apenas para visualizar (nível Qualidade) não aparece mais nas avaliações, escalas, rankings, feedbacks e demais listas. No Hub da Equipe há um novo filtro "Somente Leitores" para encontrá-los.'
+      },
+      {
+        icon: CalendarDays,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Férias por mês',
+        category: 'Escalas',
+        description: 'Na escala de férias basta informar o mês e se serão 15 ou 30 dias, sem datas de início e fim.'
+      }
+    ]
+  },
+  {
+    version: 'v4.29.3',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.29.3: busca na lista de links, edição que volta ao topo e menus que lembram se estavam recolhidos.',
     items: [
       {

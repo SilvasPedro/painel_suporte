@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import { 
     Calendar, LayoutGrid, ChevronLeft, ChevronRight, Save, 
     Loader2, Users, GripVertical, X, Plus, Search, 
@@ -160,7 +161,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
     useEffect(() => {
         const unsub = subscribeSharedCollection("collaborators", (items) => {
             const activeColabs = items
-                .filter(c => c.active !== false && String(c.status || '').toLowerCase() !== 'inativo')
+                .filter(c => c.active !== false && String(c.status || '').toLowerCase() !== 'inativo' && !isViewerOnly(c))
                 .map(c => ({
                     id: c.id || c.firestoreId || c.uid,
                     name: c.name || c.email?.split('@')[0] || 'Colaborador',

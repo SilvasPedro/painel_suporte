@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import {
     CalendarDays, Plus, ChevronLeft, ChevronRight, MapPin, Clock, Users, Check, X, Trash2, Edit2,
     Loader2, Search, AlertTriangle, CheckCircle2, XCircle, Hourglass, BellRing, Eye,
@@ -280,7 +281,7 @@ const Agenda = ({ readOnly = false }) => {
         const unsubC = canManage
             ? subscribeSharedCollection('collaborators', (items) => {
                 setPeople(items
-                    .filter((c) => c.active !== false && String(c.status || '').toLowerCase() !== 'inativo')
+                    .filter((c) => c.active !== false && String(c.status || '').toLowerCase() !== 'inativo' && !isViewerOnly(c))
                     .map((c) => ({ id: c.id || c.firestoreId || c.uid, name: c.name || c.email?.split('@')[0] || 'Colaborador', shift: c.shift || '' }))
                     .sort((a, b) => a.name.localeCompare(b.name)));
             })

@@ -15,7 +15,7 @@ import {
 import { timeToDecimal, formatTime } from '../utils/timeCalculations';
 import { calculatePerformanceScore, getHuggyStats } from '../utils/scoringCalculations';
 import { Card, Badge, StatCard, EmptyState } from '../components/ui';
-import { VACATION_YEAR, VACATION_COLLECTION, myVacationSummary, formatBR, toISO } from '../utils/vacationSchedule';
+import { VACATION_YEAR, VACATION_COLLECTION, myVacationSummary, toISO, formatVacationPeriod } from '../utils/vacationSchedule';
 import { AGENDA_COLLECTION, upcomingEvents, myResponse, summarizeResponses, formatEventWhen } from '../utils/agenda';
 import { BorderBeam } from '../components/magicui';
 import { cn } from '../utils/cn';
@@ -785,9 +785,9 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                         <div className="mt-2">
                             <h3 className="font-brand text-2xl font-black text-primary-hub tracking-tight">
                                 {vacation.current
-                                    ? `Até ${formatBR(vacation.current.end)}`
+                                    ? formatVacationPeriod(vacation.current)
                                     : vacation.next
-                                        ? `${formatBR(vacation.next.start)} a ${formatBR(vacation.next.end)}`
+                                        ? formatVacationPeriod(vacation.next)
                                         : 'Sem férias planejadas'}
                             </h3>
                             <p className="text-xs text-secondary-hub mt-1 leading-relaxed">

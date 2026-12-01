@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import { 
     ShieldCheck, Plus, Loader2, AlertTriangle, PieChart as PieIcon 
 } from 'lucide-react';
@@ -80,6 +81,7 @@ export default function Audits() {
             const list = [];
             items.forEach(d => {
                 map[d.id] = d.name;
+                if (isViewerOnly(d)) return;
                 list.push({ id: d.id, name: d.name, photoUrl: d.photoUrl || d.photoURL || null });
             });
             list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));

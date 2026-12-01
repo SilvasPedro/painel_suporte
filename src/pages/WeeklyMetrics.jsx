@@ -10,7 +10,7 @@ import { db } from '../services/firebase';
 import { subscribeSharedCollection } from '../services/dataCache';
 import { useNotification } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
-import { normalizeRole } from '../services/rbac';
+import { normalizeRole, isViewerOnly } from '../services/rbac';
 import { BorderBeam } from '../components/magicui/BorderBeam';
 import { calculatePerformanceScore, getHuggyStats } from '../utils/scoringCalculations';
 import { buildNotification, addNotificationToBatch, dispatchTeamWebhook } from '../services/notificationEvents';
@@ -108,7 +108,7 @@ const WeeklyMetrics = () => {
                     rawRole === 'manager'
                 );
 
-                if (data.active === false || isLideranca) {
+                if (data.active === false || isLideranca || isViewerOnly(data)) {
                     return;
                 }
                 if (!data.shift || data.shift.trim() === '') {

@@ -4,6 +4,19 @@ Este arquivo é um registro contínuo e mandatório de todas as adições, alter
 
 ---
 
+## [01/12/2026] — Versão v4.30.0 (Leitores da Qualidade fora das listas e férias por mês)
+
+| Ação | Arquivo | Descrição da Alteração |
+| :--- | :--- | :--- |
+| **Alterado** | `package.json` / `package-lock.json` | Versão `4.29.3` para `4.30.0`. |
+| **Alterado** | `src/services/rbac.js` | Novo `isViewerOnly` (nível Qualidade). |
+| **Alterado** | `src/pages/CollaboratorsHub.jsx` | Filtro "Somente Leitores", contador e métricas sem leitores. |
+| **Alterado** | `WeeklyMetrics`, `MonthlyEvaluations`, `DailySchedule`, `SundaySchedule`, `DayOffSchedule`, `OperationalSchedules`, `Rankings`, `OrgChart`, `Reports`, `Agenda`, `Audits` (`src/pages`) | Leitores removidos das listas de colaboradores. |
+| **Alterado** | `src/utils/vacationSchedule.js` / `.test.js` | Lançamento por mês e duração (15/30), helpers e teste. |
+| **Alterado** | `src/pages/VacationSchedule.jsx` / `MyDashboard.jsx` | Formulário, lista, CSV e cartão com mês e dias. |
+| **Alterado** | `version.md` / `log-att.md` | Registro da versão. |
+
+
 ## [01/12/2026] — Versão v4.29.3 (Busca de links, edição ao topo e menus recolhidos persistentes)
 
 | Ação | Arquivo | Descrição da Alteração |

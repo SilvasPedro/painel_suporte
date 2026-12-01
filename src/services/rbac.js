@@ -358,6 +358,10 @@ export const resolveAccessLevel = (user) => {
     return normalizeRole(user?.role);
 };
 
+// Perfil apenas leitor (nível Qualidade): tem acesso à plataforma, mas não é analista da operação.
+// Não deve aparecer em avaliações, feedbacks, escalas, rankings nem em listas de seleção.
+export const isViewerOnly = (user) => resolveAccessLevel(user) === 'qualidade';
+
 export const getAccessLevelInfo = (user) => {
     const id = resolveAccessLevel(user);
     return ROLES.find(r => r.id === id) || ROLES.find(r => r.id === DEFAULT_ACCESS_LEVEL);

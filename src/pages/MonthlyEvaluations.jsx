@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import { 
     CalendarDays, Plus, Search, Eye, Edit2, Trash2, X, Loader2, 
     AlertTriangle, Star, CheckSquare, Clock, ShieldCheck, MessageSquare, Save, User,
@@ -75,7 +76,7 @@ const MonthlyEvaluations = () => {
         const unsubColabs = subscribeSharedCollection("collaborators", (items) => {
             const colabs = [];
             items.forEach(d => {
-                if (d.active !== false) colabs.push(d);
+                if (d.active !== false && !isViewerOnly(d)) colabs.push(d);
             });
             colabs.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
             setCollaborators(colabs);

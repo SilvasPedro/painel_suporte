@@ -4,6 +4,10 @@
  * Modelo de dados (documento `vacation_schedules/{ano}`):
  *   { year, entries: [{ id, colabId, colabName, shift, start: 'YYYY-MM-DD', end: 'YYYY-MM-DD', status, notes }] }
  * `start` e `end` são inclusivos (férias de 01/07 a 10/07 = 10 dias).
+ *
+ * Lançamento por mês: o usuário informa só o mês e a duração (15 ou 30 dias). A entrada guarda
+ * `month` (0-11) e `days` (15|30), e `start`/`end` são derivados (monthEntryRange) para manter
+ * linha do tempo, cobertura e conflitos funcionando. `days` é a duração oficial (entryDays).
  */
 
 export const VACATION_YEAR = 2027;
@@ -17,6 +21,8 @@ export const VACATION_STATUS = [
 
 export const MONTH_NAMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 export const MONTH_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+export const VACATION_DURATIONS = [15, 30];
 
 const MS_DAY = 86400000;
 
@@ -58,6 +64,30 @@ export const eachDay = (start, end) => {
     return out;
 };
 
+/** Duração oficial do lançamento: `days` quando existe; senão, conta pelas datas (registros antigos). */
+export const entryDays = (e) => (Number.isFinite(e?.days) && e.days > 0 ? e.days : countDays(e?.start, e?.end));
+
+/** Mês (0-11) do lançamento: `month` quando existe; senão, o mês da data de início (registros antigos). */
+export const entryMonth = (e) => {
+    if (Number.isInteger(e?.month) && e.month >= 0 && e.month <= 11) return e.month;
+    const d = parseISO(e?.start);
+    return d ? d.getMonth() : null;
+};
+
+/** Início/fim derivados do mês: 15 dias = 1º ao dia 15; 30 dias = mês inteiro (até o dia 30, ou o último dia do mês). */
+export const monthEntryRange = (month, days, year = VACATION_YEAR) => {
+    const mm = String(month + 1).padStart(2, '0');
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const endDay = days <= 15 ? 15 : Math.min(30, lastDay);
+    return { start: `${year}-${mm}-01`, end: `${year}-${mm}-${String(endDay).padStart(2, '0')}` };
+};
+
+/** Texto curto do período, ex.: "Julho · 15 dias". */
+export const formatVacationPeriod = (e) => {
+    const m = entryMonth(e);
+    return `${m === null ? '--' : MONTH_NAMES[m]} · ${entryDays(e)} dias`;
+};
+
 export const periodsOverlap = (a, b) => a.start <= b.end && b.start <= a.end;
 
 /**
@@ -89,7 +119,7 @@ export const colabSummary = (entries) => {
     entries.forEach((e) => {
         if (!map.has(e.colabId)) map.set(e.colabId, { colabId: e.colabId, colabName: e.colabName, shift: e.shift, periods: [], days: 0 });
         const row = map.get(e.colabId);
-        const d = countDays(e.start, e.end);
+        const d = entryDays(e);
         row.periods.push({ ...e, days: d });
         row.days += d;
     });
@@ -191,7 +221,7 @@ export const newEntryId = () => `v_${Date.now().toString(36)}${Math.random().toS
 export const myVacationSummary = (entries, colabId, todayISO) => {
     const mine = (Array.isArray(entries) ? entries : [])
         .filter((e) => e && e.colabId === colabId && e.start && e.end)
-        .map((e) => ({ ...e, days: countDays(e.start, e.end) }))
+        .map((e) => ({ ...e, days: entryDays(e) }))
         .sort((a, b) => a.start.localeCompare(b.start));
     const current = mine.find((e) => e.start <= todayISO && todayISO <= e.end) || null;
     const next = mine.find((e) => e.start > todayISO) || null;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import { 
     Calendar, ChevronLeft, ChevronRight, Save, 
     Loader2, Users, GripVertical, X
@@ -46,7 +47,7 @@ const SundaySchedule = ({ readOnly = false }) => {
             const unsubColabs = subscribeSharedCollection("collaborators", (items) => {
                 const colabs = [];
                 items.forEach(d => {
-                    if (d.active !== false) {
+                    if (d.active !== false && !isViewerOnly(d)) {
                         colabs.push(d);
                     }
                 });

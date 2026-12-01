@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import { 
     Network, Save, Loader2, Users, GripVertical, X, 
     Crown, LifeBuoy, Headset, GraduationCap,
@@ -161,7 +162,7 @@ const OrgChart = ({ readOnly }) => {
         const unsubColabs = subscribeSharedCollection('collaborators', (items) => {
             const colabs = [];
             items.forEach(d => {
-                if (d.active !== false) {
+                if (d.active !== false && !isViewerOnly(d)) {
                     colabs.push(d);
                 }
             });

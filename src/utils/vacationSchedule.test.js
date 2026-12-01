@@ -70,3 +70,17 @@ describe('vacationSchedule', () => {
         expect(yearSpan('2027-01-01', '2027-12-31')).toBeCloseTo(100, 5);
     });
 });
+
+describe('lançamento por mês (15 ou 30 dias)', () => {
+    it('deriva início/fim do mês e da duração', async () => {
+        const { monthEntryRange, entryDays, entryMonth, formatVacationPeriod } = await import('./vacationSchedule');
+        expect(monthEntryRange(6, 15)).toEqual({ start: '2027-07-01', end: '2027-07-15' });
+        expect(monthEntryRange(6, 30)).toEqual({ start: '2027-07-01', end: '2027-07-30' });
+        expect(monthEntryRange(1, 30)).toEqual({ start: '2027-02-01', end: '2027-02-28' });
+        // duração oficial vem de `days`, não das datas (fevereiro tem 28)
+        expect(entryDays({ days: 30, start: '2027-02-01', end: '2027-02-28' })).toBe(30);
+        expect(entryDays({ start: '2027-07-01', end: '2027-07-10' })).toBe(10);
+        expect(entryMonth({ start: '2027-07-05', end: '2027-07-10' })).toBe(6);
+        expect(formatVacationPeriod({ month: 6, days: 15 })).toBe('Julho · 15 dias');
+    });
+});

@@ -13,7 +13,7 @@ import { db } from '../services/firebase';
 import { subscribeSharedCollection } from '../services/dataCache';
 import { useNotification } from '../context/NotificationContext';
 import { usePermissions } from '../context/PermissionsContext';
-import { ROLES, resolveAccessLevel, getAccessLevelInfo, getRoleLabel } from '../services/rbac';
+import { ROLES, resolveAccessLevel, getAccessLevelInfo, getRoleLabel, isViewerOnly } from '../services/rbac';
 import { Card, Badge, Button, Tabs, EmptyState, Input } from '../components/ui';
 import { ShineBorder, BorderBeam, AnimatedShinyText, MagicCard } from '../components/magicui';
 import { cn } from '../utils/cn';
@@ -163,7 +163,7 @@ const CollaboratorsHub = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [shiftFilter, setShiftFilter] = useState('');
     const [roleFilter, setRoleFilter] = useState('');
-    const [statusFilter, setStatusFilter] = useState('active'); // 'all', 'active', 'inactive' (padrão: ativos)
+    const [statusFilter, setStatusFilter] = useState('active'); // 'all', 'active', 'viewers', 'inactive' (padrão: ativos da operação)
     const [sortBy, setSortBy] = useState('name_asc'); // 'name_asc', 'name_desc', 'score_desc', 'score_asc'
 
     // --- CONEXÃO COM FIRESTORE VIA CACHE COMPARTILHADO ---
@@ -223,8 +223,10 @@ const CollaboratorsHub = () => {
 
     // Estatísticas gerais dos turnos oficiais
     const { totalCount, activeCount, inactiveCount, manha1Count, manha2Count, tardeCount, noturnoCount, outrosCount } = useMemo(() => {
-        const total = collaborators.length;
-        const active = collaborators.filter(c => c.active !== false);
+        // Leitores (nível Qualidade) não entram na contagem da operação
+        const operational = collaborators.filter(c => !isViewerOnly(c));
+        const total = operational.length;
+        const active = operational.filter(c => c.active !== false);
         const inactive = total - active.length;
         
         let m1 = 0;
@@ -261,6 +263,11 @@ const CollaboratorsHub = () => {
         };
     }, [collaborators]);
 
+    const viewerCount = useMemo(
+        () => collaborators.filter(c => isViewerOnly(c) && c.active !== false).length,
+        [collaborators]
+    );
+
     const getPercent = (value) => activeCount > 0 ? (value / activeCount) * 100 : 0;
 
     // Média de pontuação dos ativos avaliados
@@ -268,7 +275,7 @@ const CollaboratorsHub = () => {
         let sum = 0;
         let count = 0;
         collaborators.forEach(c => {
-            if (c.active === false) return;
+            if (c.active === false || isViewerOnly(c)) return;
             const ev = latestEvalMap[c.id];
             if (ev) {
                 const score = calcularPontuacao(ev);
@@ -286,7 +293,7 @@ const CollaboratorsHub = () => {
         let best = null;
         let maxScore = -Infinity;
         collaborators.forEach(c => {
-            if (c.active === false) return;
+            if (c.active === false || isViewerOnly(c)) return;
             const ev = latestEvalMap[c.id];
             if (ev) {
                 const s = calcularPontuacao(ev);
@@ -311,9 +318,11 @@ const CollaboratorsHub = () => {
             );
 
             const isActive = colab.active !== false;
+            const viewer = isViewerOnly(colab);
             const matchesStatus = 
                 statusFilter === 'all' ? true :
-                statusFilter === 'active' ? isActive : !isActive;
+                statusFilter === 'active' ? (isActive && !viewer) :
+                statusFilter === 'viewers' ? (viewer && isActive) : !isActive;
 
             const matchesShift = (() => {
                 if (!shiftFilter) return true;
@@ -517,6 +526,18 @@ const CollaboratorsHub = () => {
                             <span className="w-2 h-2 rounded-full bg-zinc-400" />
                             {inactiveCount} inativos
                         </button>
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter(statusFilter === 'viewers' ? 'active' : 'viewers')}
+                            className={cn(
+                                "flex items-center gap-1.5 px-2 py-0.5 rounded-lg transition-all cursor-pointer",
+                                statusFilter === 'viewers' ? "bg-violet-500/15 text-violet-600 font-bold" : "hover:text-primary-hub"
+                            )}
+                            title="Filtrar usuários apenas leitores (Qualidade)"
+                        >
+                            <span className="w-2 h-2 rounded-full bg-violet-500" />
+                            {viewerCount} leitores
+                        </button>
                     </div>
                 </div>
 
@@ -705,6 +726,7 @@ const CollaboratorsHub = () => {
                         >
                             <option value="active">Apenas Ativos (Padrão)</option>
                             <option value="all">Status: Todos</option>
+                            <option value="viewers">Somente Leitores (Qualidade)</option>
                             <option value="inactive">Apenas Inativos</option>
                         </select>
 
@@ -788,7 +810,7 @@ const CollaboratorsHub = () => {
                 {/* Sub-barra com contadores e botão de limpar filtros */}
                 <div className="flex items-center justify-between text-xs text-muted-hub pt-2 border-t border-subtle flex-wrap gap-2">
                     <div className="flex items-center gap-2">
-                        <span>Exibindo <strong className="text-primary-hub">{filteredCollaborators.length}</strong> de {totalCount} colaboradores</span>
+                        <span>Exibindo <strong className="text-primary-hub">{filteredCollaborators.length}</strong> de {collaborators.length} usuários</span>
                         {hasActiveFilters && (
                             <button
                                 onClick={clearFilters}

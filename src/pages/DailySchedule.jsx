@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import { 
     CalendarDays, Save, Loader2, Users, GripVertical, X, Phone, MessageCircle, LifeBuoy
 } from 'lucide-react';
@@ -43,7 +44,7 @@ const DailySchedule = ({ readOnly = false }) => {
             const unsubColabs = subscribeSharedCollection("collaborators", (items) => {
                 const colabs = [];
                 items.forEach(d => {
-                    if (d.active !== false) colabs.push(d);
+                    if (d.active !== false && !isViewerOnly(d)) colabs.push(d);
                 });
                 colabs.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
                 setCollaborators(colabs);

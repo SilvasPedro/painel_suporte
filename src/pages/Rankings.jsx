@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import { 
     Trophy, Medal, Star, CheckSquare, Phone, MessageSquare, 
     Calendar, Loader2, Award, Users, Search, X, 
@@ -64,7 +65,7 @@ const Rankings = () => {
         const unsubColabs = subscribeSharedCollection("collaborators", (items) => {
             const map = {};
             items.forEach(data => {
-                if (data.active !== false) {
+                if (data.active !== false && !isViewerOnly(data)) {
                     map[data.id] = data;
                 }
             });

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import { 
     Plus, Search, Eye, Edit2, Trash2, X, Loader2, 
     AlertTriangle, CheckCircle, Clock, Filter, 
@@ -165,7 +166,7 @@ const Reports = () => {
         if (!currentUser) return;
         const unsubscribe = subscribeSharedCollection("collaborators", (items) => {
             const activeList = items
-                .filter((c) => c.active !== false && c.name)
+                .filter((c) => c.active !== false && c.name && !isViewerOnly(c))
                 .sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR'));
             setCollaborators(activeList);
         });

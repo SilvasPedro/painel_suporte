@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { isViewerOnly } from '../services/rbac';
 import {
     Plane, Plus, Trash2, Edit2, X, Search, Download, Loader2, AlertTriangle, CheckCircle2, CalendarRange,
     Users, Eye, GanttChartSquare, ListChecks, BarChart3, ShieldAlert, Save,
@@ -12,8 +13,9 @@ import { Card, Tabs, Badge } from '../components/ui';
 import { cn } from '../utils/cn';
 import {
     VACATION_YEAR, VACATION_COLLECTION, VACATION_STATUS, MONTH_NAMES, MONTH_SHORT,
-    countDays, formatBR, formatShortBR, validateEntry, colabSummary, shiftConflicts, monthlyLoad,
+    formatShortBR, validateEntry, colabSummary, shiftConflicts, monthlyLoad,
     yearPosition, yearSpan, newEntryId, periodsOverlap,
+    VACATION_DURATIONS, entryDays, entryMonth, monthEntryRange, formatVacationPeriod,
 } from '../utils/vacationSchedule';
 
 const MONTH_DAYS = MONTH_NAMES.map((_, m) => new Date(VACATION_YEAR, m + 1, 0).getDate());
@@ -46,8 +48,9 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
     const [form, setForm] = useState({
         id: initial.id || null,
         colabId: initial.colabId || '',
-        start: initial.start || '',
-        end: initial.end || '',
+        month: entryMonth(initial) ?? '',
+        // Registros antigos (com datas): arredonda para a duração mais próxima
+        days: initial.id ? (entryDays(initial) <= 15 ? 15 : 30) : '',
         status: initial.status || 'planejada',
         notes: initial.notes || '',
     });
@@ -60,33 +63,37 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
     }, [onClose]);
 
     const person = people.find((p) => p.id === form.colabId);
-    const days = countDays(form.start, form.end);
-    const errors = readOnly ? [] : validateEntry({ ...form, colabName: person?.name, shift: person?.shift }, entries);
-    // Só mostra os erros depois que as datas foram preenchidas (formulário vazio não "grita")
-    const shownErrors = form.start && form.end ? errors : [];
+    const hasPeriod = form.month !== '' && form.days !== '';
+    const range = hasPeriod ? monthEntryRange(Number(form.month), Number(form.days)) : { start: '', end: '' };
+    const days = hasPeriod ? Number(form.days) : 0;
+    const errors = readOnly ? [] : validateEntry({ ...form, ...range, colabName: person?.name, shift: person?.shift }, entries);
+    // Só mostra os erros depois que mês e duração foram escolhidos (formulário vazio não "grita")
+    const shownErrors = hasPeriod ? errors : [];
 
     // Prévia: total do colaborador e conflito de turno ao salvar este período
     const others = entries.filter((e) => e.id !== form.id && e.colabId === form.colabId);
-    const totalAfter = others.reduce((s, e) => s + countDays(e.start, e.end), 0) + days;
-    const candidate = { id: form.id || '__new', colabId: form.colabId, colabName: person?.name, shift: person?.shift, start: form.start, end: form.end };
+    const totalAfter = others.reduce((s, e) => s + entryDays(e), 0) + days;
+    const candidate = { id: form.id || '__new', colabId: form.colabId, colabName: person?.name, shift: person?.shift, start: range.start, end: range.end };
     const conflictNames = useMemo(() => {
         if (errors.length || !person) return [];
         return shiftConflicts([...entries.filter((e) => e.id !== form.id), candidate], 2)
             .filter((c) => c.names.includes(person.name) && periodsOverlap(c, candidate))
             .map((c) => `${c.names.filter((n) => n !== person.name).join(', ')} (${formatShortBR(c.start)}–${formatShortBR(c.end)})`);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [entries, form.start, form.end, form.colabId, errors.length]);
+    }, [entries, form.month, form.days, form.colabId, errors.length]);
 
     const submit = (e) => {
         e.preventDefault();
-        if (readOnly || errors.length) return;
+        if (readOnly || errors.length || !hasPeriod) return;
         onSave({
             id: form.id || newEntryId(),
             colabId: form.colabId,
             colabName: person?.name || initial.colabName || '',
             shift: person?.shift || initial.shift || '',
-            start: form.start,
-            end: form.end,
+            month: Number(form.month),
+            days: Number(form.days),
+            start: range.start,
+            end: range.end,
             status: form.status,
             notes: form.notes.trim(),
         });
@@ -118,12 +125,18 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label htmlFor="vac-start" className="block text-[11px] font-bold uppercase tracking-wider text-secondary-hub mb-1">Início</label>
-                            <input id="vac-start" type="date" min={YEAR_MIN} max={YEAR_MAX} value={form.start} onChange={set('start')} disabled={readOnly} className={input} />
+                            <label htmlFor="vac-month" className="block text-[11px] font-bold uppercase tracking-wider text-secondary-hub mb-1">Mês das férias</label>
+                            <select id="vac-month" value={form.month} onChange={set('month')} disabled={readOnly} className={input}>
+                                <option value="">Selecione…</option>
+                                {MONTH_NAMES.map((m, i) => <option key={m} value={i}>{m}</option>)}
+                            </select>
                         </div>
                         <div>
-                            <label htmlFor="vac-end" className="block text-[11px] font-bold uppercase tracking-wider text-secondary-hub mb-1">Fim</label>
-                            <input id="vac-end" type="date" min={form.start || YEAR_MIN} max={YEAR_MAX} value={form.end} onChange={set('end')} disabled={readOnly} className={input} />
+                            <label htmlFor="vac-days" className="block text-[11px] font-bold uppercase tracking-wider text-secondary-hub mb-1">Duração</label>
+                            <select id="vac-days" value={form.days} onChange={set('days')} disabled={readOnly} className={input}>
+                                <option value="">Selecione…</option>
+                                {VACATION_DURATIONS.map((d) => <option key={d} value={d}>{d} dias</option>)}
+                            </select>
                         </div>
                     </div>
 
@@ -140,8 +153,8 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
 
                     {days > 0 && (
                         <div className="rounded-xl border border-subtle bg-subtle px-3 py-2.5 text-xs flex items-center justify-between gap-3">
-                            <span className="font-semibold text-primary-hub">{formatBR(form.start)} → {formatBR(form.end)}</span>
-                            <span className="font-mono font-bold">{days} dia(s)</span>
+                            <span className="font-semibold text-primary-hub">{MONTH_NAMES[Number(form.month)]} de {VACATION_YEAR}</span>
+                            <span className="font-mono font-bold">{days} dias</span>
                         </div>
                     )}
                     {!readOnly && form.colabId && days > 0 && (
@@ -199,7 +212,7 @@ export default function VacationSchedule({ readOnly = true }) {
         const unsubC = subscribeSharedCollection('collaborators', (items) => {
             setCollaborators(
                 items
-                    .filter((c) => c.active !== false && String(c.status || '').toLowerCase() !== 'inativo')
+                    .filter((c) => c.active !== false && String(c.status || '').toLowerCase() !== 'inativo' && !isViewerOnly(c))
                     .map((c) => ({ id: c.id || c.firestoreId || c.uid, name: c.name || c.email?.split('@')[0] || 'Colaborador', shift: c.shift || '' }))
                     .sort((a, b) => a.name.localeCompare(b.name))
             );
@@ -282,8 +295,8 @@ export default function VacationSchedule({ readOnly = true }) {
         const rows = [...visibleEntries].sort((a, b) => a.start.localeCompare(b.start));
         if (!rows.length) return;
         const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const csv = ['Colaborador;Turno;Início;Fim;Dias;Situação;Observações']
-            .concat(rows.map((r) => [esc(r.colabName), esc(r.shift), formatBR(r.start), formatBR(r.end), countDays(r.start, r.end), esc(statusLabel(r.status)), esc(r.notes)].join(';')))
+        const csv = ['Colaborador;Turno;Mês;Dias;Situação;Observações']
+            .concat(rows.map((r) => [esc(r.colabName), esc(r.shift), MONTH_NAMES[entryMonth(r)] || '', entryDays(r), esc(statusLabel(r.status)), esc(r.notes)].join(';')))
             .join('\n');
         const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' }));
         const a = document.createElement('a');
@@ -327,7 +340,7 @@ export default function VacationSchedule({ readOnly = true }) {
                             </span>
                         )}
                     </div>
-                    <p className="text-sm text-secondary-hub mt-1">Períodos de férias de toda a equipe, com cobertura por turno e conflitos.</p>
+                    <p className="text-sm text-secondary-hub mt-1">Mês e duração (15 ou 30 dias) das férias de toda a equipe, com cobertura por turno e conflitos.</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                     <button type="button" onClick={exportCSV} disabled={!visibleEntries.length} className="px-3.5 py-2.5 rounded-xl border border-subtle bg-surface hover:bg-subtle text-secondary-hub text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50">
@@ -408,15 +421,15 @@ export default function VacationSchedule({ readOnly = true }) {
                                             </div>
                                             {mine.map((e) => {
                                                 const st = STATUS_STYLE[e.status] || STATUS_STYLE.planejada;
-                                                const days = countDays(e.start, e.end);
+                                                const days = entryDays(e);
                                                 const wide = yearSpan(e.start, e.end) > 6;
                                                 return (
                                                     <button key={e.id} type="button" onClick={() => openEntry(e)}
-                                                        title={`${p.name}\n${formatBR(e.start)} a ${formatBR(e.end)} · ${days} dia(s)\n${statusLabel(e.status)}${e.notes ? `\n${e.notes}` : ''}`}
+                                                        title={`${p.name}\n${formatVacationPeriod(e)}\n${statusLabel(e.status)}${e.notes ? `\n${e.notes}` : ''}`}
                                                         className={cn('absolute top-2 h-7 rounded-lg border text-white text-[10px] font-bold px-1.5 overflow-hidden whitespace-nowrap text-left cursor-pointer hover:brightness-110 transition',
                                                             st.bar, conflictEntryIds.has(e.id) && 'ring-2 ring-rose-500 ring-offset-1 ring-offset-surface')}
                                                         style={{ left: `${yearPosition(e.start)}%`, width: `${yearSpan(e.start, e.end)}%`, minWidth: 8 }}>
-                                                        {wide ? `${formatShortBR(e.start)}–${formatShortBR(e.end)} · ${days}d` : ''}
+                                                        {wide ? `${days}d` : ''}
                                                     </button>
                                                 );
                                             })}
@@ -444,7 +457,7 @@ export default function VacationSchedule({ readOnly = true }) {
                         <table className="w-full text-xs text-left">
                             <thead className="bg-subtle/60 text-[10px] uppercase tracking-wider text-muted-hub">
                                 <tr>
-                                    {['Colaborador', 'Turno', 'Início', 'Fim', 'Dias', 'Situação', 'Observações', ''].map((h) => <th key={h} className="px-4 py-2.5 font-bold whitespace-nowrap">{h}</th>)}
+                                    {['Colaborador', 'Turno', 'Mês', 'Dias', 'Situação', 'Observações', ''].map((h) => <th key={h} className="px-4 py-2.5 font-bold whitespace-nowrap">{h}</th>)}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-subtle">
@@ -452,9 +465,8 @@ export default function VacationSchedule({ readOnly = true }) {
                                     <tr key={e.id} className="hover:bg-subtle/50 group">
                                         <td className="px-4 py-2.5 font-bold whitespace-nowrap">{shortName(e.colabName)}</td>
                                         <td className="px-4 py-2.5 text-secondary-hub whitespace-nowrap">{e.shift || '—'}</td>
-                                        <td className="px-4 py-2.5 font-mono whitespace-nowrap">{formatBR(e.start)}</td>
-                                        <td className="px-4 py-2.5 font-mono whitespace-nowrap">{formatBR(e.end)}</td>
-                                        <td className="px-4 py-2.5 font-mono font-bold">{countDays(e.start, e.end)}</td>
+                                        <td className="px-4 py-2.5 whitespace-nowrap">{MONTH_NAMES[entryMonth(e)] || '—'}</td>
+                                        <td className="px-4 py-2.5 font-mono font-bold">{entryDays(e)}</td>
                                         <td className="px-4 py-2.5"><span className={cn('px-2 py-0.5 rounded-full border text-[10px] font-bold', (STATUS_STYLE[e.status] || STATUS_STYLE.planejada).chip)}>{statusLabel(e.status)}</span></td>
                                         <td className="px-4 py-2.5 text-secondary-hub max-w-[220px] truncate" title={e.notes || ''}>{e.notes || <span className="opacity-50">—</span>}</td>
                                         <td className="px-4 py-2.5 text-right">
@@ -465,7 +477,7 @@ export default function VacationSchedule({ readOnly = true }) {
                                     </tr>
                                 ))}
                                 {visibleEntries.length === 0 && (
-                                    <tr><td colSpan={8} className="p-10 text-center text-muted-hub">
+                                    <tr><td colSpan={7} className="p-10 text-center text-muted-hub">
                                         <CalendarRange className="w-8 h-8 mx-auto mb-2 opacity-40" />
                                         Nenhum período lançado ainda.{!readOnly && ' Use “Novo período” para começar.'}
                                     </td></tr>

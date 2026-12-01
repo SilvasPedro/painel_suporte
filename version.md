@@ -4,6 +4,16 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.30.0] - 2026-12-01
+
+### 🚀 Novas Funcionalidades (Added)
+- **Filtro "Somente Leitores (Qualidade)"** no Hub da Equipe, com contador "leitores" no card de força operacional. `isViewerOnly` em `services/rbac.js` identifica o nível Qualidade.
+- **Escala de Férias por mês**: o lançamento informa só o mês e a duração (15 ou 30 dias). `month` e `days` são gravados e `start`/`end` são derivados (`monthEntryRange`); registros antigos com datas continuam válidos (`entryDays`/`entryMonth`).
+
+### 🔄 Alterado (Changed)
+- Usuários com nível Qualidade deixam de aparecer nas Avaliações Semanais e Mensais, escalas (diária, domingo, folgas, operacionais, férias), rankings, organograma, relatórios, agenda e lista de colaboradores das auditorias. O Hub, por padrão, lista só a equipe operacional ativa.
+- Lista e linha do tempo de férias mostram mês e dias (sem datas); CSV com colunas Mês e Dias; cartão de férias do Meu Desempenho mostra "Mês · N dias".
+
 ## [v4.29.3] - 2026-12-01
 
 ### 🚀 Novas Funcionalidades (Added)
