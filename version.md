@@ -4,6 +4,20 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.29.2] - 2026-12-01
+
+### 🐛 Corrigido (Fixed)
+- **Botão flutuante bloqueava cliques**: o contêiner fixo das bolinhas (Atlas Bot e Ramais) do `FloatingHub` ocupava uma caixa invisível acima do botão e interceptava cliques mesmo com as bolinhas ocultas. Agora o contêiner usa `pointer-events-none` e só as bolinhas abertas recebem cliques. Teste adicionado em `floating.test.jsx`.
+
+---
+
+## [v4.29.1] - 2026-12-01
+
+### 🔄 Alterado (Changed)
+- **Home fixada no topo do menu**: a seção `inicio` é sempre a primeira e o item `home` sempre o primeiro dela (`pinDraft` em `utils/menuLayout.js`), mesmo com personalização salva. Em Personalizar menu, as setas e a troca de seção da Home ficam desabilitadas.
+
+---
+
 ## [v4.29.0] - 2026-12-01
 
 ### 🚀 Novas Funcionalidades (Added)

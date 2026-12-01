@@ -4,6 +4,28 @@ Este arquivo é um registro contínuo e mandatório de todas as adições, alter
 
 ---
 
+## [01/12/2026] — Versão v4.29.2 (Correção: botão flutuante bloqueava cliques)
+
+| Ação | Arquivo | Descrição da Alteração |
+| :--- | :--- | :--- |
+| **Alterado** | `package.json` / `package-lock.json` | Versão `4.29.1` para `4.29.2`. |
+| **Alterado** | `src/components/floating/FloatingHub.jsx` | Contêiner das bolinhas com `pointer-events-none`. |
+| **Alterado** | `src/components/floating/floating.test.jsx` | Teste do contêiner sem interceptar cliques. |
+| **Alterado** | `src/data/changelogData.js` / `version.md` / `log-att.md` | Registro da versão. |
+
+---
+
+## [01/12/2026] — Versão v4.29.1 (Home fixada no topo)
+
+| Ação | Arquivo | Descrição da Alteração |
+| :--- | :--- | :--- |
+| **Alterado** | `package.json` / `package-lock.json` | Versão `4.29.0` para `4.29.1`. |
+| **Alterado** | `src/utils/menuLayout.js` / `menuLayout.test.js` | `pinDraft`: Início e Home sempre no topo, inclusive nas ações de mover; testes. |
+| **Alterado** | `src/components/MenuCustomizerModal.jsx` | Setas e troca de seção desabilitadas para a Home. |
+| **Alterado** | `src/data/changelogData.js` / `version.md` / `log-att.md` | Registro da versão. |
+
+---
+
 ## [01/12/2026] — Versão v4.29.0 (Home: central de links do setor)
 
 | Ação | Arquivo | Descrição da Alteração |

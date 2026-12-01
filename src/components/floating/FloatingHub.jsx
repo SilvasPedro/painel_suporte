@@ -77,7 +77,7 @@ export default function FloatingHub() {
 
             {/* Bolinhas de escolha (aparecem acima do botão) */}
             <div
-                className="fixed bottom-24 right-4 sm:right-6 z-50 flex flex-col items-end gap-3"
+                className="fixed bottom-24 right-4 sm:right-6 z-50 flex flex-col items-end gap-3 pointer-events-none"
                 role="menu"
                 aria-label="Atalhos flutuantes"
                 aria-hidden={!menuOpen}

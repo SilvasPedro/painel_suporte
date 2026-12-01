@@ -3,7 +3,7 @@ import { ArrowUp, ArrowDown, RotateCcw, Save, Info } from 'lucide-react';
 import { Modal, Button } from './ui';
 import {
     buildDraft, draftToLayout, isCustomLayout, moveSection, moveItem, moveItemToSection,
-    renameSection, cleanSectionTitle, MAX_SECTION_TITLE
+    renameSection, cleanSectionTitle, MAX_SECTION_TITLE, isPinnedSection, isPinnedItem
 } from '../utils/menuLayout';
 
 const arrowCls = 'p-1.5 rounded-lg text-secondary-hub hover:text-primary-hub hover:bg-subtle disabled:opacity-30 disabled:pointer-events-none cursor-pointer transition-colors';
@@ -53,7 +53,7 @@ export default function MenuCustomizerModal({ isOpen, onClose, defaults, layout,
             <div className="space-y-4">
                 <p className="flex items-start gap-2 text-[11px] text-muted-hub leading-relaxed">
                     <Info className="w-3.5 h-3.5 mt-px shrink-0" />
-                    Use as setas para subir e descer. Para levar uma tela a outra seção, escolha o destino na lista ao lado do nome dela.
+                    Use as setas para subir e descer. Para levar uma tela a outra seção, escolha o destino na lista ao lado do nome dela. A Home fica sempre fixada no topo.
                 </p>
 
                 {draft.map((section, sIndex) => {
@@ -69,8 +69,8 @@ export default function MenuCustomizerModal({ isOpen, onClose, defaults, layout,
                                     onChange={e => setDraft(d => renameSection(d, section.id, e.target.value))}
                                     className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-surface border border-subtle text-sm font-bold text-primary-hub focus:outline-none focus:ring-2 focus:ring-rose-500/30"
                                 />
-                                <button type="button" aria-label="Subir seção" title="Subir seção" className={arrowCls} disabled={sIndex === 0} onClick={() => setDraft(d => moveSection(d, section.id, -1))}><ArrowUp className="w-4 h-4" /></button>
-                                <button type="button" aria-label="Descer seção" title="Descer seção" className={arrowCls} disabled={sIndex === draft.length - 1} onClick={() => setDraft(d => moveSection(d, section.id, 1))}><ArrowDown className="w-4 h-4" /></button>
+                                <button type="button" aria-label="Subir seção" title="Subir seção" className={arrowCls} disabled={isPinnedSection(section.id) || sIndex === 0 || (sIndex === 1 && isPinnedSection(draft[0].id))} onClick={() => setDraft(d => moveSection(d, section.id, -1))}><ArrowUp className="w-4 h-4" /></button>
+                                <button type="button" aria-label="Descer seção" title="Descer seção" className={arrowCls} disabled={isPinnedSection(section.id) || sIndex === draft.length - 1} onClick={() => setDraft(d => moveSection(d, section.id, 1))}><ArrowDown className="w-4 h-4" /></button>
                             </div>
 
                             <ul className="mt-2 space-y-1">
@@ -88,13 +88,14 @@ export default function MenuCustomizerModal({ isOpen, onClose, defaults, layout,
                                             <select
                                                 aria-label={`Mover ${item.label} para outra seção`}
                                                 value={section.id}
+                                                disabled={isPinnedItem(itemId)}
                                                 onChange={e => setDraft(d => moveItemToSection(d, itemId, e.target.value))}
                                                 className="max-w-[9.5rem] h-7 px-1.5 rounded-lg bg-surface border border-subtle text-[11px] text-secondary-hub focus:outline-none cursor-pointer"
                                             >
                                                 {draft.map(s => <option key={s.id} value={s.id}>{s.title || defaultTitle(s.id)}</option>)}
                                             </select>
-                                            <button type="button" aria-label={`Subir ${item.label}`} title="Subir" className={arrowCls} disabled={iIndex === 0} onClick={() => setDraft(d => moveItem(d, itemId, -1, canViewItem))}><ArrowUp className="w-3.5 h-3.5" /></button>
-                                            <button type="button" aria-label={`Descer ${item.label}`} title="Descer" className={arrowCls} disabled={iIndex === visibleItems.length - 1} onClick={() => setDraft(d => moveItem(d, itemId, 1, canViewItem))}><ArrowDown className="w-3.5 h-3.5" /></button>
+                                            <button type="button" aria-label={`Subir ${item.label}`} title="Subir" className={arrowCls} disabled={isPinnedItem(itemId) || iIndex === 0 || (isPinnedSection(section.id) && isPinnedItem(visibleItems[0]) && iIndex === 1)} onClick={() => setDraft(d => moveItem(d, itemId, -1, canViewItem))}><ArrowUp className="w-3.5 h-3.5" /></button>
+                                            <button type="button" aria-label={`Descer ${item.label}`} title="Descer" className={arrowCls} disabled={isPinnedItem(itemId) || iIndex === visibleItems.length - 1} onClick={() => setDraft(d => moveItem(d, itemId, 1, canViewItem))}><ArrowDown className="w-3.5 h-3.5" /></button>
                                         </li>
                                     );
                                 })}

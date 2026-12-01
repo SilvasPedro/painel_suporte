@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     cleanSectionTitle, normalizeLayout, buildDraft, applyMenuLayout, draftToLayout, isCustomLayout,
-    moveSection, moveItem, moveItemToSection, renameSection, findSectionOfItem
+    moveSection, moveItem, moveItemToSection, renameSection, findSectionOfItem, pinDraft
 } from './menuLayout';
 
 const DEFAULTS = [
@@ -109,5 +109,41 @@ describe('isCustomLayout / findSectionOfItem', () => {
         const menus = applyMenuLayout(DEFAULTS, { items: { c: ['a1', 'c1', 'c2'] } });
         expect(findSectionOfItem(menus, 'a1')).toBe('c');
         expect(findSectionOfItem(menus, 'nao-existe')).toBeNull();
+    });
+});
+
+describe('Home fixada no topo', () => {
+    const WITH_HOME = [
+        { id: 'inicio', title: 'Início', icon: 'II', items: [{ id: 'home', label: 'Home' }] },
+        ...DEFAULTS
+    ];
+
+    it('o padrão já começa pela Home', () => {
+        expect(ids(applyMenuLayout(WITH_HOME, null))[0]).toBe('inicio:home');
+    });
+
+    it('personalização salva não tira a seção Início do topo', () => {
+        const menus = applyMenuLayout(WITH_HOME, { order: ['c', 'b', 'a', 'inicio'] });
+        expect(menus.map(m => m.id)).toEqual(['inicio', 'c', 'b', 'a']);
+    });
+
+    it('a Home volta para o topo mesmo se salva em outra seção', () => {
+        const menus = applyMenuLayout(WITH_HOME, { items: { a: ['home', 'a1', 'a2'], inicio: [] } });
+        expect(ids(menus)[0]).toBe('inicio:home');
+        expect(menus.find(m => m.id === 'a').items.map(i => i.id)).toEqual(['a1', 'a2']);
+    });
+
+    it('as ações de mover não deslocam a Home', () => {
+        const d = buildDraft(WITH_HOME, null);
+        expect(moveSection(d, 'a', -1).map(s => s.id)[0]).toBe('inicio');
+        expect(moveSection(d, 'inicio', 1).map(s => s.id)[0]).toBe('inicio');
+        expect(moveItemToSection(d, 'home', 'b')[0].items).toEqual(['home']);
+        const withExtra = moveItemToSection(d, 'a1', 'inicio');
+        expect(moveItem(withExtra, 'a1', -1)[0].items).toEqual(['home', 'a1']);
+    });
+
+    it('não faz nada quando o menu não tem Home', () => {
+        const d = buildDraft(DEFAULTS, null);
+        expect(pinDraft(d)).toEqual(d);
     });
 });

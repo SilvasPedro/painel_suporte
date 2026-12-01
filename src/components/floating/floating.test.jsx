@@ -29,6 +29,13 @@ describe('FloatingHub', () => {
         expect(html).toContain('aria-hidden="true"');
     });
 
+    it('o contêiner das bolinhas não intercepta cliques (não cobre os botões da página)', () => {
+        authState.currentUser = { role: 'Gestor' };
+        const html = renderToString(<FloatingHub />);
+        const menu = html.match(/<div[^>]*role="menu"[^>]*>/)[0];
+        expect(menu).toContain('pointer-events-none');
+    });
+
     it('quem não é da gestão só tem os ramais, sem bolinha nem painel do chat', () => {
         authState.currentUser = { role: 'Operacional' };
         const html = renderToString(<FloatingHub />);

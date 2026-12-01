@@ -1,13 +1,41 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.29.0';
+export const CURRENT_VERSION = 'v4.29.2';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.29.0',
+    version: 'v4.29.2',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Correção v4.29.2: o botão flutuante deixou de bloquear cliques nos botões de editar e excluir perto do canto da tela.',
+    items: [
+      {
+        icon: MessageSquare,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Cliques bloqueados pelo botão flutuante',
+        category: 'Correção',
+        description: 'Uma área invisível acima do botão de chat e ramais interceptava cliques, e botões de editar e excluir próximos ao canto só respondiam em um ponto específico. Agora toda a área da página responde normalmente.'
+      }
+    ]
+  },
+  {
+    version: 'v4.29.1',
+    date: 'Dezembro 2026',
+    summary: 'Versão v4.29.1: a Home fica fixada no topo do menu lateral.',
+    items: [
+      {
+        icon: Compass,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Home sempre no topo',
+        category: 'Navegação',
+        description: 'A Home é o primeiro item do menu e não pode ser movida nem tirada do topo, mesmo em Personalizar menu. As demais seções e telas continuam livres para reordenar.'
+      }
+    ]
+  },
+  {
+    version: 'v4.29.0',
+    date: 'Dezembro 2026',
     summary: 'Versão v4.29.0: nova tela Home, uma central de acesso a todos os sistemas que o suporte usa no dia a dia.',
     items: [
       {
