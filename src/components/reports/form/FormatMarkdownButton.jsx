@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Sparkles, Loader2, Undo2, AlertCircle } from 'lucide-react';
+import { Loader2, Undo2, AlertCircle } from 'lucide-react';
+import { ClaudeLogo } from '../../floating/ClaudeBadge';
 import { formatMarkdownWithAI, checkTextBeforeFormat } from '../../../services/markdownFormatter';
 
 /**
@@ -45,9 +46,9 @@ export default function FormatMarkdownButton({ value, onApply, disabled = false,
                     onClick={run}
                     disabled={disabled || loading}
                     title="Organiza o texto em Markdown com IA (lista, negrito, código). O conteúdo não muda e dá para desfazer."
-                    className={`inline-flex items-center gap-1.5 rounded-lg border font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-violet-500/10 border-violet-500/30 text-violet-700 dark:text-violet-300 hover:bg-violet-500/20 ${compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'}`}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[#D97757]/10 border-[#D97757]/40 text-[#A8522F] dark:text-[#EBA183] hover:bg-[#D97757]/20 hover:border-[#D97757]/60 ${compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'}`}
                 >
-                    {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />}
+                    {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D97757]" aria-hidden="true" /> : <ClaudeLogo className="w-3.5 h-3.5" />}
                     <span>{loading ? 'Formatando…' : 'Formatar com IA'}</span>
                 </button>
                 {original !== null && !loading && (
