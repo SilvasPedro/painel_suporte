@@ -118,6 +118,9 @@ export default function StatusActions({ status, sending, onSubmit }) {
                         disabled={sending}
                         compact
                     />
+                    <p className="text-[11px] text-muted-hub">
+                        Aceita formatação: <strong>**negrito**</strong>, <em>*itálico*</em>, <u>++sublinhado++</u>, <del>~~riscado~~</del>, <code>`código`</code> e listas com "- ".
+                    </p>
 
                     <label className="flex items-start gap-2 text-xs font-medium text-primary-hub cursor-pointer select-none">
                         <input

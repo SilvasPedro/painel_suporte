@@ -4,6 +4,13 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.32.2] - 2026-12-03
+
+### 🚀 Novas Funcionalidades (Added)
+- **Markdown básico nos comentários**: a linha do tempo (`detail/ActivityFeed.jsx`) e o Parecer oficial passam a renderizar negrito, itálico, sublinhado (`++texto++`), riscado, código, listas, citação e links, pelo novo `detail/CommentMarkdown.jsx` (react-markdown com rehype-sanitize). Títulos, tabelas, imagens e HTML cru viram texto simples. O campo de comentário do status mostra a sintaxe aceita. Comentários antigos mantêm as quebras de linha.
+
+---
+
 ## [v4.32.1] - 2026-12-03
 
 ### 🚀 Novas Funcionalidades (Added)

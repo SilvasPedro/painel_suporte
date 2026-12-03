@@ -1,13 +1,29 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.32.1';
+export const CURRENT_VERSION = 'v4.32.2';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.32.1',
+    version: 'v4.32.2',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.32.2: comentários e atualizações de status aceitam formatação básica (negrito, itálico, sublinhado, riscado, código e listas) para facilitar a leitura.',
+    items: [
+      {
+        icon: FileText,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Formatação nos comentários',
+        category: 'Relatórios',
+        description: 'Nos comentários de iniciar, suspender, cancelar e encerrar tarefas (e nos comentários do chamado) use **negrito**, *itálico*, ++sublinhado++, ~~riscado~~, `código` e listas com "- ". Eles aparecem formatados na linha do tempo e no Parecer oficial. HTML, imagens e títulos continuam bloqueados.'
+      }
+    ]
+  },
+  {
+    version: 'v4.32.1',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.32.1: o botão Formatar com IA ganhou o logo e a cor da Claude e agora também aparece no comentário de mudança de status da tarefa.',
     items: [
       {

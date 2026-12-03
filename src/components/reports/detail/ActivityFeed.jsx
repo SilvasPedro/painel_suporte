@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, UserCheck, ArrowRightLeft, Eye, MessageSquare, ShieldCheck, ArrowDownWideNarrow, ArrowUpWideNarrow } from 'lucide-react';
 import { getRoleLabel } from '../../../services/rbac';
+import CommentMarkdown from './CommentMarkdown';
 import {
     buildActivityFeed, describeEvent, formatDateTime, getIdleLabel, getStatusLabel, sortFeed,
     FEED_ORDERS, FEED_ORDER_STORAGE_KEY
@@ -132,7 +133,7 @@ export default function ActivityFeed({ report, currentUserId }) {
                                             Parecer da liderança{item.status ? ` • ${getStatusLabel(item.status)}` : ''}
                                         </p>
                                     )}
-                                    <p className="text-sm text-secondary-hub leading-relaxed whitespace-pre-wrap break-words">{item.text}</p>
+                                    <CommentMarkdown text={item.text} />
                                 </div>
                             </div>
                         </li>

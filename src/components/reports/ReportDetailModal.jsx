@@ -6,6 +6,7 @@ import {
 import { doc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import SafeMarkdown from './SafeMarkdown';
+import CommentMarkdown from './detail/CommentMarkdown';
 import AttachmentGallery from './attachments/AttachmentGallery';
 import CollapsibleContent from './detail/CollapsibleContent';
 import { calculateSlaStatus } from '../../utils/ispHelpers';
@@ -449,7 +450,7 @@ export default function ReportDetailModal({
                                             {copiedSolution ? 'Copiado' : 'Copiar'}
                                         </button>
                                     </div>
-                                    <p className="text-sm text-primary-hub leading-relaxed whitespace-pre-wrap">{opinion}</p>
+                                    <CommentMarkdown text={opinion} className="text-primary-hub" />
                                     {report.lastUpdatedBy && (
                                         <p className="text-xs text-muted-hub mt-2">Atualizado por {report.lastUpdatedBy}{report.updatedAt ? ` • ${formatDateTime(report.updatedAt)}` : ''}</p>
                                     )}
