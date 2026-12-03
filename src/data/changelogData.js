@@ -1,13 +1,29 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.32.0';
+export const CURRENT_VERSION = 'v4.32.1';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.32.0',
+    version: 'v4.32.1',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.32.1: o botão Formatar com IA ganhou o logo e a cor da Claude e agora também aparece no comentário de mudança de status da tarefa.',
+    items: [
+      {
+        icon: Sparkles,
+        iconColor: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
+        title: 'Formatar com IA no status da tarefa',
+        category: 'Relatórios',
+        description: 'Ao iniciar, suspender, cancelar ou encerrar uma tarefa, o campo de comentário tem o botão Formatar com IA para organizar o texto da atualização em Markdown, com Desfazer. O botão agora usa o logo e o laranja da Claude.'
+      }
+    ]
+  },
+  {
+    version: 'v4.32.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.32.0: o formulário de solicitações foi refeito (Editar agora abre com os dados preenchidos), prints podem ser colados e anexados com miniatura e tela cheia, e um botão formata o texto em Markdown com IA.',
     items: [
       {

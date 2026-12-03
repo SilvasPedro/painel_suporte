@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Play, PauseCircle, CheckCircle2, XCircle, RotateCcw, Undo2, Loader2, AlertCircle, X } from 'lucide-react';
 import { normalizeStatus, isClosedStatus } from '../../../utils/reportTimeline';
+import FormatMarkdownButton from '../form/FormatMarkdownButton';
 
 /** Status em que o comentário é obrigatório (motivo ou solução). */
 const REQUIRES_COMMENT = ['Resolvido', 'Cancelado', 'Suspenso'];
@@ -108,6 +109,14 @@ export default function StatusActions({ status, sending, onSubmit }) {
                         onChange={e => { setText(e.target.value); if (error) setError(''); }}
                         placeholder={placeholderFor(action.target)}
                         className="w-full p-3 border border-subtle rounded-xl text-sm text-primary-hub placeholder:text-muted-hub focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none bg-canvas resize-y leading-relaxed"
+                    />
+
+                    <FormatMarkdownButton
+                        key={action.target}
+                        value={text}
+                        onApply={(next) => { setText(next); if (error) setError(''); }}
+                        disabled={sending}
+                        compact
                     />
 
                     <label className="flex items-start gap-2 text-xs font-medium text-primary-hub cursor-pointer select-none">

@@ -4,6 +4,16 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.32.1] - 2026-12-03
+
+### 🚀 Novas Funcionalidades (Added)
+- **Formatar com IA no status da tarefa**: o painel "Status da tarefa" (`detail/StatusActions.jsx`) ganhou o botão no comentário de iniciar, suspender, cancelar, encerrar ou voltar para pendente. Reaproveita `FormatMarkdownButton` (Desfazer incluso) e reinicia ao trocar de ação.
+
+### 🔄 Alterado (Changed)
+- `FormatMarkdownButton` usa o símbolo e o laranja da Claude (`#D97757`) no lugar do ícone de brilho e do roxo.
+
+---
+
 ## [v4.32.0] - 2026-12-03
 
 ### 🚀 Novas Funcionalidades (Added)
