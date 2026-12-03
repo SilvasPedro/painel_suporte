@@ -1,13 +1,43 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.30.1';
+export const CURRENT_VERSION = 'v4.31.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.30.1',
+    version: 'v4.31.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.31.0: a Home virou a Central de Links dentro de Meu Espaço, continua sendo a primeira tela após o login e os grupos têm ordem configurável e a Auditoria Terceirizada ganha a classificação Serviços Adicionais.',
+    items: [
+      {
+        icon: Compass,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Central de Links em Meu Espaço',
+        category: 'Menu',
+        description: 'A seção Início deixou de existir. Os links dos sistemas ficam na Central de Links, o primeiro item de Meu Espaço, e é essa a tela que abre sempre que você entra na plataforma, com a mensagem de boas-vindas.'
+      },
+      {
+        icon: FolderPlus,
+        iconColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+        title: 'Ordem dos grupos escolhida por você',
+        category: 'Configurações',
+        description: 'Em Configurações > Central de Links, as setas ao lado de cada categoria mudam a ordem em que os grupos aparecem para toda a equipe (por exemplo, Atendimento, Base de Conhecimento, Consultas Auxiliares e depois Ferramentas e Atalhos Gerais). Links sem categoria ficam sempre no fim, em Outros.'
+      },
+      {
+        icon: Headphones,
+        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        title: 'Serviços Adicionais na Auditoria Terceirizada',
+        category: 'Auditoria Terceirizada',
+        description: 'Nova classificação "Serviços Adicionais" em Processo Realizado, disponível no lançamento, na edição, no filtro de processos, no gráfico e na importação CSV.'
+      }
+    ]
+  },
+  {
+    version: 'v4.30.1',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.30.1: férias de 15 dias agora exigem informar o mês dos outros 15 dias.',
     items: [
       {

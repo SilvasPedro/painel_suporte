@@ -4,6 +4,18 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.31.0] - 2026-12-03
+
+### 🚀 Novas Funcionalidades (Added)
+- **Ordem dos grupos da Central de Links**: em Configurações > Central de Links, setas em cada categoria mudam a ordem de exibição dos grupos para toda a equipe (`moveCategory` em `utils/homeLinks.js`). Links sem categoria continuam no fim, em "Outros".
+- **Serviços Adicionais na Auditoria Terceirizada**: nova opção em "Processo Realizado" (`OFFICIAL_PROCESSES` em `pages/ThirdPartyAudits.jsx`), presente no formulário, filtro, gráfico e importação CSV.
+
+### 🔄 Alterado (Changed)
+- **Home virou "Central de Links" dentro de Meu Espaço**: a seção "Início" foi removida do menu. A tela (tab `home`, mantida para não perder permissões nem links salvos) é o primeiro item fixo de Meu Espaço e continua sendo a tela aberta após o login.
+- Módulo `home` do RBAC renomeado para "Central de Links".
+
+---
+
 ## [v4.30.1] - 2026-12-01
 
 ### 🔄 Alterado (Changed)

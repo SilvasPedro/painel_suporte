@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Compass, Plus, Pencil, Trash2, Check, X, Loader2, FolderPlus, ExternalLink, Search } from 'lucide-react';
+import { Compass, Plus, Pencil, Trash2, Check, X, Loader2, FolderPlus, ExternalLink, Search, ArrowUp, ArrowDown } from 'lucide-react';
 import { subscribeHomeLinks, saveHomeLinks } from '../../services/homeLinks';
 import {
     ICON_CATALOG, MAX_LINKS, MAX_CATEGORIES, MAX_NAME, MAX_CATEGORY,
-    cleanLinkName, cleanCategoryName, normalizeUrl, normalizeIconRef, newId, normalizeHomeLinks
+    cleanLinkName, cleanCategoryName, normalizeUrl, normalizeIconRef, newId, normalizeHomeLinks, moveCategory
 } from '../../utils/homeLinks';
 import { useNotification } from '../../context/NotificationContext';
 import { usePermissions } from '../../context/PermissionsContext';
@@ -104,6 +104,12 @@ export const HomeLinksTab = () => {
         if (ok) setEditingCategory(null);
     };
 
+    const handleMoveCategory = async (cat, direction) => {
+        const moved = moveCategory(data.categories, cat.id, direction);
+        if (moved === data.categories) return;
+        await persist({ ...data, categories: moved }, `Grupo "${cat.name}" movido.`);
+    };
+
     const handleDeleteCategory = async (cat) => {
         const count = data.links.filter(l => l.categoryId === cat.id).length;
         const extra = count > 0 ? ` Os ${count} link(s) dela passarão para "Outros".` : '';
@@ -134,12 +140,12 @@ export const HomeLinksTab = () => {
             if (data.links.length >= MAX_LINKS) { showToast(`Limite de ${MAX_LINKS} links atingido.`, 'error'); return; }
             links = [...data.links, entry];
         }
-        const ok = await persist(normalizeHomeLinks({ ...data, links }), form.id ? 'Link atualizado.' : `"${name}" adicionado à Home.`);
+        const ok = await persist(normalizeHomeLinks({ ...data, links }), form.id ? 'Link atualizado.' : `"${name}" adicionado à Central de Links.`);
         if (ok) setForm(EMPTY_FORM);
     };
 
     const handleDeleteLink = async (link) => {
-        if (!window.confirm(`Remover "${link.name}" da Home?`)) return;
+        if (!window.confirm(`Remover "${link.name}" da Central de Links?`)) return;
         if (form.id === link.id) setForm(EMPTY_FORM);
         await persist({ ...data, links: data.links.filter(l => l.id !== link.id) }, `"${link.name}" removido.`);
     };
@@ -175,10 +181,10 @@ export const HomeLinksTab = () => {
                 <div className="border-b border-subtle pb-5">
                     <h2 className="text-lg sm:text-xl font-bold text-primary-hub flex items-center gap-2">
                         <Compass className="w-5 h-5 text-rose-600 dark:text-rose-400" />
-                        Central de Links da Home
+                        Central de Links
                     </h2>
                     <p className="text-xs sm:text-sm text-secondary-hub mt-0.5 leading-relaxed">
-                        Cadastre os sistemas usados no dia a dia do suporte. Eles aparecem como cartões na tela Home, agrupados por categoria.
+                        Cadastre os sistemas usados no dia a dia do suporte. Eles aparecem como cartões na Central de Links (Meu Espaço), agrupados por categoria.
                     </p>
                 </div>
 
@@ -190,10 +196,11 @@ export const HomeLinksTab = () => {
 
                 {/* Categorias */}
                 <section className="space-y-3" aria-labelledby="home-cats">
-                    <h3 id="home-cats" className="text-sm font-bold text-primary-hub">Categorias</h3>
+                    <h3 id="home-cats" className="text-sm font-bold text-primary-hub">Categorias (grupos)</h3>
+                    <p className="text-xs text-secondary-hub">A ordem abaixo é a ordem em que os grupos aparecem na Central de Links. Use as setas para mudar. Links sem categoria ficam sempre no fim, em &quot;Outros&quot;.</p>
                     <div className="flex flex-wrap gap-2">
                         {data.categories.length === 0 && <span className="text-xs text-secondary-hub">Nenhuma categoria criada.</span>}
-                        {data.categories.map(cat => (
+                        {data.categories.map((cat, catIndex) => (
                             <div key={cat.id} className="flex items-center gap-1 bg-subtle border border-subtle rounded-full pl-3 pr-1 py-1">
                                 {editingCategory?.id === cat.id ? (
                                     <>
@@ -215,6 +222,8 @@ export const HomeLinksTab = () => {
                                         <span className="text-[10px] text-secondary-hub">({data.links.filter(l => l.categoryId === cat.id).length})</span>
                                         {isEditable && (
                                             <>
+                                                <button type="button" onClick={() => handleMoveCategory(cat, -1)} disabled={saving || catIndex === 0} aria-label={`Mover ${cat.name} para antes`} title="Mover para antes" className="p-1 rounded-full text-secondary-hub hover:bg-surface cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"><ArrowUp className="w-3 h-3 -rotate-90" /></button>
+                                                <button type="button" onClick={() => handleMoveCategory(cat, 1)} disabled={saving || catIndex === data.categories.length - 1} aria-label={`Mover ${cat.name} para depois`} title="Mover para depois" className="p-1 rounded-full text-secondary-hub hover:bg-surface cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"><ArrowDown className="w-3 h-3 -rotate-90" /></button>
                                                 <button type="button" onClick={() => setEditingCategory({ id: cat.id, name: cat.name })} aria-label={`Renomear ${cat.name}`} className="p-1 rounded-full text-secondary-hub hover:bg-surface cursor-pointer"><Pencil className="w-3 h-3" /></button>
                                                 <button type="button" onClick={() => handleDeleteCategory(cat)} disabled={saving} aria-label={`Excluir ${cat.name}`} className="p-1 rounded-full text-rose-600 hover:bg-surface cursor-pointer"><Trash2 className="w-3 h-3" /></button>
                                             </>

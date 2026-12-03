@@ -6,7 +6,7 @@ import {
     TrendingUp, Clock, Star, ClipboardList, Target, Trophy,
     Rocket, Activity, CheckSquare, Phone, MessageCircle,
     Award, AlertTriangle, Database, CheckCircle, Loader2, ShieldCheck, CalendarDays, Calendar, Network,
-    ChevronDown, ChevronUp, ChevronRight, Menu, X, FileText, Info, Shield, User, History, Lock, Sparkles, Headphones, Coffee, Search, Compass, Wifi, SlidersHorizontal, Plane, CalendarCheck, Home as HomeIcon
+    ChevronDown, ChevronUp, ChevronRight, Menu, X, FileText, Info, Shield, User, History, Lock, Sparkles, Headphones, Coffee, Search, Compass, Wifi, SlidersHorizontal, Plane, CalendarCheck
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { logout } from '../services/auth';
@@ -69,18 +69,11 @@ const logo = faviconLogo;
 // Menu padrão. Cada usuário pode renomear as seções e reposicionar os itens (ver utils/menuLayout.js).
 const DEFAULT_NAV_MENUS = [
     {
-        id: 'inicio',
-        title: 'Início',
-        icon: HomeIcon,
-        items: [
-            { id: 'home', label: 'Home', icon: HomeIcon },
-        ]
-    },
-    {
         id: 'individual',
         title: 'Meu Espaço',
         icon: User,
         items: [
+            { id: 'home', label: 'Central de Links', icon: Compass },
             { id: 'my_dashboard', label: 'Meu Desempenho', icon: Activity },
             { id: 'my_history', label: 'Meu Histórico', icon: History },
         ]

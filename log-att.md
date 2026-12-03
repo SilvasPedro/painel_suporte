@@ -4,6 +4,20 @@ Este arquivo é um registro contínuo e mandatório de todas as adições, alter
 
 ---
 
+## [03/12/2026] — Versão v4.31.0 (Central de Links em Meu Espaço e ordem dos grupos)
+
+| Ação | Arquivo | Descrição da Alteração |
+| :--- | :--- | :--- |
+| **Alterado** | `package.json` / `package-lock.json` | Versão `4.30.1` para `4.31.0`. |
+| **Alterado** | `src/pages/AdminDashboard.jsx` | Seção "Início" removida; "Central de Links" é o primeiro item de Meu Espaço. |
+| **Alterado** | `src/utils/menuLayout.js` / `.test.js` | Fixação passa a ser Meu Espaço no topo e Central de Links como primeiro item; teste de layout antigo. |
+| **Alterado** | `src/utils/homeLinks.js` / `.test.js` | Novo `moveCategory` e testes da ordem dos grupos. |
+| **Alterado** | `src/components/settings/HomeLinksTab.jsx` | Setas para mudar a ordem das categorias e textos. |
+| **Alterado** | `src/pages/ThirdPartyAudits.jsx` | Nova classificação "Serviços Adicionais" em Processo Realizado. |
+| **Alterado** | `src/pages/Home.jsx` / `src/services/rbac.js` | Textos e nome do módulo "Central de Links". |
+| **Alterado** | `src/data/changelogData.js` / `version.md` / `log-att.md` | Registro da versão. |
+
+
 ## [01/12/2026] — Versão v4.30.1 (Férias de 15 dias exigem o outro mês)
 
 | Ação | Arquivo | Descrição da Alteração |

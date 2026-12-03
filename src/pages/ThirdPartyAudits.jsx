@@ -25,7 +25,8 @@ const OFFICIAL_PROCESSES = [
     'Lentidão/Oscilação',
     'Suporte TV',
     'Informações',
-    'Assuntos Financeiros'
+    'Assuntos Financeiros',
+    'Serviços Adicionais'
 ];
 
 // Regra de validação: Verificação de auditoria concluída vs pendente de preenchimento

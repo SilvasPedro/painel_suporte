@@ -69,9 +69,9 @@ export const SYSTEM_MODULES = [
     // Grupo: Principal
     {
         id: 'home',
-        label: 'Home',
+        label: 'Central de Links',
         group: 'Principal',
-        description: 'Central de acesso aos sistemas e serviços usados no dia a dia do suporte, em cartões por categoria. Os links são cadastrados em Configurações.'
+        description: 'Tela inicial após o login, dentro de Meu Espaço: central de acesso aos sistemas e serviços usados no dia a dia do suporte, em cartões por grupo. Os links e a ordem dos grupos são cadastrados em Configurações.'
     },
     {
         id: 'my_profile',

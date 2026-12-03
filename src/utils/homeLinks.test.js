@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     normalizeUrl, normalizeIconRef, parseIconRef, faviconUrl, normalizeHomeLinks,
-    groupLinksByCategory, firstName, cleanLinkName, UNCATEGORIZED_ID
+    groupLinksByCategory, firstName, cleanLinkName, UNCATEGORIZED_ID, moveCategory
 } from './homeLinks';
 
 describe('normalizeUrl', () => {
@@ -90,5 +90,26 @@ describe('textos', () => {
     it('primeiro nome', () => {
         expect(firstName('Pedro Souza')).toBe('Pedro');
         expect(firstName('')).toBe('Usuário');
+    });
+});
+
+describe('ordem dos grupos', () => {
+    const cats = [{ id: 'a', name: 'Atendimento' }, { id: 'b', name: 'Base de Conhecimento' }, { id: 'c', name: 'Ferramentas' }];
+    const link = (id, categoryId) => ({ id, name: id, url: 'https://x.com', categoryId });
+
+    it('sobe e desce um grupo', () => {
+        expect(moveCategory(cats, 'b', -1).map(c => c.id)).toEqual(['b', 'a', 'c']);
+        expect(moveCategory(cats, 'b', 1).map(c => c.id)).toEqual(['a', 'c', 'b']);
+    });
+
+    it('não muda nas pontas nem com id desconhecido', () => {
+        expect(moveCategory(cats, 'a', -1)).toBe(cats);
+        expect(moveCategory(cats, 'c', 1)).toBe(cats);
+        expect(moveCategory(cats, 'zz', 1)).toBe(cats);
+    });
+
+    it('a tela segue a ordem escolhida e "Outros" fica no fim', () => {
+        const data = { categories: moveCategory(moveCategory(cats, 'c', -1), 'c', -1), links: [link('l1', 'a'), link('l2', 'b'), link('l3', 'c'), link('l4', '')] };
+        expect(groupLinksByCategory(data).map(s => s.id)).toEqual(['c', 'a', 'b', UNCATEGORIZED_ID]);
     });
 });

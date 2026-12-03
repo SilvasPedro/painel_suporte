@@ -150,6 +150,20 @@ export const groupLinksByCategory = (data, { includeEmpty = false, query = '' } 
     return includeEmpty ? sections : sections.filter(s => s.links.length > 0);
 };
 
+/**
+ * Sobe (-1) ou desce (+1) uma categoria. A ordem da lista é a ordem dos grupos na Central de Links.
+ * Devolve a mesma lista quando o movimento não é possível (id desconhecido ou já na ponta).
+ */
+export const moveCategory = (categories, categoryId, direction) => {
+    const list = Array.isArray(categories) ? categories : [];
+    const from = list.findIndex(c => c.id === categoryId);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= list.length) return list;
+    const next = [...list];
+    [next[from], next[to]] = [next[to], next[from]];
+    return next;
+};
+
 /** Primeiro nome para a saudação. */
 export const firstName = (fullName, fallback = 'Usuário') => {
     const name = cleanText(fullName, 80);

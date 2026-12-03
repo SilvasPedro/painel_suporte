@@ -91,7 +91,7 @@ const Home = ({ onNavigate }) => {
                             Bem-vindo, {name}
                         </h1>
                         <p className="text-sm text-secondary-hub mt-1">
-                            Central de acesso aos sistemas e serviços do dia a dia do suporte.
+                            Central de Links: acesso rápido aos sistemas e serviços do dia a dia do suporte.
                         </p>
                     </div>
                     <div className="relative w-full sm:w-72">

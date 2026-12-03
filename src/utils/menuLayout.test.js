@@ -113,37 +113,41 @@ describe('isCustomLayout / findSectionOfItem', () => {
     });
 });
 
-describe('Home fixada no topo', () => {
+describe('Central de Links fixada no topo de Meu Espaço', () => {
     const WITH_HOME = [
-        { id: 'inicio', title: 'Início', icon: 'II', items: [{ id: 'home', label: 'Home' }] },
+        { id: 'individual', title: 'Meu Espaço', icon: 'II', items: [{ id: 'home', label: 'Central de Links' }, { id: 'mine', label: 'Meu' }] },
         ...DEFAULTS
     ];
 
-    it('o padrão já começa pela Home', () => {
-        expect(ids(applyMenuLayout(WITH_HOME, null))[0]).toBe('inicio:home');
+    it('o padrão já começa por Meu Espaço com a Central de Links', () => {
+        expect(ids(applyMenuLayout(WITH_HOME, null))[0]).toBe('individual:home,mine');
     });
 
-    it('personalização salva não tira a seção Início do topo', () => {
-        const menus = applyMenuLayout(WITH_HOME, { order: ['c', 'b', 'a', 'inicio'] });
-        expect(menus.map(m => m.id)).toEqual(['inicio', 'c', 'b', 'a']);
+    it('personalização salva não tira Meu Espaço do topo', () => {
+        const menus = applyMenuLayout(WITH_HOME, { order: ['c', 'b', 'a', 'individual'] });
+        expect(menus.map(m => m.id)).toEqual(['individual', 'c', 'b', 'a']);
     });
 
-    it('a Home volta para o topo mesmo se salva em outra seção', () => {
-        const menus = applyMenuLayout(WITH_HOME, { items: { a: ['home', 'a1', 'a2'], inicio: [] } });
-        expect(ids(menus)[0]).toBe('inicio:home');
+    it('a Central de Links volta ao primeiro lugar mesmo se salva em outra seção ou posição', () => {
+        const menus = applyMenuLayout(WITH_HOME, { items: { a: ['home', 'a1', 'a2'], individual: ['mine'] } });
+        expect(ids(menus)[0]).toBe('individual:home,mine');
         expect(menus.find(m => m.id === 'a').items.map(i => i.id)).toEqual(['a1', 'a2']);
     });
 
-    it('as ações de mover não deslocam a Home', () => {
-        const d = buildDraft(WITH_HOME, null);
-        expect(moveSection(d, 'a', -1).map(s => s.id)[0]).toBe('inicio');
-        expect(moveSection(d, 'inicio', 1).map(s => s.id)[0]).toBe('inicio');
-        expect(moveItemToSection(d, 'home', 'b')[0].items).toEqual(['home']);
-        const withExtra = moveItemToSection(d, 'a1', 'inicio');
-        expect(moveItem(withExtra, 'a1', -1)[0].items).toEqual(['home', 'a1']);
+    it('layout antigo com a seção Início (removida) não quebra e mantém a Central de Links no topo', () => {
+        const menus = applyMenuLayout(WITH_HOME, { order: ['inicio', 'a'], items: { inicio: ['home'] } });
+        expect(ids(menus)[0]).toBe('individual:home,mine');
     });
 
-    it('não faz nada quando o menu não tem Home', () => {
+    it('as ações de mover não deslocam a Central de Links', () => {
+        const d = buildDraft(WITH_HOME, null);
+        expect(moveSection(d, 'a', -1).map(s => s.id)[0]).toBe('individual');
+        expect(moveSection(d, 'individual', 1).map(s => s.id)[0]).toBe('individual');
+        expect(moveItemToSection(d, 'home', 'b')[0].items).toEqual(['home', 'mine']);
+        expect(moveItem(d, 'mine', -1)[0].items).toEqual(['home', 'mine']);
+    });
+
+    it('não faz nada quando o menu não tem a Central de Links', () => {
         const d = buildDraft(DEFAULTS, null);
         expect(pinDraft(d)).toEqual(d);
     });

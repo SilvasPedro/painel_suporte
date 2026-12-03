@@ -9,8 +9,8 @@
 export const MAX_SECTION_TITLE = 28;
 export const MENU_LAYOUT_VERSION = 1;
 
-/** Home fica fixada no topo do menu: a seção "Início" é sempre a primeira e a "Home" o primeiro item dela. */
-export const PINNED_SECTION_ID = 'inicio';
+/** A Central de Links (tab 'home') fica fixada no topo do menu: dentro de "Meu Espaço", que é a primeira seção, ela é o primeiro item. */
+export const PINNED_SECTION_ID = 'individual';
 export const PINNED_ITEM_ID = 'home';
 export const isPinnedSection = (sectionId) => sectionId === PINNED_SECTION_ID;
 export const isPinnedItem = (itemId) => itemId === PINNED_ITEM_ID;
