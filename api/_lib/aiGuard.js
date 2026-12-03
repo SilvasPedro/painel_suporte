@@ -52,7 +52,12 @@ const bearerToken = (req) => {
  * Confere login, perfil e limite de uso.
  * @returns {Promise<{ ok: true, user: { uid: string, email: string } } | { ok: false, status: number, json: object, headers?: object }>}
  */
-export const authorizeAiRequest = async ({ req, env = {}, fetchImpl = fetch, now = Date.now() }) => {
+export const authorizeAiRequest = async ({
+    req, env = {}, fetchImpl = fetch, now = Date.now(),
+    requireStaff = true,   // false: qualquer pessoa logada (ex.: formatar texto em Markdown)
+    bucket = '',           // limite de chamadas separado por recurso (ex.: "fmt")
+    perMinute = AI_LIMITS.perMinute
+}) => {
     const projectId = env.FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID || DEFAULT_PROJECT_ID;
     const idToken = bearerToken(req);
 
@@ -63,17 +68,19 @@ export const authorizeAiRequest = async ({ req, env = {}, fetchImpl = fetch, now
         return { ok: false, status: 401, json: { error: 'nao-autenticado', message: 'Entre no sistema para usar a IA.' } };
     }
 
-    let staff = false;
-    try {
-        staff = await isStaffUser(user, { idToken, projectId, fetchImpl });
-    } catch {
-        staff = false;
-    }
-    if (!staff) {
-        return { ok: false, status: 403, json: { error: 'sem-permissao', message: 'O Atlas Bot é exclusivo da gestão.' } };
+    if (requireStaff) {
+        let staff = false;
+        try {
+            staff = await isStaffUser(user, { idToken, projectId, fetchImpl });
+        } catch {
+            staff = false;
+        }
+        if (!staff) {
+            return { ok: false, status: 403, json: { error: 'sem-permissao', message: 'O Atlas Bot é exclusivo da gestão.' } };
+        }
     }
 
-    const limit = checkRateLimit(user.uid, now);
+    const limit = checkRateLimit(bucket ? `${bucket}:${user.uid}` : user.uid, now, perMinute);
     if (!limit.allowed) {
         return {
             ok: false,

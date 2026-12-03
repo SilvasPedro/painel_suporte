@@ -35,10 +35,16 @@ export const getWorkingModel = () => workingModel;
  * Outros erros sobem para a rota, que os explica ao usuário.
  * @returns {Promise<{ response: object, model: string }>}
  */
-export const generateWithFallback = async ({ ai, request, requestOptions, env = {}, onModelSkipped = () => {} }) => {
-    const candidates = getModelCandidates(env);
+export const generateWithFallback = async ({
+    ai, request, requestOptions, env = {}, onModelSkipped = () => {},
+    models = null,     // lista própria de modelos (ex.: Haiku primeiro), em vez da lista padrão
+    remember = true    // false: não grava o modelo usado, para não mudar a escolha do chat
+}) => {
+    const candidates = Array.isArray(models) && models.length
+        ? [...new Set(models.map(cleanModelName).filter(Boolean))]
+        : getModelCandidates(env);
     // começa pelo modelo que já funcionou nesta instância, se ele ainda estiver na lista
-    const ordered = workingModel && candidates.includes(workingModel)
+    const ordered = remember && workingModel && candidates.includes(workingModel)
         ? [workingModel, ...candidates.filter(m => m !== workingModel)]
         : candidates;
 
@@ -46,7 +52,7 @@ export const generateWithFallback = async ({ ai, request, requestOptions, env = 
     for (const model of ordered) {
         try {
             const response = await ai.messages.create({ ...request, model }, requestOptions);
-            workingModel = model;
+            if (remember) workingModel = model;
             return { response, model };
         } catch (error) {
             lastError = error;

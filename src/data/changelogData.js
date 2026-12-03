@@ -1,13 +1,43 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.31.0';
+export const CURRENT_VERSION = 'v4.32.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.31.0',
+    version: 'v4.32.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.32.0: o formulário de solicitações foi refeito (Editar agora abre com os dados preenchidos), prints podem ser colados e anexados com miniatura e tela cheia, e um botão formata o texto em Markdown com IA.',
+    items: [
+      {
+        icon: Layout,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Formulário de solicitações refeito',
+        category: 'Relatórios',
+        description: 'Ao clicar em Editar, o formulário abre com tudo o que já estava salvo, em vez de vir em branco. O layout agora tem o essencial à esquerda (título, descrição, anexos) e os detalhes à direita (tipo, prioridade, prazo, responsável e quem acompanha), com aviso antes de descartar o que foi escrito. Ctrl + Enter salva.'
+      },
+      {
+        icon: FileText,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Anexos com miniatura e tela cheia',
+        category: 'Relatórios',
+        description: 'Cole um print com Ctrl + V, arraste ou escolha arquivos (imagem ou PDF, até 6 por solicitação). As imagens são reduzidas automaticamente antes do envio. No chamado aparecem como miniaturas; clique para ver em tela cheia, com setas para trocar de imagem. Descrições longas ficam recolhidas com o botão Ver descrição completa.'
+      },
+      {
+        icon: Sparkles,
+        iconColor: 'text-violet-500 bg-violet-500/10 border-violet-500/20',
+        title: 'Formatar com IA',
+        category: 'Relatórios',
+        description: 'Escreva o texto corrido na descrição ou em um comentário e clique em Formatar com IA: o Claude Haiku organiza em listas, negrito e código sem mudar o conteúdo. Dá para desfazer em seguida.'
+      }
+    ]
+  },
+  {
+    version: 'v4.31.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.31.0: a Home virou a Central de Links dentro de Meu Espaço, continua sendo a primeira tela após o login e os grupos têm ordem configurável e a Auditoria Terceirizada ganha a classificação Serviços Adicionais.',
     items: [
       {

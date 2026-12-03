@@ -87,3 +87,27 @@ describe('generateWithFallback', () => {
         expect(ai.calls).toHaveLength(1);
     });
 });
+
+
+describe('generateWithFallback com lista própria', () => {
+    it('usa a lista informada (Haiku primeiro) e não grava o modelo usado', async () => {
+        const ai = makeAi({});
+        const { model } = await generateWithFallback({ ai, request, models: ['claude-haiku-5-5', 'claude-sonnet-5-5'], remember: false });
+        expect(model).toBe('claude-haiku-5-5');
+        expect(getWorkingModel()).toBe('');
+    });
+
+    it('cai para o próximo da lista própria quando o primeiro não existe', async () => {
+        const ai = makeAi({ 'claude-haiku-5-5': notFound('claude-haiku-5-5') });
+        const { model } = await generateWithFallback({ ai, request, models: ['claude-haiku-5-5', 'claude-sonnet-5-5'], remember: false });
+        expect(model).toBe('claude-sonnet-5-5');
+        expect(getWorkingModel()).toBe('');
+    });
+
+    it('o modelo lembrado pelo chat não atropela a lista do formatador', async () => {
+        await generateWithFallback({ ai: makeAi({}), request });
+        const ai = makeAi({});
+        const { model } = await generateWithFallback({ ai, request, models: ['claude-haiku-5-5', 'claude-sonnet-5-5'], remember: false });
+        expect(model).toBe('claude-haiku-5-5');
+    });
+});

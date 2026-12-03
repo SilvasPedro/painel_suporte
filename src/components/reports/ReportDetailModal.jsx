@@ -6,6 +6,8 @@ import {
 import { doc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import SafeMarkdown from './SafeMarkdown';
+import AttachmentGallery from './attachments/AttachmentGallery';
+import CollapsibleContent from './detail/CollapsibleContent';
 import { calculateSlaStatus } from '../../utils/ispHelpers';
 import {
     normalizeCategory,
@@ -424,9 +426,17 @@ export default function ReportDetailModal({
                                     <FileText className="w-3.5 h-3.5 text-rose-500" aria-hidden="true" />Descrição
                                 </h4>
                                 <div className="bg-surface p-4 sm:p-5 rounded-2xl border border-subtle text-primary-hub leading-relaxed overflow-x-auto text-sm">
-                                    <SafeMarkdown content={report.description || 'Sem descrição informada no registro.'} />
+                                    <CollapsibleContent text={report.description}>
+                                        <SafeMarkdown content={report.description || 'Sem descrição informada no registro.'} />
+                                    </CollapsibleContent>
                                 </div>
                             </section>
+
+                            {Array.isArray(report.attachments) && report.attachments.length > 0 && (
+                                <section aria-label="Anexos" className="bg-surface p-4 rounded-2xl border border-subtle">
+                                    <AttachmentGallery attachments={report.attachments} title="Anexos" size="md" />
+                                </section>
+                            )}
 
                             {opinion && (
                                 <section aria-label="Parecer oficial" className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">

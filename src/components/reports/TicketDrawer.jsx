@@ -16,6 +16,7 @@ import {
     isUserWatcherOnly
 } from '../../types/request.types';
 import SafeMarkdown from './SafeMarkdown';
+import AttachmentGallery from './attachments/AttachmentGallery';
 
 export default function TicketDrawer({
     report,
@@ -436,6 +437,15 @@ export default function TicketDrawer({
                                 <SafeMarkdown content={report.description} variant="dark" />
                             </div>
                         </div>
+
+                        {Array.isArray(report.attachments) && report.attachments.length > 0 && (
+                            <div className="space-y-1.5">
+                                <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                                    Anexos ({report.attachments.length})
+                                </h4>
+                                <AttachmentGallery attachments={report.attachments} size="sm" />
+                            </div>
+                        )}
 
                         {/* Scripts Rápidos de Diagnóstico (ISP) */}
                         <div className="space-y-2">

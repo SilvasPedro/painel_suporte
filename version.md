@@ -4,6 +4,24 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.32.0] - 2026-12-03
+
+### 🚀 Novas Funcionalidades (Added)
+- **Anexos nas solicitações (Supabase Storage)**: cole um print com Ctrl + V, arraste ou escolha arquivos (PNG, JPG, WebP, GIF ou PDF, até 6 por solicitação e 10 MB cada). Imagens são reduzidas no navegador (lado maior de 1600 px, WebP/JPEG) antes do envio (`utils/imageCompress.js`, `services/attachments.js`). Os dados ficam no campo `attachments` do chamado; o arquivo, no bucket `painel-anexos` do Supabase, em `report-attachments/{uid}/`. O envio e a remoção passam pela rota `/api/attachment`, que confere o login Firebase e entrega um endereço de envio assinado (variáveis `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` na Vercel). Não exige o plano Blaze.
+- **Miniaturas e tela cheia**: `AttachmentGallery` mostra miniaturas no chamado, no painel lateral e no formulário; `ImageLightbox` abre a imagem em tela cheia (Esc fecha só a imagem, setas trocam, clique alterna o zoom). Só endereços do bucket de anexos do projeto são exibidos.
+- **Formatar com IA**: botão no editor de descrição e no campo de comentários. A rota `/api/format-markdown` usa o Claude Haiku (`ANTHROPIC_FORMAT_MODEL` opcional), aceita qualquer pessoa logada (limite de 10 chamadas por minuto, separado do chat), mantém o conteúdo e tem botão Desfazer.
+- **Descrições longas recolhidas** no detalhe do chamado, com "Ver descrição completa".
+
+### 🔄 Alterado (Changed)
+- **Formulário de solicitações refeito**: layout em duas colunas (essencial à esquerda, detalhes à direita), aviso antes de descartar alterações, foco no primeiro campo com erro e Ctrl + Enter para salvar. Lógica de valores, validação e montagem do payload movida para `components/reports/form/formConfig.js`.
+- `authorizeAiRequest` aceita `requireStaff`, `bucket` e `perMinute`; `generateWithFallback` aceita `models` e `remember` (o formatador não muda o modelo lembrado pelo chat).
+
+### 🐛 Corrigido (Fixed)
+- **Editar abria o formulário em branco**: o modal ficava sempre montado e os campos só liam o chamado na primeira renderização. O corpo do formulário agora só existe com o modal aberto e é recriado a cada chamado.
+- Prazo padrão de um chamado novo usava a data em UTC e, à noite, mostrava o dia seguinte; agora usa o dia local.
+
+---
+
 ## [v4.31.0] - 2026-12-03
 
 ### 🚀 Novas Funcionalidades (Added)

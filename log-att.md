@@ -4,6 +4,27 @@ Este arquivo é um registro contínuo e mandatório de todas as adições, alter
 
 ---
 
+## [03/12/2026] — Versão v4.32.0 (Anexos, formulário refeito e Formatar com IA)
+
+| Ação | Arquivo | Descrição da Alteração |
+| :--- | :--- | :--- |
+| **Alterado** | `package.json` / `package-lock.json` | Versão `4.31.0` para `4.32.0`. |
+| **Criado** | `api/attachment.js` / `api/_lib/attachmentStorage.js` | Rota que confere o login Firebase e entrega o envio assinado do Supabase Storage (bucket `painel-anexos`: própria pasta, 10 MB, imagem ou PDF). Substitui o Firebase Storage, que exigia o plano Blaze. |
+| **Alterado** | `src/services/firebase.js` | Exporta `storage`. |
+| **Criado** | `src/utils/imageCompress.js` / `.test.js` | Compactação de imagem no navegador e testes. |
+| **Criado** | `src/services/attachments.js` / `.test.js` | Envio, remoção e validação de anexos; só endereços do bucket de anexos do projeto. |
+| **Criado** | `src/components/reports/attachments/AttachmentGallery.jsx` / `ImageLightbox.jsx` | Miniaturas e tela cheia. |
+| **Criado** | `src/components/reports/form/` (`formConfig.js`, `MarkdownEditor.jsx`, `AttachmentField.jsx`, `FormatMarkdownButton.jsx`, `taskForm.test.jsx`) | Estado, validação e payload do formulário; editor; campo de anexos; botão de IA; testes. |
+| **Alterado** | `src/components/reports/TaskFormModal.jsx` | Reescrito: corpo recriado a cada chamado (corrige Editar em branco), duas colunas, aviso de descarte. |
+| **Alterado** | `src/pages/Reports.jsx` | `handleSaveRequest` devolve sucesso ou falha. |
+| **Alterado** | `ReportDetailModal.jsx`, `TicketDrawer.jsx`, `detail/Composer.jsx` (`src/components/reports`) | Anexos, descrição recolhida e botão de formatar nos comentários. |
+| **Criado** | `src/components/reports/detail/CollapsibleContent.jsx` / `contentLength.js` | Conteúdo longo recolhido. |
+| **Criado** | `api/format-markdown.js` / `api/_lib/markdownFormat.js` / `.test.js` | Rota e regras do formatador (Claude Haiku). |
+| **Alterado** | `api/_lib/aiGuard.js` / `aiModels.js` e testes | `requireStaff`, `bucket`, `perMinute`; `models` e `remember`. |
+| **Alterado** | `server.ts` / `vercel.json` / `.env.example` | Registro da rota e variável opcional `ANTHROPIC_FORMAT_MODEL`. |
+| **Alterado** | `src/data/changelogData.js` / `version.md` / `log-att.md` | Registro da versão. |
+
+
 ## [03/12/2026] — Versão v4.31.0 (Central de Links em Meu Espaço e ordem dos grupos)
 
 | Ação | Arquivo | Descrição da Alteração |

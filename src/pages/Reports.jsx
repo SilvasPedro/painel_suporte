@@ -381,8 +381,9 @@ const Reports = () => {
         return () => window.removeEventListener('keydown', handleKeys);
     }, []);
 
+    // Devolve true quando salvou (o formulário usa isso para limpar anexos removidos) e false quando não salvou
     const handleSaveRequest = async (payload) => {
-        if (isReadOnlyLevel) { showToast('Seu nível de acesso é somente leitura.', 'warning'); return; }
+        if (isReadOnlyLevel) { showToast('Seu nível de acesso é somente leitura.', 'warning'); return false; }
         setSaving(true);
         try {
             const reportPayload = { 
@@ -423,8 +424,10 @@ const Reports = () => {
             }
             setIsModalOpen(false);
             setEditingId(null);
+            return true;
         } catch (error) {
             showToast("Erro ao salvar: " + error.message, "error");
+            return false;
         } finally {
             setSaving(false);
         }

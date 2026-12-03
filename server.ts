@@ -4,7 +4,9 @@ import { createServer as createViteServer } from "vite";
 import insightsHandler from "./api/insights.js";
 
 import chatHandler from "./api/chat.js";
+import formatMarkdownHandler from "./api/format-markdown.js";
 import notifyDmHandler from "./api/notify-dm.js";
+import attachmentHandler from "./api/attachment.js";
 
 async function startServer() {
   const app = express();
@@ -21,6 +23,16 @@ async function startServer() {
 
   app.post("/api/chat", (req, res) => {
     chatHandler(req, res);
+  });
+
+  // Formatar texto em Markdown com o Claude Haiku (qualquer pessoa logada)
+  app.post("/api/format-markdown", (req, res) => {
+    formatMarkdownHandler(req, res);
+  });
+
+  // Anexos dos chamados no Supabase Storage (envio assinado e remoção)
+  app.post("/api/attachment", (req, res) => {
+    attachmentHandler(req, res);
   });
 
   // Avisos por DM no Discord (precisa de DISCORD_BOT_TOKEN no ambiente)

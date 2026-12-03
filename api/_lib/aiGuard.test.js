@@ -170,3 +170,30 @@ describe('sendGuardError', () => {
         expect(sent).toMatchObject({ status: 429, body: { error: 'muitas-chamadas' }, headers: { 'Retry-After': '7' } });
     });
 });
+
+
+describe('authorizeAiRequest sem exigir gestão (formatar em Markdown)', () => {
+    const opts = { requireStaff: false, bucket: 'fmt', perMinute: 2 };
+    const gestorDocs = { 'collaborators/uid-gestor': { role: 'Gestor' } };
+
+    it('libera quem está logado mesmo sem ser da gestão', async () => {
+        const docs = { 'collaborators/uid-gestor': { role: 'Colaborador' } };
+        const result = await authorizeAiRequest({ req: reqWith(signToken(key)), fetchImpl: makeFetch(key, docs), now: NOW, ...opts });
+        expect(result.ok).toBe(true);
+        expect(result.user.uid).toBe('uid-gestor');
+    });
+
+    it('continua exigindo login', async () => {
+        const result = await authorizeAiRequest({ req: reqWith(''), fetchImpl: makeFetch(key), now: NOW, ...opts });
+        expect(result).toMatchObject({ ok: false, status: 401 });
+    });
+
+    it('tem limite por minuto próprio e separado do chat', async () => {
+        const call = () => authorizeAiRequest({ req: reqWith(signToken(key)), fetchImpl: makeFetch(key, gestorDocs), now: NOW, ...opts });
+        expect((await call()).ok).toBe(true);
+        expect((await call()).ok).toBe(true);
+        expect(await call()).toMatchObject({ ok: false, status: 429 });
+        const chat = await authorizeAiRequest({ req: reqWith(signToken(key)), fetchImpl: makeFetch(key, gestorDocs), now: NOW });
+        expect(chat.ok).toBe(true);
+    });
+});

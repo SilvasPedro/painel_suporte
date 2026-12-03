@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, Loader2, AlertCircle } from 'lucide-react';
 import { getDraftKey } from '../../../utils/reportTimeline';
+import FormatMarkdownButton from '../form/FormatMarkdownButton';
 
 const QUICK_STAFF = [
     'Faltam dados ou protocolo para análise.',
@@ -71,6 +72,8 @@ export default function Composer({ report, canManageTickets, sending, onSubmit }
                 placeholder={canManageTickets ? 'Escreva uma orientação técnica ou resposta ao colaborador' : 'Escreva uma resposta, informe o protocolo ou complemente os dados'}
                 className="w-full p-3 border border-subtle rounded-xl text-sm text-primary-hub placeholder:text-muted-hub focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none bg-canvas resize-y leading-relaxed"
             />
+
+            <FormatMarkdownButton value={text} onApply={setText} disabled={sending} compact />
 
             {error && (
                 <p role="alert" className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400">
