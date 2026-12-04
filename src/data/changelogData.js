@@ -1,13 +1,29 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.32.2';
+export const CURRENT_VERSION = 'v4.32.3';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.32.2',
+    version: 'v4.32.3',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.32.3: correção para que o cargo Apoio consiga adicionar links e categorias na Central de Links, em Configurações.',
+    items: [
+      {
+        icon: Compass,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Apoio gerencia a Central de Links',
+        category: 'Configurações',
+        description: 'Usuários com cargo Apoio que têm acesso a Configurações agora conseguem adicionar, editar e remover links e categorias da Central de Links. Antes, as regras de segurança bloqueavam a gravação e eles só podiam visualizar.'
+      }
+    ]
+  },
+  {
+    version: 'v4.32.2',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.32.2: comentários e atualizações de status aceitam formatação básica (negrito, itálico, sublinhado, riscado, código e listas) para facilitar a leitura.',
     items: [
       {

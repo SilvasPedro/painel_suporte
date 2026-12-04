@@ -309,8 +309,10 @@ service cloud.firestore {
       allow read: if isSignedIn();
       // A matriz de permissões (roles_permissions) e as metas do setor são do Supervisor;
       // o Líder grava os demais documentos (ex.: organograma)
+      // A Central de Links (home_links) também é gravada pelo Apoio, que recebe acesso à tela de Configurações
       allow write: if isManager() ||
-        (isStaffAdmin() && !(settingId in ['roles_permissions', 'sector_goals']));
+        (isStaffAdmin() && !(settingId in ['roles_permissions', 'sector_goals'])) ||
+        (settingId == 'home_links' && hasColab() && accessLevel() == 'apoio');
     }
 
     // ==========================================

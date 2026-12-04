@@ -4,6 +4,13 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.32.3] - 2026-12-04
+
+### 🐛 Corrigido (Fixed)
+- **Apoio na Central de Links**: `firestore.rules` bloqueava a gravação de `system_settings/home_links` para o cargo Apoio (só Supervisor e Líder escreviam), então ele via Configurações mas não adicionava links nem categorias. A regra agora libera apenas o documento `home_links` para o Apoio; os demais documentos de `system_settings` seguem restritos.
+
+---
+
 ## [v4.32.2] - 2026-12-03
 
 ### 🚀 Novas Funcionalidades (Added)
