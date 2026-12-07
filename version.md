@@ -4,6 +4,13 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.33.1] - 2026-12-07
+
+### 🐛 Corrigido (Fixed)
+- **Aviso da Escala Diária na tela certa**: o aviso de dias até a próxima alteração (v4.33.0) tinha sido ligado a `pages/DailySchedule.jsx`, que nenhuma rota usa. Agora aparece em `pages/OperationalSchedules.jsx`, a tela real da aba Escala Diária.
+
+---
+
 ## [v4.33.0] - 2026-12-07
 
 ### 🚀 Novas Funcionalidades (Added)

@@ -1,13 +1,29 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.33.0';
+export const CURRENT_VERSION = 'v4.33.1';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.33.0',
+    version: 'v4.33.1',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.33.1: o aviso de dias até a próxima alteração agora aparece na aba Escala Diária.',
+    items: [
+      {
+        icon: CalendarDays,
+        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        title: 'Aviso visível na Escala Diária',
+        category: 'Escalas',
+        description: 'O aviso introduzido na v4.33.0 não aparecia porque estava ligado a uma tela sem uso. Ele agora é exibido na aba Escala Diária, acima do quadro de postos.'
+      }
+    ]
+  },
+  {
+    version: 'v4.33.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.33.0: a Escala Diária agora avisa quantos dias faltam até a próxima alteração, que acontece nas primeiras férias de um colaborador.',
     items: [
       {

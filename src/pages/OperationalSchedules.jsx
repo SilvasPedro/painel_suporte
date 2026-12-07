@@ -4,8 +4,9 @@ import {
     CalendarDays, Calendar, Save, Loader2, Users, GripVertical, 
     X, Phone, MessageCircle, LifeBuoy, Search, ChevronLeft, 
     ChevronRight, ChevronDown, ChevronsUpDown, Minimize2, Plus, 
-    AlertCircle, CheckCircle2, Sparkles, Filter, Upload, Download, FileSpreadsheet
+    AlertCircle, CheckCircle2, Sparkles, Filter, Upload, Download, FileSpreadsheet, Hourglass
 } from 'lucide-react';
+import { VACATION_YEAR, VACATION_COLLECTION, nextVacationStart, toISO, formatBR } from '../utils/vacationSchedule';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
@@ -119,6 +120,19 @@ export const OperationalSchedules = ({
         setPrevInitialTab(initialTab);
         setActiveTab((initialTab === 'schedule' || initialTab === 'plantao') ? 'plantao' : 'diaria');
     }
+
+    // Férias: a escala diária padrão vale até o início das primeiras férias de um colaborador
+    const [vacationEntries, setVacationEntries] = useState([]);
+    useEffect(() => {
+        const unsub = subscribeSharedDocument(VACATION_COLLECTION, String(VACATION_YEAR), (data) => {
+            setVacationEntries(Array.isArray(data?.entries) ? data.entries : []);
+        });
+        return () => unsub();
+    }, []);
+    const nextChange = useMemo(
+        () => nextVacationStart(vacationEntries, toISO(new Date())),
+        [vacationEntries]
+    );
 
     // Colaboradores ativos
     const [collaborators, setCollaborators] = useState([]);
@@ -833,6 +847,24 @@ export const OperationalSchedules = ({
                     )}
                 </div>
             </div>
+
+            {/* AVISO: a escala padrão vale até o início das primeiras férias */}
+            {activeTab === 'diaria' && nextChange && (
+                <div className="mx-4 sm:mx-6 mt-4 shrink-0 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900" role="status">
+                    <Hourglass className="w-5 h-5 mt-0.5 shrink-0 text-amber-600" />
+                    <p className="text-sm leading-snug">
+                        {nextChange.daysUntil === 0 ? (
+                            <><strong>Hoje</strong> começa a primeira férias ({formatBR(nextChange.start)}): esta escala precisa ser alterada.</>
+                        ) : (
+                            <>Faltam <strong>{nextChange.daysUntil} {nextChange.daysUntil === 1 ? 'dia' : 'dias'}</strong> para a próxima alteração desta escala.</>
+                        )}
+                        {' '}
+                        <span className="text-amber-800/80">
+                            Ela vale até o início das próximas férias ({formatBR(nextChange.start)}{nextChange.names.length ? ` · ${nextChange.names.join(', ')}` : ''}).
+                        </span>
+                    </p>
+                </div>
+            )}
 
             {/* CORPO PRINCIPAL COM SIDEBAR ARRASTÁVEL E QUADRO DE ESCALA */}
             <div className="flex-1 flex overflow-hidden">
