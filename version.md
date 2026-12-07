@@ -4,6 +4,16 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.34.0] - 2026-12-07
+
+### 🚀 Novas Funcionalidades (Added)
+- **Relatório Completo (Excel)** na Gestão de Dados (Exportar Dados): `.xlsx` com as abas Resumo, Feedbacks, Desempenho, Análise 1-1, Auditorias QA e Chamados. Período por mês, intervalo ou todo o histórico; escopo de um colaborador, vários ou equipe toda; chamados só em aberto por padrão (solicitante ou responsável). Lê com `fetchQueryOnce` sem o teto de FinOps. Novos: `utils/fullReportExport.js` (+ testes), `services/fullReportService.js`, `components/datamanager/FullReportModal.jsx`.
+
+### 🔄 Alterado (Changed)
+- Nova dependência `exceljs`, carregada sob demanda só ao gerar o relatório.
+
+---
+
 ## [v4.33.1] - 2026-12-07
 
 ### 🐛 Corrigido (Fixed)

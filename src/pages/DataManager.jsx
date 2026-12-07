@@ -26,6 +26,7 @@ import { usePermissions } from '../context/PermissionsContext';
 import { calculatePerformanceScore as calculateScore, getHuggyStats } from '../utils/scoringCalculations';
 import { executeDataExport } from '../utils/dataExport';
 import { BorderBeam } from '../components/magicui/BorderBeam';
+import FullReportModal from '../components/datamanager/FullReportModal';
 
 // --- DICIONÁRIO DE TRADUÇÃO (BANCO DE DADOS -> TELA) ---
 const translateKey = (key) => {
@@ -96,6 +97,7 @@ const DataManager = () => {
     const [deletingItem, setDeletingItem] = useState(null);
     const [isExportModalOpen, setIsExportModalOpen] = useState(false);
     const [isExportDropdownOpen, setIsExportDropdownOpen] = useState(false);
+    const [isFullReportOpen, setIsFullReportOpen] = useState(false);
 
     const getSafeDateString = (item) => {
         if (item.date) {
@@ -626,7 +628,28 @@ const DataManager = () => {
                                         </button>
                                     </div>
 
-                                    <div className="p-2 pt-2">
+                                    <div className="p-2 pt-2 space-y-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setIsExportDropdownOpen(false);
+                                                setIsFullReportOpen(true);
+                                            }}
+                                            className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-subtle text-left transition-colors cursor-pointer group"
+                                        >
+                                            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                                                <FileSpreadsheet className="w-4 h-4" />
+                                            </div>
+                                            <div>
+                                                <div className="font-bold text-primary-hub group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center gap-1.5">
+                                                    <span>Relatório Completo (Excel)</span>
+                                                    <span className="text-[9px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded font-black">NOVO</span>
+                                                </div>
+                                                <p className="text-[11px] text-secondary-hub mt-0.5 leading-tight">
+                                                    Feedbacks, desempenho, 1:1, auditorias e chamados por mês, por colaborador ou da equipe toda.
+                                                </p>
+                                            </div>
+                                        </button>
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -1658,6 +1681,13 @@ const DataManager = () => {
                         handleExportData(format, scope);
                         setIsExportModalOpen(false);
                     }}
+                />
+            )}
+            {isFullReportOpen && (
+                <FullReportModal
+                    collaborators={Object.values(collaboratorsInfo)}
+                    qaProcesses={qaProcesses}
+                    onClose={() => setIsFullReportOpen(false)}
                 />
             )}
         </div>

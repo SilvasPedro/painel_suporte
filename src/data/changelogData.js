@@ -1,13 +1,29 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.33.1';
+export const CURRENT_VERSION = 'v4.34.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.33.1',
+    version: 'v4.34.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.34.0: novo Relatório Completo em Excel na Gestão de Dados, com feedbacks, desempenho, análises 1:1, auditorias e chamados, por mês, por colaborador ou da equipe toda.',
+    items: [
+      {
+        icon: FileSpreadsheet,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Relatório Completo (Excel)',
+        category: 'Gestão de Dados',
+        description: 'Em Exportar Dados, a opção Relatório Completo gera um .xlsx com as abas Resumo, Feedbacks, Desempenho, Análise 1-1, Auditorias QA e Chamados. O período pode ser um mês (ex.: novembro), um intervalo de datas ou todo o histórico, e o escopo é um colaborador, vários ou a equipe toda. Chamados saem só em aberto por padrão. Lê direto do servidor, sem o limite das telas.'
+      }
+    ]
+  },
+  {
+    version: 'v4.33.1',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.33.1: o aviso de dias até a próxima alteração agora aparece na aba Escala Diária.',
     items: [
       {
