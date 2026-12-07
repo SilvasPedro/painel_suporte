@@ -1,9 +1,24 @@
 import { describe, it, expect } from 'vitest';
 import {
-    countDays, eachDay, validateEntry, colabSummary, shiftConflicts, monthlyLoad, yearPosition, yearSpan, VACATION_YEAR,
+    countDays, eachDay, validateEntry, colabSummary, shiftConflicts, monthlyLoad, yearPosition, yearSpan, VACATION_YEAR, nextVacationStart,
 } from './vacationSchedule';
 
 const e = (id, colabId, shift, start, end, name = colabId) => ({ id, colabId, colabName: name, shift, start, end });
+
+describe('nextVacationStart', () => {
+    it('acha o primeiro início futuro entre todos os colaboradores', () => {
+        const list = [e('1', 'a', 'Tarde', '2027-07-01', '2027-07-15', 'Ana'), e('2', 'b', 'Manhã', '2027-03-01', '2027-03-15', 'Bia')];
+        expect(nextVacationStart(list, '2026-12-07')).toEqual({ start: '2027-03-01', names: ['Bia'], daysUntil: 84 });
+        expect(nextVacationStart(list, '2027-03-01').daysUntil).toBe(0);
+        expect(nextVacationStart(list, '2027-03-02').start).toBe('2027-07-01');
+    });
+
+    it('devolve null sem férias futuras', () => {
+        expect(nextVacationStart([], '2026-12-07')).toBeNull();
+        expect(nextVacationStart(undefined, '2026-12-07')).toBeNull();
+        expect(nextVacationStart([e('1', 'a', 'Tarde', '2027-03-01', '2027-03-15')], '2027-06-01')).toBeNull();
+    });
+});
 
 describe('vacationSchedule', () => {
     it('conta dias de forma inclusiva e lida com virada de mês', () => {

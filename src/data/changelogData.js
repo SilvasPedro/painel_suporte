@@ -1,13 +1,29 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.32.3';
+export const CURRENT_VERSION = 'v4.33.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.32.3',
+    version: 'v4.33.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.33.0: a Escala Diária agora avisa quantos dias faltam até a próxima alteração, que acontece nas primeiras férias de um colaborador.',
+    items: [
+      {
+        icon: CalendarDays,
+        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        title: 'Aviso de validade da Escala Diária',
+        category: 'Escalas',
+        description: 'A aba Escala Diária mostra um aviso com a contagem de dias até a próxima alteração. A escala padrão vale até o início das primeiras férias de um colaborador, lidas da Escala de Férias.'
+      }
+    ]
+  },
+  {
+    version: 'v4.32.3',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.32.3: correção para que o cargo Apoio consiga adicionar links e categorias na Central de Links, em Configurações.',
     items: [
       {

@@ -4,6 +4,13 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.33.0] - 2026-12-07
+
+### 🚀 Novas Funcionalidades (Added)
+- **Aviso de validade na Escala Diária**: a aba mostra quantos dias faltam para a próxima alteração da escala padrão, que vale até o início das primeiras férias de um colaborador (lidas de `vacation_schedules`). Novo helper `nextVacationStart` em `utils/vacationSchedule.js`, com testes.
+
+---
+
 ## [v4.32.3] - 2026-12-04
 
 ### 🐛 Corrigido (Fixed)

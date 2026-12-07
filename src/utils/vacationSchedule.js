@@ -215,6 +215,25 @@ export const yearSpan = (start, end, year = VACATION_YEAR) => {
 export const newEntryId = () => `v_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /**
+ * Primeiras férias que ainda vão começar (qualquer colaborador). Usado no aviso da Escala Diária:
+ * a escala padrão vale até o início desse período. Devolve null se não houver nenhuma futura.
+ * `daysUntil`: dias corridos de hoje até o início (0 = começa hoje).
+ */
+export const nextVacationStart = (entries, todayISO) => {
+    const upcoming = (Array.isArray(entries) ? entries : [])
+        .filter((e) => e && e.start && e.end && e.start >= todayISO)
+        .sort((a, b) => a.start.localeCompare(b.start));
+    if (!upcoming.length) return null;
+    const first = upcoming[0];
+    const sameDay = upcoming.filter((e) => e.start === first.start);
+    return {
+        start: first.start,
+        names: [...new Set(sameDay.map((e) => e.colabName).filter(Boolean))],
+        daysUntil: countDays(todayISO, first.start) - 1,
+    };
+};
+
+/**
  * Resumo das férias de um colaborador (cartão do Meu Desempenho).
  * `current`: período em andamento hoje; `next`: próximo período que ainda vai começar.
  */
