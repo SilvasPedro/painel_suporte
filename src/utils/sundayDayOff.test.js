@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sundaysOfMonth, deriveSundayDayOffs, mergeAutoDayOffs } from './sundayDayOff';
+import { sundaysOfMonth, deriveSundayDayOffs, mergeAutoDayOffs, nextAutoSundayOff } from './sundayDayOff';
 
 const colabs = [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Bia' }, { id: 'c', name: 'Caio' }];
 
@@ -36,5 +36,25 @@ describe('mergeAutoDayOffs', () => {
         expect(merged['2026-12-13']).toEqual([{ id: 'b', name: 'Bia' }, { id: 'c', auto: true }]);
         expect(merged['2026-12-15']).toEqual([{ id: 'a' }]);
         expect(manual['2026-12-13']).toHaveLength(1);
+    });
+});
+
+describe('nextAutoSundayOff', () => {
+    const isMe = (c) => c.id === 'me';
+    const assignments = {
+        '2026-12-06': [{ id: 'x' }],
+        '2026-12-13': [{ id: 'x' }, { id: 'y' }],
+        '2026-12-20': [{ id: 'me' }],
+        '2026-12-27': []
+    };
+    it('devolve o primeiro domingo futuro com plantão montado em que a pessoa não está', () => {
+        expect(nextAutoSundayOff({ sundayAssignments: assignments, isMe, today: new Date(2026, 11, 8) })).toBe('2026-12-13');
+    });
+    it('conta o próprio dia de hoje e pula domingos em que a pessoa está escalada', () => {
+        expect(nextAutoSundayOff({ sundayAssignments: assignments, isMe, today: new Date(2026, 11, 13) })).toBe('2026-12-13');
+        expect(nextAutoSundayOff({ sundayAssignments: assignments, isMe, today: new Date(2026, 11, 14) })).toBeNull();
+    });
+    it('ignora datas que não são domingo', () => {
+        expect(nextAutoSundayOff({ sundayAssignments: { '2026-12-14': [{ id: 'x' }] }, isMe, today: new Date(2026, 11, 8) })).toBeNull();
     });
 });

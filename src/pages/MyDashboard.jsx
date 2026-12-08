@@ -18,6 +18,7 @@ import { Card, Badge, StatCard, EmptyState } from '../components/ui';
 import { VACATION_YEAR, VACATION_COLLECTION, myVacationSummary, toISO, formatVacationPeriod } from '../utils/vacationSchedule';
 import { AGENDA_COLLECTION, upcomingEvents, myResponse, summarizeResponses, formatEventWhen } from '../utils/agenda';
 import { BorderBeam } from '../components/magicui';
+import { nextAutoSundayOff } from '../utils/sundayDayOff';
 import { cn } from '../utils/cn';
 
 const formatNextDateInfo = (dateStr, fallbackType = 'folga') => {
@@ -242,7 +243,8 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
 
     const [myTaskToday, setMyTaskToday] = useState(null);
     const [nextSundayShift, setNextSundayShift] = useState(null);
-    const [nextDayOff, setNextDayOff] = useState(null);
+    const [manualNextDayOff, setManualNextDayOff] = useState(null); // próxima folga lançada na Escala de Folgas
+    const [sundayAssignments, setSundayAssignments] = useState({}); // plantões de domingo de todos os meses
 
     const [reportStats, setReportCounts] = useState({ pending: 0, inProgress: 0, resolved: 0 });
     const [unreadFeedbacks, setUnreadFeedbacks] = useState(0);
@@ -275,6 +277,9 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
         });
 
         const unsubSunday = subscribeSharedCollection("sunday_schedules", (items) => {
+            const allSundays = {};
+            items.forEach((docItem) => Object.assign(allSundays, docItem.assignments || {}));
+            setSundayAssignments(allSundays);
             let next = null;
             const today = new Date();
             today.setHours(0, 0, 0, 0);
@@ -324,7 +329,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                     }
                 }
             });
-            setNextDayOff(next);
+            setManualNextDayOff(next);
         });
 
         const unsubGoals = subscribeSharedDocument("system_settings", "sector_goals", (docData) => {
@@ -420,6 +425,19 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
         setChartType(id);
         try { localStorage.setItem(CHART_TYPE_STORAGE_KEY, id); } catch { /* armazenamento indisponível */ }
     };
+
+    // Quem não está no plantão de um domingo folga nele (mesma regra da Escala de Folgas): vale a data mais próxima
+    const nextDayOff = useMemo(() => {
+        const isMe = (c) => Boolean(c) && (
+            c.id === currentUserId ||
+            c.uid === currentUserId ||
+            c.firestoreId === currentUserId ||
+            (currentUserName && c.name && c.name.trim().toLowerCase() === currentUserName.trim().toLowerCase())
+        );
+        const auto = currentUserId ? nextAutoSundayOff({ sundayAssignments, isMe }) : null;
+        if (auto && manualNextDayOff) return auto < manualNextDayOff ? auto : manualNextDayOff;
+        return auto || manualNextDayOff;
+    }, [sundayAssignments, manualNextDayOff, currentUserId, currentUserName]);
 
     const nextSundayInfo = useMemo(() => formatNextDateInfo(nextSundayShift, 'plantao'), [nextSundayShift]);
     const nextDayOffInfo = useMemo(() => formatNextDateInfo(nextDayOff, 'folga'), [nextDayOff]);

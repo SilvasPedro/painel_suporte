@@ -48,3 +48,20 @@ export const mergeAutoDayOffs = (schedule = {}, auto = {}) => {
     });
     return merged;
 };
+
+/**
+ * Próxima folga automática de domingo de UMA pessoa: o primeiro domingo (de hoje em diante) em que o plantão
+ * já foi montado e ela não está nele. `sundayAssignments` junta as datas de todos os meses; `isMe(colab)` diz
+ * se um item do plantão é a própria pessoa. Devolve 'YYYY-MM-DD' ou null.
+ */
+export const nextAutoSundayOff = ({ sundayAssignments = {}, isMe, today = new Date() }) => {
+    const start = toDateKey(today);
+    return Object.keys(sundayAssignments)
+        .filter((key) => /^\d{4}-\d{2}-\d{2}$/.test(key) && key >= start)
+        .filter((key) => new Date(`${key}T00:00:00`).getDay() === 0)
+        .sort()
+        .find((key) => {
+            const onDuty = sundayAssignments[key];
+            return Array.isArray(onDuty) && onDuty.length > 0 && !onDuty.some((c) => isMe(c));
+        }) || null;
+};

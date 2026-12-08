@@ -1,13 +1,29 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.37.0';
+export const CURRENT_VERSION = 'v4.37.1';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.37.0',
+    version: 'v4.37.1',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.37.1: a próxima folga em Meu Desempenho agora considera a folga automática de domingo.',
+    items: [
+      {
+        icon: CalendarDays,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Próxima folga com a regra de domingo',
+        category: 'Meu Desempenho',
+        description: 'O card Próxima Folga passou a considerar os domingos em que você não está no plantão, igual à Escala de Folgas. Vale a data mais próxima entre a folga lançada e a de domingo.'
+      }
+    ]
+  },
+  {
+    version: 'v4.37.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.37.0: quem não está no plantão de domingo folga naquele domingo automaticamente, e a Escala 5x2 (a partir de 14/12) ganhou sua aba.',
     items: [
       {

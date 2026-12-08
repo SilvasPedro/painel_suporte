@@ -4,6 +4,13 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.37.1] - 2026-12-08
+
+### 🐛 Corrigido (Fixed)
+- **Próxima folga em Meu Desempenho** (`pages/MyDashboard.jsx`): o card lia só `day_off_schedules`, então ignorava a folga automática de domingo da v4.37.0 (ex.: mostrava 19/12 em vez de 13/12). Agora a data é a mais próxima entre a folga lançada e a próxima domingo com plantão montado em que a pessoa não está (novo `nextAutoSundayOff` em `utils/sundayDayOff.js`, com testes).
+
+---
+
 ## [v4.37.0] - 2026-12-08
 
 ### 🚀 Novas Funcionalidades (Added)
