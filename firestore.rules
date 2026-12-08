@@ -268,6 +268,12 @@ service cloud.firestore {
       allow write: if isStaffAdmin();
     }
 
+    // Escala 5x2 (vale a partir de 14/12/2026): dias de folga por colaborador
+    match /schedule_5x2/{schedId} {
+      allow read: if isSignedIn();
+      allow write: if isStaffAdmin();
+    }
+
     match /daily_schedules/{schedId} {
       allow read: if isSignedIn();
       allow write: if isStaffAdmin();

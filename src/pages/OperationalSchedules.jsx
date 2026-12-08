@@ -4,8 +4,10 @@ import {
     CalendarDays, Calendar, Save, Loader2, Users, GripVertical, 
     X, Phone, MessageCircle, LifeBuoy, Search, ChevronLeft, 
     ChevronRight, ChevronDown, ChevronsUpDown, Minimize2, Plus, 
-    AlertCircle, CheckCircle2, Sparkles, Filter, Upload, Download, FileSpreadsheet, Hourglass
+    AlertCircle, CheckCircle2, Sparkles, Filter, Upload, Download, FileSpreadsheet, Hourglass, CalendarRange
 } from 'lucide-react';
+import Schedule5x2 from './Schedule5x2';
+import { SCHEDULE_5X2_START } from '../utils/schedule5x2';
 import { VACATION_YEAR, VACATION_COLLECTION, nextVacationStart, toISO, formatBR } from '../utils/vacationSchedule';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
@@ -667,23 +669,25 @@ export const OperationalSchedules = ({
 </div>
 <div className="flex items-center gap-2">
                             <h1 className="font-brand text-2xl sm:text-3xl font-bold text-primary-hub tracking-tight">
-                                {activeTab === 'diaria' ? 'Escala Diária Operacional' : 'Escala de Plantão (Domingos)'}
+                                {activeTab === 'diaria' ? 'Escala Diária Operacional' : activeTab === '5x2' ? 'Escala 5x2' : 'Escala de Plantão (Domingos)'}
                             </h1>
                             <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-subtle text-secondary-hub border border-subtle">
-                                {activeTab === 'diaria' ? 'Horários Fixos Semanais' : `${MONTH_NAMES[sundayMonth]} ${sundayYear}`}
+                                {activeTab === 'diaria' ? 'Horários Fixos Semanais' : activeTab === '5x2' ? `A partir de ${formatBR(SCHEDULE_5X2_START)}` : `${MONTH_NAMES[sundayMonth]} ${sundayYear}`}
                             </span>
                         </div>
                         <p className="text-xs text-secondary-hub hidden sm:block">
                             {activeTab === 'diaria'
                                 ? 'Distribuição semanal dos postos de atendimento: Telefonia, Huggy e Apoio'
-                                : 'Escalação dos plantonistas para os finais de semana e feriados'}
+                                : activeTab === '5x2'
+                                    ? '5 dias de trabalho e 2 de folga por semana, por colaborador'
+                                    : 'Escalação dos plantonistas para os finais de semana e feriados'}
                         </p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
                     {/* Mostrar/ocultar lista de colaboradores (usada para montar a escala) */}
-                    {!readOnly && (
+                    {!readOnly && activeTab !== '5x2' && (
                         <button
                             type="button"
                             onClick={() => setSidebarOpen(v => !v)}
@@ -725,6 +729,18 @@ export const OperationalSchedules = ({
                         >
                             <Calendar className="w-3.5 h-3.5 text-amber-600" />
                             <span>Escala de Plantão</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('5x2')}
+                            className={`px-3.5 py-1.5 rounded-lg flex items-center gap-2 transition-all cursor-pointer ${
+                                activeTab === '5x2'
+                                    ? 'bg-surface text-primary-hub shadow-xs font-black'
+                                    : 'text-secondary-hub hover:text-primary-hub'
+                            }`}
+                        >
+                            <CalendarRange className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Escala 5x2</span>
                         </button>
                     </div>
 
@@ -787,7 +803,7 @@ export const OperationalSchedules = ({
                     )}
 
                     {/* Botões de Ação da Escala Diária (Importar CSV, Exportar e Salvar) */}
-                    {!readOnly && (
+                    {!readOnly && activeTab !== '5x2' && (
                         activeTab === 'diaria' ? (
                             <div className="flex items-center gap-2">
                                 <input
@@ -866,8 +882,11 @@ export const OperationalSchedules = ({
                 </div>
             )}
 
+            {/* ESCALA 5x2 (a partir de 14/12/2026) */}
+            {activeTab === '5x2' && <Schedule5x2 readOnly={readOnly} />}
+
             {/* CORPO PRINCIPAL COM SIDEBAR ARRASTÁVEL E QUADRO DE ESCALA */}
-            <div className="flex-1 flex overflow-hidden">
+            <div className={`flex-1 flex overflow-hidden ${activeTab === '5x2' ? 'hidden' : ''}`}>
                 {/* 1. BARRA LATERAL DE EQUIPE ATIVA (DRAGGABLE) */}
                 {!readOnly && sidebarOpen && (
                     <aside

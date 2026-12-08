@@ -4,6 +4,21 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.37.0] - 2026-12-08
+
+### 🚀 Novas Funcionalidades (Added)
+- **Folga automática de domingo** (`pages/DayOffSchedule.jsx`): quem não está no plantão de um domingo (`sunday_schedules/{YYYY-MM}`) aparece de folga naquele domingo, com a marca "Auto", nas três visões (calendário, cartões por dia e por colaborador). É só cálculo de exibição (`utils/sundayDayOff.js`, com testes): nada é gravado em `day_off_schedules`, não dá para arrastar nem remover a folga automática, e a folga lançada à mão no mesmo dia prevalece. Domingo sem ninguém no plantão não gera folga automática.
+- **Aba Escala 5x2** (`pages/Schedule5x2.jsx`, em Escala Diária & Plantão): grade colaborador × dia da semana para marcar os 2 dias de folga, com situação por linha (completo, falta 1, mais de 2) e botão salvar. Vale a partir de 14/12/2026 (segunda-feira). Grava em `schedule_5x2/config` (`startDate`, `assignments` por colaborador com `offDays`). Regras em `utils/schedule5x2.js`, com testes.
+
+### 🔄 Alterado (Changed)
+- `firestore.rules`: nova coleção `schedule_5x2` (leitura para logados, escrita só para gestão). **Publicar as regras** (`firebase deploy --only firestore:rules`) para a aba conseguir salvar.
+
+### ⚠️ Limitações
+- A Escala 5x2 está preparada (cadastro dos dias de folga), mas ainda não alimenta a Escala Diária nem a Escala de Folgas.
+- A folga automática considera todos os colaboradores ativos (exceto somente leitura); férias e afastamentos não são descontados.
+
+---
+
 ## [v4.36.0] - 2026-12-08
 
 ### 🚀 Novas Funcionalidades (Added)

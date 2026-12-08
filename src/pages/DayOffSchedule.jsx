@@ -12,6 +12,7 @@ import { db } from '../services/firebase';
 import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
 import { useNotification } from '../context/NotificationContext';
 import { getHolidaysForYear, holidayTooltip } from '../utils/holidays';
+import { deriveSundayDayOffs, mergeAutoDayOffs } from '../utils/sundayDayOff';
 
 // Helper para obter dias do mês formatados em grade de calendário (com padding)
 const getCalendarMatrix = (year, month) => {
@@ -112,6 +113,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
     
     const [collaborators, setCollaborators] = useState([]);
     const [schedule, setSchedule] = useState({});
+    const [sundayAssignments, setSundayAssignments] = useState({}); // plantão de domingo do mês (sunday_schedules)
     const [originalSchedule, setOriginalSchedule] = useState({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -203,6 +205,19 @@ export const DayOffSchedule = ({ readOnly = false }) => {
         };
     }, [documentId]);
 
+    // 2b. Plantão de domingo do mês: quem não está nele folga no domingo (automático, não é gravado)
+    useEffect(() => {
+        const unsub = subscribeSharedDocument("sunday_schedules", documentId, (docData) => {
+            setSundayAssignments(docData?.assignments || {});
+        });
+        return () => unsub();
+    }, [documentId]);
+
+    const effectiveSchedule = useMemo(() => {
+        const auto = deriveSundayDayOffs({ year, month, sundayAssignments, collaborators });
+        return mergeAutoDayOffs(schedule, auto);
+    }, [schedule, sundayAssignments, collaborators, year, month]);
+
     // Navegação de Meses
     const handlePrevMonth = () => {
         setCurrentDate(new Date(year, month - 1, 1));
@@ -219,26 +234,26 @@ export const DayOffSchedule = ({ readOnly = false }) => {
     // Contagem de folgas por colaborador no mês corrente
     const colabOffCountMap = useMemo(() => {
         const counts = {};
-        Object.values(schedule).forEach(list => {
-            if (Array.isArray(list)) {
+        Object.entries(effectiveSchedule).forEach(([dateStr, list]) => {
+            if (dateStr.startsWith(documentId) && Array.isArray(list)) {
                 list.forEach(c => {
                     counts[c.id] = (counts[c.id] || 0) + 1;
                 });
             }
         });
         return counts;
-    }, [schedule]);
+    }, [effectiveSchedule, documentId]);
 
     // Total de folgas marcadas no mês
     const totalOffsInMonth = useMemo(() => {
         let total = 0;
-        Object.entries(schedule).forEach(([dateStr, list]) => {
+        Object.entries(effectiveSchedule).forEach(([dateStr, list]) => {
             if (dateStr.startsWith(documentId) && Array.isArray(list)) {
                 total += list.length;
             }
         });
         return total;
-    }, [schedule, documentId]);
+    }, [effectiveSchedule, documentId]);
 
     // Colaboradores filtrados na barra lateral
     const filteredCollaborators = useMemo(() => {
@@ -260,7 +275,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
             await setDoc(doc(db, "day_off_schedules", documentId), {
                 month: documentId,
                 assignments: schedule,
-                totalOffs: totalOffsInMonth,
+                totalOffs: Object.entries(schedule).reduce((n, [d, l]) => n + (d.startsWith(documentId) && Array.isArray(l) ? l.length : 0), 0),
                 updatedAt: new Date()
             });
             
@@ -648,7 +663,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                             {/* Grade de Dias */}
                             <div className="grid grid-cols-7 gap-2">
                                 {calendarDays.map((cell) => {
-                                    const assigned = schedule[cell.dateString] || [];
+                                    const assigned = effectiveSchedule[cell.dateString] || [];
                                     const isToday = cell.dateString === todayString;
                                     const isDropTarget = dragOverDate === cell.dateString;
                                     const holiday = holidaysMap[cell.dateString];
@@ -741,7 +756,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                 {assigned.map((colab) => (
                                                     <div
                                                         key={colab.id}
-                                                        draggable={!readOnly}
+                                                        draggable={!readOnly && !colab.auto}
                                                         onDragStart={(e) => handleDragStart(e, colab, cell.dateString)}
                                                         onDragEnd={handleDragEnd}
                                                         className="colab-chip px-2 py-1 rounded-lg bg-subtle border border-subtle text-primary-hub hover:border-red-300 hover:bg-red-50/50 flex items-center justify-between gap-1 shadow-2xs group text-[11px] cursor-grab active:cursor-grabbing transition-all select-none"
@@ -758,7 +773,11 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                             </span>
                                                         </div>
 
-                                                        {!readOnly && (
+                                                        {colab.auto && (
+                                                            <span className="text-[9px] font-black px-1 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0" title="Folga automática: não está no plantão deste domingo">Auto</span>
+                                                        )}
+
+                                                        {!readOnly && !colab.auto && (
                                                             <button
                                                                 type="button"
                                                                 onClick={(e) => {
@@ -830,9 +849,9 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                             {cardsGroupBy === 'days' ? (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
                                     {calendarDays
-                                        .filter(cell => cell.isCurrentMonth && (schedule[cell.dateString]?.length > 0 || cell.dateString === todayString || holidaysMap[cell.dateString]?.isEligibleHE100))
+                                        .filter(cell => cell.isCurrentMonth && (effectiveSchedule[cell.dateString]?.length > 0 || cell.dateString === todayString || holidaysMap[cell.dateString]?.isEligibleHE100))
                                         .map((cell) => {
-                                            const assigned = schedule[cell.dateString] || [];
+                                            const assigned = effectiveSchedule[cell.dateString] || [];
                                             const isToday = cell.dateString === todayString;
                                             const isDropTarget = dragOverDate === cell.dateString;
                                             const holiday = holidaysMap[cell.dateString];
@@ -892,7 +911,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                             {assigned.map((colab) => (
                                                                 <div
                                                                     key={colab.id}
-                                                                    draggable={!readOnly}
+                                                                    draggable={!readOnly && !colab.auto}
                                                                     onDragStart={(e) => handleDragStart(e, colab, cell.dateString)}
                                                                     onDragEnd={handleDragEnd}
                                                                     className="colab-chip p-2 rounded-xl bg-subtle border border-subtle hover:border-red-300 hover:bg-red-50/30 flex items-center justify-between gap-2 transition-all cursor-grab active:cursor-grabbing group shadow-2xs"
@@ -911,7 +930,11 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                                         </div>
                                                                     </div>
 
-                                                                    {!readOnly && (
+                                                                    {colab.auto && (
+                                                                        <span className="text-[9px] font-black px-1 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0" title="Folga automática: não está no plantão deste domingo">Auto</span>
+                                                                    )}
+
+                                                                    {!readOnly && !colab.auto && (
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => handleRemoveOff(cell.dateString, colab.id)}
@@ -957,7 +980,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
                                     {collaborators.map((colab) => {
                                         const myOffDates = [];
-                                        Object.entries(schedule).forEach(([dateStr, list]) => {
+                                        Object.entries(effectiveSchedule).forEach(([dateStr, list]) => {
                                             if (dateStr.startsWith(documentId) && Array.isArray(list) && list.some(c => c.id === colab.id)) {
                                                 myOffDates.push(dateStr);
                                             }
@@ -1025,7 +1048,10 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                                                     100% H.E
                                                                                 </span>
                                                                             )}
-                                                                            {!readOnly && (
+                                                                            {(effectiveSchedule[dStr] || []).some(c => c.id === colab.id && c.auto) && (
+                                                                                <span className="text-[9px] font-black px-1 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0" title="Folga automática: não está no plantão deste domingo">Auto</span>
+                                                                            )}
+                                                                            {!readOnly && !(effectiveSchedule[dStr] || []).some(c => c.id === colab.id && c.auto) && (
                                                                                 <button
                                                                                     type="button"
                                                                                     onClick={() => handleRemoveOff(dStr, colab.id)}
@@ -1091,7 +1117,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                             {collaborators
                                 .filter(c => c.name.toLowerCase().includes(quickAddSearch.toLowerCase()))
                                 .map(colab => {
-                                    const isAlreadyAssigned = (schedule[quickAddDate] || []).some(c => c.id === colab.id);
+                                    const isAlreadyAssigned = (effectiveSchedule[quickAddDate] || []).some(c => c.id === colab.id);
                                     return (
                                         <button
                                             key={colab.id}

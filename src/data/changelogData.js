@@ -1,13 +1,36 @@
-import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle } from 'lucide-react';
+import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.36.0';
+export const CURRENT_VERSION = 'v4.37.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.36.0',
+    version: 'v4.37.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.37.0: quem não está no plantão de domingo folga naquele domingo automaticamente, e a Escala 5x2 (a partir de 14/12) ganhou sua aba.',
+    items: [
+      {
+        icon: CalendarDays,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Folga automática de domingo',
+        category: 'Folgas',
+        description: 'Na Escala de Folgas, quem não está listado no plantão de um domingo aparece de folga naquele domingo, com a marca Auto. Não é preciso lançar à mão e, se o plantão mudar, a folga acompanha. Domingos sem plantão montado não geram folga automática.'
+      },
+      {
+        icon: CalendarRange,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Aba Escala 5x2',
+        category: 'Escalas',
+        description: 'Em Escala Diária & Plantão, a nova aba Escala 5x2 permite marcar, para cada colaborador, os 2 dias de folga da semana. A escala vale a partir de segunda-feira, 14/12/2026.'
+      }
+    ]
+  },
+  {
+    version: 'v4.36.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.36.0: a linha do tempo das tarefas mostra a foto de perfil de quem comentou, e cada pessoa pode enviar a própria foto no perfil.',
     items: [
       {
