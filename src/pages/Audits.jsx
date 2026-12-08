@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { isViewerOnly } from '../services/rbac';
+import { isQaAnalyzed } from '../services/rbac';
 import { 
     ShieldCheck, Plus, Loader2, AlertTriangle, PieChart as PieIcon 
 } from 'lucide-react';
@@ -26,6 +26,7 @@ export default function Audits() {
     const [qaProcesses, setQaProcesses] = useState([]);
     const [collaboratorsMap, setCollaboratorsMap] = useState({});
     const [collaboratorsList, setCollaboratorsList] = useState([]);
+    const [excludedColabIds, setExcludedColabIds] = useState(() => new Set());
     const [loading, setLoading] = useState(true);
 
     // Estados de Filtros
@@ -79,14 +80,20 @@ export default function Audits() {
         const unsubColabs = subscribeSharedCollection("collaborators", (items) => {
             const map = {};
             const list = [];
+            const excluded = new Set();
             items.forEach(d => {
                 map[d.id] = d.name;
-                if (isViewerOnly(d)) return;
+                // Inativos e Supervisor/Líder/Qualidade não entram nas análises de QA
+                if (!isQaAnalyzed(d)) {
+                    excluded.add(d.id);
+                    return;
+                }
                 list.push({ id: d.id, name: d.name, photoUrl: d.photoUrl || d.photoURL || null });
             });
             list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
             setCollaboratorsMap(map);
             setCollaboratorsList(list);
+            setExcludedColabIds(excluded);
         });
 
         // 2. Busca Processos/Checklists de QA
@@ -110,13 +117,19 @@ export default function Audits() {
         };
     }, []);
 
+    // Auditorias de quem não entra nas análises (inativos, Supervisor, Líder, Qualidade) ficam fora da lista, da taxa e do ranking
+    const scopedAudits = useMemo(
+        () => audits.filter(a => !excludedColabIds.has(a.colabId)),
+        [audits, excludedColabIds]
+    );
+
     // --- FILTRAGEM E ORDENAÇÃO DE AUDITORIAS ---
     const filteredAudits = useMemo(() => {
         const now = new Date();
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
         const sevenDaysAgo = startOfToday - (7 * 24 * 60 * 60 * 1000);
 
-        return audits.filter(audit => {
+        return scopedAudits.filter(audit => {
             const auditDate = getAuditLocalDate(audit);
 
             // 1. Filtro de Texto (busca)
@@ -207,7 +220,7 @@ export default function Audits() {
             }
             return 0;
         });
-    }, [audits, searchTerm, statusFilter, processFilter, colabFilter, periodFilter, dateFilter, sortBy, collaboratorsMap]);
+    }, [scopedAudits, searchTerm, statusFilter, processFilter, colabFilter, periodFilter, dateFilter, sortBy, collaboratorsMap]);
 
     // --- CÁLCULO DE DASHBOARD STATS E RANKING ---
     const { dashboardStats, rankingData, pieData } = useMemo(() => {
@@ -248,7 +261,7 @@ export default function Audits() {
 
         // Data da última análise de cada colaborador (considera todo o histórico, não só o filtro atual)
         const lastAuditByColab = {};
-        audits.forEach(a => {
+        scopedAudits.forEach(a => {
             const d = a.colabId ? getAuditLocalDate(a) : null;
             if (!d) return;
             const t = d.getTime();
@@ -271,7 +284,7 @@ export default function Audits() {
         ];
 
         return { dashboardStats: stats, rankingData: ranking, pieData: pData };
-    }, [audits, filteredAudits, collaboratorsMap, collaboratorsList]);
+    }, [scopedAudits, filteredAudits, collaboratorsMap, collaboratorsList]);
 
     const hasActiveFilters = searchTerm !== '' || periodFilter !== 'all' || dateFilter !== '' || statusFilter !== 'all' || processFilter !== 'all' || colabFilter !== 'all' || sortBy !== 'recent';
 

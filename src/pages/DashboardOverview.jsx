@@ -1,3 +1,4 @@
+import { isQaAnalyzed } from '../services/rbac';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
     Activity, Clock, CheckCircle2, ChevronRight, Loader2, Filter, RotateCcw, LayoutDashboard, Users,
@@ -117,7 +118,8 @@ const DashboardOverview = ({ onNavigate }) => {
         let rows = filterByDays(auditsRaw, (a) => a.date || a.createdAt, periodDays, anchorTs);
         rows = rows.filter((a) => {
             const c = colabsFull[a.colabId];
-            return !c || c.active !== false;
+            // Inativos e Supervisor/Líder/Qualidade não entram nas análises de QA
+            return !c || isQaAnalyzed(c);
         });
         if (shiftFilter !== 'all') rows = rows.filter((a) => (colabsFull[a.colabId]?.shift || '') === shiftFilter);
         return rows;

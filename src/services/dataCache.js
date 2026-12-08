@@ -406,6 +406,9 @@ export const subscribeSharedDocument = (collectionName, docId, callback) => {
             notifySubscribers(key, data);
         }, (err) => {
             console.warn(`Aviso no listener do documento ${key}:`, err);
+            // O Firestore encerra o listener com erro (ex.: permission-denied antes do login).
+            // Solta o registro para a próxima inscrição abrir um listener novo, e não reaproveitar um morto.
+            LISTENERS.delete(key);
         });
 
         LISTENERS.set(key, unsubscribe);

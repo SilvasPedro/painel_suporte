@@ -13,13 +13,26 @@ import {
 
 const PermissionsContext = createContext();
 
+const PERMISSIONS_TIMEOUT_MS = 8000;
+
 export const PermissionsProvider = ({ children }) => {
     const { currentUser } = useAuth();
     const [permissionsMatrix, setPermissionsMatrix] = useState(DEFAULT_ROLE_PERMISSIONS);
-    const [loadingPermissions, setLoadingPermissions] = useState(true);
+    // uid cujas permissões já terminaram de carregar (ou cujo carregamento desistiu por tempo).
+    const [loadedUid, setLoadedUid] = useState(null);
+    const uid = currentUser?.uid ?? null;
+    // Sem usuário logado não há o que carregar: as rotas privadas redirecionam para o login.
+    const loadingPermissions = Boolean(uid) && loadedUid !== uid;
 
-    // Ouvinte em tempo real da matriz de permissões no Firestore
+    // Ouvinte em tempo real da matriz de permissões no Firestore.
+    // Só abre depois do login: antes disso as regras negam a leitura, o listener morria em silêncio
+    // e o carregamento ficava infinito até recarregar a página.
     useEffect(() => {
+        if (!uid) return undefined;
+
+        // Rede de segurança: se o Firestore não responder, segue com a matriz padrão em vez de travar.
+        const timer = setTimeout(() => setLoadedUid(uid), PERMISSIONS_TIMEOUT_MS);
+
         const unsubscribe = subscribeRolesPermissions((data) => {
             if (data) {
                 // Mescla profunda com os padrões para garantir que nenhum módulo ou propriedade de edit/view seja perdida
@@ -39,11 +52,15 @@ export const PermissionsProvider = ({ children }) => {
             } else {
                 setPermissionsMatrix(DEFAULT_ROLE_PERMISSIONS);
             }
-            setLoadingPermissions(false);
+            clearTimeout(timer);
+            setLoadedUid(uid);
         });
 
-        return () => unsubscribe();
-    }, []);
+        return () => {
+            clearTimeout(timer);
+            unsubscribe();
+        };
+    }, [uid]);
 
     // Nível de acesso do usuário atual (campo accessLevel; sem ele, derivado do cargo)
     const normalizedRole = useMemo(() => {

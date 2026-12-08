@@ -362,6 +362,17 @@ export const resolveAccessLevel = (user) => {
 // Não deve aparecer em avaliações, feedbacks, escalas, rankings nem em listas de seleção.
 export const isViewerOnly = (user) => resolveAccessLevel(user) === 'qualidade';
 
+// Inativo = active false ou status "Inativo" (mesma regra do AuthContext).
+export const isInactiveCollaborator = (user) =>
+    user?.active === false || String(user?.status || '').toLowerCase() === 'inativo';
+
+// Quem entra nas análises de QA (lista, taxa do time e ranking): só a operação ativa.
+// Ficam de fora inativos e os níveis Supervisor, Líder e Qualidade, que não são auditados.
+export const isQaAnalyzed = (user) => {
+    if (isInactiveCollaborator(user)) return false;
+    return !['gestor', 'supervisor', 'qualidade'].includes(resolveAccessLevel(user));
+};
+
 export const getAccessLevelInfo = (user) => {
     const id = resolveAccessLevel(user);
     return ROLES.find(r => r.id === id) || ROLES.find(r => r.id === DEFAULT_ACCESS_LEVEL);

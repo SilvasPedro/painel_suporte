@@ -1,13 +1,77 @@
-import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange } from 'lucide-react';
+import { Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.37.2';
+export const CURRENT_VERSION = 'v4.39.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.37.2',
+    version: 'v4.39.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.39.0: com o tema de Natal ligado, as fotos de perfil ganham uma moldura discreta de folhas e leds e as notificações tocam um badalo de sino bem suave.',
+    items: [
+      {
+        icon: Snowflake,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Moldura de Natal nas fotos e sino nas notificações',
+        category: 'Aparência',
+        description: 'Com o botão Natal ligado, as fotos de perfil ganham uma moldura sutil de folhas verdes com pequenos leds que piscam devagar, e o som de notificação vira um badalo de sininho discreto. Ao desligar o tema, tudo volta ao normal.'
+      }
+    ]
+  },
+  {
+    version: 'v4.38.2',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
+    summary: 'Versão v4.38.2: Auditorias QA deixam de listar e contar colaboradores inativos, Supervisores e Líderes.',
+    items: [
+      {
+        icon: ShieldCheck,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Análises de QA só com a operação ativa',
+        category: 'Auditorias QA',
+        description: 'Colaboradores inativos e quem tem nível Supervisor ou Líder não aparecem mais na lista, no ranking, nos filtros nem entram na taxa de conformidade do time.'
+      }
+    ]
+  },
+  {
+    version: 'v4.38.1',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
+    summary: 'Versão v4.38.1: corrigido o carregamento infinito que travava a tela depois do login.',
+    items: [
+      {
+        icon: ShieldCheck,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Login não trava mais no carregamento',
+        category: 'Acesso',
+        description: 'Em alguns acessos a tela ficava girando depois de entrar e só voltava ao recarregar a página. As permissões agora só são carregadas após o login e, se demorarem, o sistema segue com o padrão.'
+      }
+    ]
+  },
+  {
+    version: 'v4.38.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
+    summary: 'Versão v4.38.0: tema de Natal com neve caindo em todas as telas, acúmulo leve no rodapé e flocos ao passar o mouse.',
+    items: [
+      {
+        icon: Snowflake,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Tema de Natal',
+        category: 'Aparência',
+        description: 'Neve discreta caindo desde a tela de login até as demais telas, com um pouco de neve acumulando no rodapé e flocos que se soltam ao passar o mouse em botões e links. Liga sozinho de 1º de dezembro a 6 de janeiro e pode ser desligado no botão Natal (topo da tela e login). Respeita a opção de reduzir movimento do sistema.'
+      }
+    ]
+  },
+  {
+    version: 'v4.37.2',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.37.2: Auditorias QA passam a calcular taxa global e ranking com todo o histórico, e não só com as 300 auditorias mais recentes.',
     items: [
       {

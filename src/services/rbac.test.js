@@ -7,6 +7,7 @@ vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi
 vi.mock('./dataCache', () => ({ subscribeSharedDocument: vi.fn(), getCachedDocument: vi.fn() }));
 
 const {
+    isQaAnalyzed,
     ROLES,
     ACCESS_LEVEL_IDS,
     DEFAULT_ROLE_PERMISSIONS,
@@ -87,5 +88,26 @@ describe('matriz padrão de permissões', () => {
         ['hub', 'settings', 'data_manager', 'audits', 'metrics'].forEach(id => {
             expect(DEFAULT_ROLE_PERMISSIONS.colaborador[id].view).toBe(false);
         });
+    });
+});
+
+describe('isQaAnalyzed (análises de QA)', () => {
+    it('inclui a operação ativa', () => {
+        expect(isQaAnalyzed({ accessLevel: 'colaborador' })).toBe(true);
+        expect(isQaAnalyzed({ role: 'Operacional' })).toBe(true);
+        expect(isQaAnalyzed({ accessLevel: 'apoio', active: true })).toBe(true);
+    });
+
+    it('exclui inativos (active false ou status Inativo)', () => {
+        expect(isQaAnalyzed({ accessLevel: 'colaborador', active: false })).toBe(false);
+        expect(isQaAnalyzed({ accessLevel: 'colaborador', status: 'Inativo' })).toBe(false);
+        expect(isQaAnalyzed({ accessLevel: 'colaborador', status: 'inativo' })).toBe(false);
+    });
+
+    it('exclui Supervisor, Líder e Qualidade, pelo nível ou pelo cargo', () => {
+        expect(isQaAnalyzed({ accessLevel: 'gestor' })).toBe(false);
+        expect(isQaAnalyzed({ accessLevel: 'supervisor' })).toBe(false);
+        expect(isQaAnalyzed({ accessLevel: 'qualidade' })).toBe(false);
+        expect(isQaAnalyzed({ role: 'Gestor' })).toBe(false);
     });
 });

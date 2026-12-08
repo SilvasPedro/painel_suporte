@@ -4,6 +4,42 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.39.0] - 2026-12-08
+
+### 🚀 Novas Funcionalidades (Added)
+- **Moldura de Natal nas fotos de perfil** (`utils/christmasFrames.js`, `index.css`): com o tema de Natal ligado, um observador marca como `data-xmas-frame` (`circle` ou `soft`) as molduras de foto (`img.object-cover` dentro de um quadrado de 28 a 220 px com cantos bem arredondados; miniaturas de anexo ficam de fora) e o CSS desenha uma guirlanda de folhas verdes com leds coloridos em `::before`/`::after` (SVG em data URI; os leds piscam por SMIL e ficam parados com `prefers-reduced-motion`). Vale em todas as telas sem alterar cada componente; ao desligar, as marcas são removidas.
+- **Som de sino nas notificações** (`services/notificationSound.js`): no modo Natal, `playNotificationChime` toca um badalo de sininho (duas batidas, B5 e E6, com parciais inarmônicas, volume baixo e cauda curta) no lugar do chime padrão. A opção de som ligado/desligado continua valendo.
+
+---
+
+## [v4.38.2] - 2026-12-08
+
+### 🐛 Corrigido (Fixed)
+- **Auditorias QA listavam e contavam inativos, Supervisores e Líderes**: novo `isQaAnalyzed` em `services/rbac.js` (exclui `active: false`, status "Inativo" e os níveis `gestor`, `supervisor` e `qualidade`). `pages/Audits.jsx` descarta as auditorias desses colaboradores da tabela, da taxa global, do ranking e do filtro de colaborador (a checagem de protocolo duplicado continua olhando todas). `pages/DashboardOverview.jsx` aplica a mesma regra (antes só tirava inativos). Testes em `rbac.test.js`.
+
+### ⚠️ Observações
+- As auditorias antigas dessas pessoas continuam gravadas; só deixam de aparecer e de contar nessas telas. Resumo individual (`ReportDashboardModal`), Meu Desempenho e exportações não mudaram.
+
+---
+
+## [v4.38.1] - 2026-12-08
+
+### 🐛 Corrigido (Fixed)
+- **Carregamento infinito após o login**: `PermissionsProvider` abria o listener de `system_settings/roles_permissions` ao iniciar o app, antes do login. As regras negam a leitura a quem não está logado, o listener morria só com um aviso no console, `loadingPermissions` nunca virava `false` e o `PrivateRoute` ficava no spinner até recarregar a página. Agora o listener só abre com usuário logado (por `uid`), com limite de 8 s que segue com a matriz padrão, e sem usuário não há carregamento pendente. Em `services/dataCache.js`, um listener de documento encerrado por erro é removido de `LISTENERS`, para a próxima inscrição abrir um novo.
+
+---
+
+## [v4.38.0] - 2026-12-08
+
+### 🚀 Novas Funcionalidades (Added)
+- **Tema de Natal** (`components/christmas/ChristmasTheme.jsx`, `utils/christmasMode.js`): camada fixa em canvas, montada no `App.jsx` (vale no login e em todas as telas), com flocos caindo, monte de neve acumulando de leve no rodapé (altura máxima 14 px) e cristais de gelo que se soltam ao passar o mouse em botões e links. No login, neve de borda no card (`.xmas-cap`) e brilho gelado nos botões sólidos (`index.css`, só com `html[data-christmas="on"]`).
+- **Botão Natal** (`ChristmasToggle`) no topo das telas internas e no login. A escolha fica em `localStorage` (`hubdesk_christmas`); sem escolha, liga sozinho de 1º/12 a 6/1.
+
+### ⚙️ Desempenho
+- Um único canvas (28 a 70 flocos conforme a tela, DPR limitado a 1,5), pausa com a aba oculta, não monta com `prefers-reduced-motion` e não captura cliques (`pointer-events: none`).
+
+---
+
 ## [v4.37.2] - 2026-12-08
 
 ### 🐛 Corrigido (Fixed)

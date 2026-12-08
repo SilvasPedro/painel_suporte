@@ -49,6 +49,7 @@ import LogoutConfirmModal from '../components/LogoutConfirmModal';
 import VersionChangelogModal from '../components/VersionChangelogModal';
 import ThemeSelector from '../components/ThemeSelector';
 import DepthSelector from '../components/DepthSelector';
+import ChristmasToggle from '../components/christmas/ChristmasToggle';
 import NotificationBell from '../components/NotificationBell';
 import { CommandPalette } from '../components/ui';
 import { CURRENT_VERSION } from '../data/changelogData';
@@ -1023,6 +1024,9 @@ const AdminDashboard = () => {
                         </div>
                         <div className="hidden md:flex items-center">
                             <DepthSelector />
+                        </div>
+                        <div className="hidden md:flex items-center">
+                            <ChristmasToggle />
                         </div>
                     </div>
                 </header>

@@ -1,3 +1,5 @@
+import { getChristmas } from '../utils/christmasMode';
+
 // Serviço sintetizador de som para notificações (0 dependências externas, 0 arquivos faltantes)
 const SOUND_STORAGE_KEY = 'hubdesk_notification_sound_enabled';
 
@@ -34,6 +36,34 @@ const getAudioContext = () => {
     return audioCtx;
 };
 
+// Parciais de um sininho (razões inarmônicas típicas de sino) com ganho e duração de cada uma.
+const BELL_PARTIALS = [
+    { ratio: 1, gain: 1, decay: 1.5 },
+    { ratio: 2.76, gain: 0.32, decay: 0.8 },
+    { ratio: 5.4, gain: 0.12, decay: 0.45 }
+];
+
+// Badalo natalino bem suave: duas batidas de sininho (B5 e depois E6), volume baixo e cauda longa.
+const playChristmasBell = (ctx) => {
+    const now = ctx.currentTime;
+    [{ freq: 987.77, at: 0, vol: 0.075 }, { freq: 1318.51, at: 0.22, vol: 0.05 }].forEach(({ freq, at, vol }) => {
+        BELL_PARTIALS.forEach(({ ratio, gain: g, decay }) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const start = now + at;
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq * ratio, start);
+            gain.gain.setValueAtTime(0.0001, start);
+            gain.gain.exponentialRampToValueAtTime(vol * g, start + 0.008); // ataque curto, como um badalo
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + decay);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + decay + 0.02);
+        });
+    });
+};
+
 /**
  * Toca um sinal sonoro cristalino (chime harmônico com fade suave)
  */
@@ -43,6 +73,11 @@ export const playNotificationChime = (type = 'feedback') => {
     try {
         const ctx = getAudioContext();
         if (!ctx) return;
+
+        if (getChristmas()) {
+            playChristmasBell(ctx);
+            return;
+        }
 
         const now = ctx.currentTime;
         

@@ -27,6 +27,7 @@ import { CURRENT_VERSION } from '../data/changelogData';
 import { Button, Input, Badge } from '../components/ui';
 import { BorderBeam } from '../components/magicui';
 import { cn } from '../utils/cn';
+import ChristmasToggle from '../components/christmas/ChristmasToggle';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -84,6 +85,7 @@ const Login = () => {
         transition={{ duration: 0.4, ease: 'easeOut' }}
         className="max-w-6xl w-full bg-[#0d0f15]/90 backdrop-blur-2xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.8)] rounded-3xl overflow-hidden flex flex-col lg:flex-row relative z-10"
       >
+        <div className="xmas-cap" aria-hidden="true" />
         
         {/* Painel Esquerdo: Vitrine Executiva & Métricas da Operação */}
         <div className="lg:w-7/12 p-6 sm:p-8 lg:p-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10 bg-gradient-to-br from-black/40 via-zinc-950/20 to-black/30 relative">
@@ -301,6 +303,11 @@ const Login = () => {
         </div>
 
       </motion.div>
+
+      {/* Liga/desliga o tema de Natal */}
+      <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
+        <ChristmasToggle variant="login" />
+      </div>
 
       {/* Modal Completo de Changelog */}
       <VersionChangelogModal
