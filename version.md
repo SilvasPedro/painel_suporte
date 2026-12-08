@@ -4,6 +4,16 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.35.0] - 2026-12-08
+
+### 🚀 Novas Funcionalidades (Added)
+- **Fotos e prints nos comentários das tarefas**: o campo Comentar (`detail/Composer.jsx`) ganhou o `AttachmentField` da v4.32.0 (Ctrl + V, arrastar ou escolher; PNG, JPG, WebP, GIF ou PDF, até 6 por comentário e 10 MB cada). Os arquivos sobem na hora para o bucket `painel-anexos` e vão no campo `attachments` do comentário (`createComment` + `pickCommentAttachments` em `utils/reportTimeline.js`). É possível comentar só com imagem. A linha do tempo (`detail/ActivityFeed.jsx`) mostra miniaturas com tela cheia, e o `TicketDrawer` também exibe os anexos dos comentários. O rascunho guarda os anexos na sessão; remover uma miniatura antes de enviar apaga o arquivo do Storage.
+
+### 🔄 Alterado (Changed)
+- Sem mudança em `firestore.rules`, `/api/attachment` ou no bucket: reaproveita a infraestrutura da v4.32.0.
+
+---
+
 ## [v4.34.0] - 2026-12-07
 
 ### 🚀 Novas Funcionalidades (Added)

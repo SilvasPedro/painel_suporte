@@ -1,13 +1,29 @@
-import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus } from 'lucide-react';
+import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.34.0';
+export const CURRENT_VERSION = 'v4.35.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.34.0',
+    version: 'v4.35.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.35.0: comentários das tarefas agora aceitam prints e PDFs, para comprovar que algo deu certo ou mostrar o que foi feito.',
+    items: [
+      {
+        icon: ImagePlus,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Fotos e prints nos comentários',
+        category: 'Chamados',
+        description: 'No campo Comentar da tarefa, cole um print com Ctrl + V, arraste ou escolha arquivos (PNG, JPG, WebP, GIF ou PDF, até 6 por comentário). As imagens são reduzidas automaticamente, aparecem como miniaturas na linha do tempo e abrem em tela cheia ao clicar. Dá para enviar só o print, sem texto.'
+      }
+    ]
+  },
+  {
+    version: 'v4.34.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.34.0: novo Relatório Completo em Excel na Gestão de Dados, com feedbacks, desempenho, análises 1:1, auditorias e chamados, por mês, por colaborador ou da equipe toda.',
     items: [
       {

@@ -287,11 +287,11 @@ export default function ReportDetailModal({
     };
 
     // Comentário simples: nunca altera o status
-    const handleComment = async ({ text }) => {
-        if (isWatcher || sending || !text) return false;
+    const handleComment = async ({ text, attachments = [] }) => {
+        if (isWatcher || sending || (!text && attachments.length === 0)) return false;
         setSending(true);
         try {
-            const comment = createComment({ text, actor, isStaff: Boolean(canManageTickets) });
+            const comment = createComment({ text, actor, isStaff: Boolean(canManageTickets), attachments });
             await persist({ fields: {}, events: [], comments: [comment] });
             void sendReportDm({ report, kind: 'comment' });
             showToast('Comentário adicionado.', 'success');
@@ -473,6 +473,7 @@ export default function ReportDetailModal({
                                     report={report}
                                     canManageTickets={canManageTickets}
                                     sending={sending}
+                                    uploader={{ uid: user?.uid || user?.id, name: actorName }}
                                     onSubmit={handleComment}
                                 />
                             )}

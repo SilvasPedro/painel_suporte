@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Plus, UserCheck, ArrowRightLeft, Eye, MessageSquare, ShieldCheck, ArrowDownWideNarrow, ArrowUpWideNarrow } from 'lucide-react';
 import { getRoleLabel } from '../../../services/rbac';
 import CommentMarkdown from './CommentMarkdown';
+import AttachmentGallery from '../attachments/AttachmentGallery';
 import {
     buildActivityFeed, describeEvent, formatDateTime, getIdleLabel, getStatusLabel, sortFeed,
     FEED_ORDERS, FEED_ORDER_STORAGE_KEY
@@ -133,7 +134,12 @@ export default function ActivityFeed({ report, currentUserId }) {
                                             Parecer da liderança{item.status ? ` • ${getStatusLabel(item.status)}` : ''}
                                         </p>
                                     )}
-                                    <CommentMarkdown text={item.text} />
+                                    {item.text ? <CommentMarkdown text={item.text} /> : null}
+                                    {Array.isArray(item.attachments) && item.attachments.length > 0 && (
+                                        <div className={item.text ? 'mt-2.5' : ''}>
+                                            <AttachmentGallery attachments={item.attachments} size="md" />
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </li>

@@ -515,7 +515,10 @@ export default function TicketDrawer({
                                                 <span className="font-semibold text-slate-300">{c.authorName || 'Técnico'}</span>
                                                 <span>{c.date || 'Recentemente'}</span>
                                             </div>
-                                            <p className="text-slate-200 leading-relaxed">{c.content}</p>
+                                            {c.content ? <p className="text-slate-200 leading-relaxed">{c.content}</p> : null}
+                                            {Array.isArray(c.attachments) && c.attachments.length > 0 && (
+                                                <AttachmentGallery attachments={c.attachments} size="sm" />
+                                            )}
                                         </div>
                                     ))
                                 ) : (

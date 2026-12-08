@@ -88,18 +88,33 @@ export const createEvent = ({ type, actor = {}, from = '', to = '', targetName =
     createdAt: now.toISOString()
 });
 
-/** Comentário. `kind: 'opinion'` marca o parecer da liderança (com o status definido nele). */
-export const createComment = ({ text, actor = {}, isStaff = false, kind = 'comment', status = '', now = new Date() }) => ({
-    id: newId('cmt', now),
-    kind,
-    authorId: String(actor.id || ''),
-    authorName: String(actor.name || 'Usuário'),
-    authorRole: String(actor.role || ''),
-    isStaff: Boolean(isStaff),
-    content: String(text || '').trim(),
-    ...(status ? { status: normalizeStatus(status) } : {}),
-    createdAt: now.toISOString()
-});
+/** Guarda só os campos necessários de cada anexo do comentário (o resto do objeto não vai para o Firestore). */
+export const pickCommentAttachments = (attachments) => (Array.isArray(attachments) ? attachments : [])
+    .filter((a) => a && a.url)
+    .map((a) => ({
+        id: a.id || '', path: a.path || '', url: a.url, name: a.name || '', type: a.type || '',
+        size: a.size || 0, width: a.width || 0, height: a.height || 0
+    }));
+
+/**
+ * Comentário. `kind: 'opinion'` marca o parecer da liderança (com o status definido nele).
+ * `attachments` (prints/PDF já enviados ao Storage) vão no campo `attachments` do comentário, só quando houver.
+ */
+export const createComment = ({ text, actor = {}, isStaff = false, kind = 'comment', status = '', attachments = [], now = new Date() }) => {
+    const files = pickCommentAttachments(attachments);
+    return {
+        id: newId('cmt', now),
+        kind,
+        authorId: String(actor.id || ''),
+        authorName: String(actor.name || 'Usuário'),
+        authorRole: String(actor.role || ''),
+        isStaff: Boolean(isStaff),
+        content: String(text || '').trim(),
+        ...(status ? { status: normalizeStatus(status) } : {}),
+        ...(files.length ? { attachments: files } : {}),
+        createdAt: now.toISOString()
+    };
+};
 
 export const getOfficialOpinion = (report) => report?.adminComment || report?.closingComment || report?.solution || '';
 

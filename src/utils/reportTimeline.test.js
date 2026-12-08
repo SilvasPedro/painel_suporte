@@ -52,6 +52,13 @@ describe('eventos e comentários', () => {
         expect(createComment({ text: 'a', actor }).status).toBeUndefined();
     });
 
+    it('createComment grava só os campos úteis dos anexos e omite o campo quando vazio', () => {
+        const att = { id: 'a', path: 'p/a.webp', url: 'https://x.supabase.co/storage/v1/object/public/painel-anexos/p/a.webp', name: 'a.webp', type: 'image/webp', size: 10, originalSize: 99, uploadedBy: 'Ana' };
+        const c = createComment({ text: '', actor, attachments: [att, null, { name: 'sem url' }] });
+        expect(c.attachments).toEqual([{ id: 'a', path: 'p/a.webp', url: att.url, name: 'a.webp', type: 'image/webp', size: 10, width: 0, height: 0 }]);
+        expect('attachments' in createComment({ text: 'a', actor })).toBe(false);
+    });
+
     it('parseComment reconhece o parecer antigo com prefixo', () => {
         const legacy = parseComment({ content: '[Parecer da Gestão • Status: Resolvido]\nCache reiniciado.' });
         expect(legacy).toMatchObject({ isOpinion: true, text: 'Cache reiniciado.' });

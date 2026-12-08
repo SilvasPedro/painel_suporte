@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Send, Loader2, AlertCircle } from 'lucide-react';
 import { getDraftKey } from '../../../utils/reportTimeline';
 import FormatMarkdownButton from '../form/FormatMarkdownButton';
+import AttachmentField from '../form/AttachmentField';
+import { deleteAttachment } from '../../../services/attachments';
 
 const QUICK_STAFF = [
     'Faltam dados ou protocolo para análise.',
@@ -23,29 +25,38 @@ const readDraft = (reportId) => {
 /**
  * Campo de comentários: apenas comenta, nunca altera o status (isso é feito em "Status da tarefa").
  * O rascunho fica na sessão do navegador, então fechar ou trocar de chamado não perde o texto.
- * @param onSubmit ({ text }) => Promise<boolean>
+ * Aceita prints/PDF (Ctrl + V, arrastar ou escolher): os arquivos sobem na hora e vão no comentário ao enviar.
+ * @param onSubmit ({ text, attachments }) => Promise<boolean>
+ * @param uploader { uid, name } quem envia os arquivos
  */
-export default function Composer({ report, canManageTickets, sending, onSubmit }) {
+export default function Composer({ report, canManageTickets, sending, uploader, onSubmit }) {
     const [initial] = useState(() => readDraft(report.id));
     const [text, setText] = useState(initial.text || '');
+    const [attachments, setAttachments] = useState(() => (Array.isArray(initial.attachments) ? initial.attachments : []));
     const [error, setError] = useState('');
     const areaRef = useRef(null);
 
     useEffect(() => {
         try {
-            if (text.trim()) sessionStorage.setItem(getDraftKey(report.id), JSON.stringify({ text }));
+            if (text.trim() || attachments.length) sessionStorage.setItem(getDraftKey(report.id), JSON.stringify({ text, attachments }));
             else sessionStorage.removeItem(getDraftKey(report.id));
         } catch { /* sem acesso ao armazenamento */ }
-    }, [report.id, text]);
+    }, [report.id, text, attachments]);
+
+    const removeAttachment = (att) => {
+        setAttachments((prev) => prev.filter((a) => (a.path || a.id) !== (att.path || att.id)));
+        void deleteAttachment(att); // ainda não foi enviado em comentário: libera o arquivo no Storage
+    };
 
     const quick = canManageTickets ? QUICK_STAFF : QUICK_USER;
 
     const submit = async () => {
-        if (!text.trim()) { setError('Escreva a mensagem antes de enviar.'); return; }
+        if (!text.trim() && attachments.length === 0) { setError('Escreva a mensagem ou anexe um print antes de enviar.'); return; }
         setError('');
-        const ok = await onSubmit({ text: text.trim() });
+        const ok = await onSubmit({ text: text.trim(), attachments });
         if (ok) {
             setText('');
+            setAttachments([]);
             try { sessionStorage.removeItem(getDraftKey(report.id)); } catch { /* ignora */ }
         }
     };
@@ -74,6 +85,14 @@ export default function Composer({ report, canManageTickets, sending, onSubmit }
             />
 
             <FormatMarkdownButton value={text} onApply={setText} disabled={sending} compact />
+
+            <AttachmentField
+                attachments={attachments}
+                onAdd={(att) => setAttachments((prev) => [...prev, att])}
+                onRemove={removeAttachment}
+                uploader={uploader}
+                disabled={sending}
+            />
 
             {error && (
                 <p role="alert" className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400">
