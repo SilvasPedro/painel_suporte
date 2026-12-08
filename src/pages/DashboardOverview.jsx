@@ -89,7 +89,7 @@ const DashboardOverview = ({ onNavigate }) => {
                 });
                 setReportStats(s);
             }),
-            subscribeSharedCollection('qa_audits', (items) => setAuditsRaw([...items])),
+            subscribeSharedCollection('qa_audits', (items) => setAuditsRaw([...items]), { disableLimit: true }),
             subscribeSharedCollection('third_party_audits', (items) => setThirdParty([...items]), { where: [['company', '==', 'ATSOC']] }),
         ];
         return () => unsubs.forEach((u) => u && u());

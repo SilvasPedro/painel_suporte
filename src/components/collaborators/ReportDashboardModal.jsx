@@ -255,7 +255,7 @@ export const ReportDashboardModal = ({ colab, onClose }) => {
                 }
             });
             setAudits(list);
-        });
+        }, { disableLimit: true }); // histórico completo, não só as 300 mais recentes
 
         // 3. Feedbacks via cache compartilhado
         // Duas fontes mescladas por id: a coleção geral (limitada pelo FinOps, cobre registros legados

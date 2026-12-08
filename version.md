@@ -4,6 +4,17 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.37.2] - 2026-12-08
+
+### 🐛 Corrigido (Fixed)
+- **Auditorias QA calculavam só com as 300 mais recentes**: `qa_audits` tem teto padrão de 300 documentos (`DEFAULT_COLLECTION_LIMITS` em `services/dataCache.js`, `orderBy createdAt desc` + `limit`), então a taxa global (99,3%) e o ranking por colaborador ignoravam as auditorias mais antigas e colaboradores apareciam com 100%. `pages/Audits.jsx`, `pages/DashboardOverview.jsx` e `components/collaborators/ReportDashboardModal.jsx` agora assinam `qa_audits` com `{ disableLimit: true }` (histórico completo). `buildCollectionKey` passou a acrescentar `#all` à chave nesse caso, para não dividir o listener com a versão limitada (`dataCache.test.js`).
+
+### ⚠️ Observações
+- Custo de leitura (FinOps): essas três telas leem a coleção inteira uma vez por sessão (não mais 300 documentos). Telas escopadas por colaborador (`MyDashboard`, `MyProfile`) já liam o histórico completo e não mudaram.
+- Outras coleções com o mesmo teto (`weekly_evaluations` 400, `feedbacks` 300, `third_party_audits` 300, `critical_reports` 150) podem ter o mesmo efeito em totais históricos; não foram alteradas.
+
+---
+
 ## [v4.37.1] - 2026-12-08
 
 ### 🐛 Corrigido (Fixed)

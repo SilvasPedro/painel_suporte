@@ -62,7 +62,8 @@ const DEFAULT_COLLECTION_ORDER = {
 // Chave de cache/listener: nome da coleção, ou nome + filtros quando a query é escopada
 export const buildCollectionKey = (collectionName, options = {}) => {
     // Limite customizado entra na chave: cada tamanho de janela tem seu próprio listener/cache
-    const limitSuffix = options.limitCount ? `#limit=${options.limitCount}` : '';
+    // disableLimit (histórico completo) também ganha chave própria: sem isso dividiria o listener com a versão limitada
+    const limitSuffix = options.limitCount ? `#limit=${options.limitCount}` : (options.disableLimit ? '#all' : '');
     if (options.where && options.where.length > 0) {
         return `${collectionName}?${JSON.stringify(options.where)}${limitSuffix}`;
     }

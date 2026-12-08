@@ -97,10 +97,11 @@ export default function Audits() {
         });
 
         // 3. Busca Auditorias
+        // Histórico completo (sem o teto de 300 do FinOps): a taxa global e o ranking precisam de todas as auditorias
         const unsubAudits = subscribeSharedCollection("qa_audits", (items) => {
             setAudits(items);
             setLoading(false);
-        });
+        }, { disableLimit: true });
 
         return () => { 
             unsubColabs(); 

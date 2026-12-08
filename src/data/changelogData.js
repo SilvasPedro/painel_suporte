@@ -1,13 +1,29 @@
 import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.37.1';
+export const CURRENT_VERSION = 'v4.37.2';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.37.1',
+    version: 'v4.37.2',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.37.2: Auditorias QA passam a calcular taxa global e ranking com todo o histórico, e não só com as 300 auditorias mais recentes.',
+    items: [
+      {
+        icon: ShieldCheck,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Auditorias QA com o histórico completo',
+        category: 'Auditorias QA',
+        description: 'A tela carregava só as 300 auditorias mais recentes, então a taxa de conformidade global e o ranking escondiam as não conformidades antigas. Agora todas as auditorias entram no cálculo, também no painel geral e no resumo individual do colaborador.'
+      }
+    ]
+  },
+  {
+    version: 'v4.37.1',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.37.1: a próxima folga em Meu Desempenho agora considera a folga automática de domingo.',
     items: [
       {
