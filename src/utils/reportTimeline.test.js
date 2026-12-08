@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     normalizeStatus, isClosedStatus, toMillis, formatDateOnly, formatDateTime, createEvent, createComment,
-    parseComment, buildActivityFeed, getStageDates, getLastActivityMillis, getIdleLabel, describeEvent, validateComposer, sortFeed
+    resolveAuthorPhoto, parseComment, buildActivityFeed, getStageDates, getLastActivityMillis, getIdleLabel, describeEvent, validateComposer, sortFeed
 } from './reportTimeline';
 
 const at = (iso) => new Date(iso).getTime();
@@ -57,6 +57,18 @@ describe('eventos e comentários', () => {
         const c = createComment({ text: '', actor, attachments: [att, null, { name: 'sem url' }] });
         expect(c.attachments).toEqual([{ id: 'a', path: 'p/a.webp', url: att.url, name: 'a.webp', type: 'image/webp', size: 10, width: 0, height: 0 }]);
         expect('attachments' in createComment({ text: 'a', actor })).toBe(false);
+    });
+
+    it('resolveAuthorPhoto acha a foto por id, nome ou pelo próprio usuário e ignora endereço inseguro', () => {
+        const colabs = [
+            { id: 'c1', uid: 'u1', name: 'Ana Lima', photoURL: 'https://x.supabase.co/a.webp' },
+            { id: 'c2', name: 'Bruno', photoUrl: 'javascript:alert(1)' }
+        ];
+        expect(resolveAuthorPhoto({ authorId: 'U1' }, colabs)).toBe('https://x.supabase.co/a.webp');
+        expect(resolveAuthorPhoto({ authorId: 'zz', authorName: 'ana lima' }, colabs)).toBe('https://x.supabase.co/a.webp');
+        expect(resolveAuthorPhoto({ authorId: 'c2' }, colabs)).toBe('');
+        expect(resolveAuthorPhoto({ authorId: 'me' }, colabs, { id: 'me', photoURL: 'https://y.com/p.jpg' })).toBe('https://y.com/p.jpg');
+        expect(resolveAuthorPhoto({ authorId: 'nada' }, [], null)).toBe('');
     });
 
     it('parseComment reconhece o parecer antigo com prefixo', () => {

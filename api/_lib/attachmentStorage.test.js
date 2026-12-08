@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
     parseAttachmentPath, getSupabaseConfig, validateAttachmentRequest, createSignedUpload, removeObject, publicUrlFor,
-    MAX_ATTACHMENT_BYTES
+    MAX_ATTACHMENT_BYTES, MAX_AVATAR_BYTES
 } from './attachmentStorage.js';
 
 const config = { url: 'https://abc123.supabase.co', key: 'service-key' };
@@ -9,7 +9,8 @@ const okPath = 'report-attachments/uid1/1700000000000-abc123-foto.webp';
 
 describe('parseAttachmentPath', () => {
     it('aceita só report-attachments/{uid}/{arquivo}', () => {
-        expect(parseAttachmentPath(okPath)).toEqual({ ok: true, uid: 'uid1' });
+        expect(parseAttachmentPath(okPath)).toEqual({ ok: true, uid: 'uid1', folder: 'report-attachments' });
+        expect(parseAttachmentPath('avatars/uid1/1-abc-foto.webp')).toEqual({ ok: true, uid: 'uid1', folder: 'avatars' });
         expect(parseAttachmentPath('report-attachments/uid1/../uid2/a.png').ok).toBe(false);
         expect(parseAttachmentPath('report-attachments/uid1/sub/a.png').ok).toBe(false);
         expect(parseAttachmentPath('outra-pasta/uid1/a.png').ok).toBe(false);
@@ -49,6 +50,22 @@ describe('validateAttachmentRequest', () => {
         expect(validateAttachmentRequest(sign({ size: MAX_ATTACHMENT_BYTES + 1 }), 'uid1').status).toBe(413);
         expect(validateAttachmentRequest(sign({ size: 0 }), 'uid1').status).toBe(413);
         expect(validateAttachmentRequest(sign({ size: 'abc' }), 'uid1').status).toBe(413);
+    });
+});
+
+describe('validateAttachmentRequest (avatars)', () => {
+    const path = 'avatars/uid1/1700000000000-abc123-foto.webp';
+    const sign = (extra = {}) => ({ action: 'sign', path, type: 'image/webp', size: 50000, ...extra });
+
+    it('libera foto de perfil pequena na própria pasta e recusa a de outra pessoa', () => {
+        expect(validateAttachmentRequest(sign(), 'uid1').ok).toBe(true);
+        expect(validateAttachmentRequest({ action: 'delete', path }, 'uid1').ok).toBe(true);
+        expect(validateAttachmentRequest(sign(), 'uid2').status).toBe(403);
+    });
+    it('recusa PDF, GIF e arquivo acima de 1 MB como foto de perfil', () => {
+        expect(validateAttachmentRequest(sign({ type: 'application/pdf' }), 'uid1').status).toBe(415);
+        expect(validateAttachmentRequest(sign({ type: 'image/gif' }), 'uid1').status).toBe(415);
+        expect(validateAttachmentRequest(sign({ size: MAX_AVATAR_BYTES + 1 }), 'uid1').status).toBe(413);
     });
 });
 

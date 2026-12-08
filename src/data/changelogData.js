@@ -1,13 +1,36 @@
-import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus } from 'lucide-react';
+import { Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.35.0';
+export const CURRENT_VERSION = 'v4.36.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.35.0',
+    version: 'v4.36.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.36.0: a linha do tempo das tarefas mostra a foto de perfil de quem comentou, e cada pessoa pode enviar a própria foto no perfil.',
+    items: [
+      {
+        icon: UserCircle,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Fotos de perfil na linha do tempo',
+        category: 'Chamados',
+        description: 'Cada comentário da tarefa exibe a foto de perfil do autor (ou a inicial, quando não há foto).'
+      },
+      {
+        icon: ImagePlus,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Envio da foto de perfil',
+        category: 'Meu Perfil',
+        description: 'Em Meu Perfil, Alterar foto, escolha uma imagem PNG, JPG ou WebP do seu computador. Ela é reduzida automaticamente e guardada no armazenamento do sistema. Ao trocar ou remover a foto e salvar, a anterior é apagada para economizar espaço.'
+      }
+    ]
+  },
+  {
+    version: 'v4.35.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.35.0: comentários das tarefas agora aceitam prints e PDFs, para comprovar que algo deu certo ou mostrar o que foi feito.',
     items: [
       {

@@ -31,6 +31,8 @@ import {
 } from '../services/userProfile';
 import { BorderBeam } from '../components/magicui';
 import { sendDiscordDms, isValidDiscordId } from '../services/discordDm';
+import { auth } from '../services/firebase';
+import { uploadAvatar, deleteAvatarByUrl, validateAvatarFile, describeUploadError } from '../services/attachments';
 
 // Mapeamento de icones dos emblemas oficiais da v4.0.0
 const BADGE_ICONS = {
@@ -180,6 +182,21 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
     // Input temporário no modal de foto
     const [photoUrlInput, setPhotoUrlInput] = useState(() => user?.photoURL || user?.photoUrl || '');
     const [photoPreview, setPhotoPreview] = useState(() => user?.photoURL || user?.photoUrl || '');
+    const [photoUploading, setPhotoUploading] = useState(false);
+    // Foto salva no perfil (para apagar do Storage quando for trocada) e envios ainda não salvos (para não deixar lixo)
+    const savedPhotoRef = useRef(user?.photoURL || user?.photoUrl || '');
+    const pendingPhotosRef = useRef([]);
+    const discardPendingPhotos = (keepUrl = '') => {
+        pendingPhotosRef.current = pendingPhotosRef.current.filter((url) => {
+            if (keepUrl && url === keepUrl) return true;
+            void deleteAvatarByUrl(url);
+            return false;
+        });
+    };
+    useEffect(() => () => {
+        pendingPhotosRef.current.forEach((url) => { void deleteAvatarByUrl(url); });
+        pendingPhotosRef.current = [];
+    }, []);
 
     // Rascunho temporário no modal de customização da capa
     const [bannerColorDraft, setBannerColorDraft] = useState(() => user?.bannerColor || 'carmim');
@@ -202,6 +219,8 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
             setFormData(updated);
             setPhotoUrlInput(updated.photoURL);
             setPhotoPreview(updated.photoURL);
+            discardPendingPhotos();
+            savedPhotoRef.current = updated.photoURL || '';
             setBannerColorDraft(updated.bannerColor || 'carmim');
             setBannerUrlDraft(updated.bannerUrl || '');
             setBannerPosDraft({ x: updated.bannerPosX, y: updated.bannerPosY, zoom: updated.bannerZoom });
@@ -365,42 +384,49 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
         setPhotoUrlInput(url);
     };
 
-    const handleFileUpload = (e) => {
+    const handleFileUpload = async (e) => {
         const file = e.target.files?.[0];
+        e.target.value = '';
         if (!file) return;
 
-        if (!file.type.startsWith('image/')) {
-            showToast('Por favor, selecione um arquivo de imagem válido.', 'warning');
+        const check = validateAvatarFile(file);
+        if (!check.ok) {
+            showToast(check.error, 'warning');
             return;
         }
 
-        if (file.size > 3 * 1024 * 1024) {
-            showToast('A imagem deve ter no máximo 3MB.', 'warning');
-            return;
+        setPhotoUploading(true);
+        try {
+            // A foto é reduzida (256 px) e enviada ao Storage; no perfil fica só o endereço
+            const { url } = await uploadAvatar(file, { uid: auth.currentUser?.uid });
+            pendingPhotosRef.current.push(url);
+            setPhotoPreview(url);
+            setPhotoUrlInput(url);
+        } catch (err) {
+            showToast(describeUploadError(err), 'error');
+        } finally {
+            setPhotoUploading(false);
         }
+    };
 
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            const result = event.target?.result;
-            if (typeof result === 'string') {
-                setPhotoPreview(result);
-                setPhotoUrlInput(result);
-                showToast('Foto carregada com sucesso!', 'success');
-            }
-        };
-        reader.readAsDataURL(file);
+    const closePhotoModal = () => {
+        discardPendingPhotos(formData.photoURL);
+        setIsPhotoModalOpen(false);
     };
 
     const handleConfirmPhoto = () => {
+        const chosen = photoPreview.trim();
+        discardPendingPhotos(chosen);
         setFormData(prev => ({
             ...prev,
-            photoURL: photoPreview.trim()
+            photoURL: chosen
         }));
         setIsPhotoModalOpen(false);
         showToast('Foto selecionada! Clique em "Salvar Alterações" para confirmar.', 'info');
     };
 
     const handleRemovePhoto = () => {
+        discardPendingPhotos();
         setPhotoPreview('');
         setPhotoUrlInput('');
         setFormData(prev => ({
@@ -443,6 +469,11 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
         setSaving(true);
         try {
             await saveUserProfileData(user, formData);
+            // Regra de economia: a foto anterior guardada no Storage é apagada quando a pessoa troca ou remove
+            const newPhoto = formData.photoURL || '';
+            if (savedPhotoRef.current && savedPhotoRef.current !== newPhoto) void deleteAvatarByUrl(savedPhotoRef.current);
+            savedPhotoRef.current = newPhoto;
+            pendingPhotosRef.current = [];
             showToast('Perfil atualizado com sucesso no Firebase!', 'success');
         } catch (error) {
             console.error('Erro ao salvar perfil:', error);
@@ -1206,7 +1237,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
             {isPhotoModalOpen && (
                 <div 
                     className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
-                    onClick={() => setIsPhotoModalOpen(false)}
+                    onClick={closePhotoModal}
                 >
                     <div 
                         className="relative bg-surface rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-subtle animate-in zoom-in-95 duration-200"
@@ -1227,7 +1258,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setIsPhotoModalOpen(false)}
+                                onClick={closePhotoModal}
                                 className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                             >
                                 <X className="w-5 h-5" />
@@ -1290,14 +1321,15 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                             {/* Opção 2: Carregar do Dispositivo */}
                             <div>
                                 <label className="text-xs font-bold text-primary-hub block mb-1.5">
-                                    Opção 2: Enviar do seu Computador (Máx. 3MB)
+                                    Opção 2: Enviar do seu Computador (PNG, JPG ou WebP)
                                 </label>
-                                <label className="w-full py-2.5 px-3 border border-dashed border-subtle hover:border-rose-500 rounded-xl flex items-center justify-center gap-2 cursor-pointer bg-subtle hover:bg-surface text-secondary-hub text-xs font-semibold transition-all">
-                                    <Upload className="w-4 h-4 text-rose-500" />
-                                    <span>Escolher arquivo de imagem</span>
+                                <label className={`w-full py-2.5 px-3 border border-dashed border-subtle hover:border-rose-500 rounded-xl flex items-center justify-center gap-2 cursor-pointer bg-subtle hover:bg-surface text-secondary-hub text-xs font-semibold transition-all ${photoUploading ? 'opacity-60 pointer-events-none' : ''}`}>
+                                    {photoUploading ? <Loader2 className="w-4 h-4 text-rose-500 animate-spin" /> : <Upload className="w-4 h-4 text-rose-500" />}
+                                    <span>{photoUploading ? 'Enviando foto…' : 'Escolher arquivo de imagem'}</span>
                                     <input
                                         type="file"
-                                        accept="image/*"
+                                        accept="image/png,image/jpeg,image/webp"
+                                        disabled={photoUploading}
                                         onChange={handleFileUpload}
                                         className="hidden"
                                     />
@@ -1352,7 +1384,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                             <div className="flex gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => setIsPhotoModalOpen(false)}
+                                    onClick={closePhotoModal}
                                     className="px-4 py-2 bg-surface hover:bg-subtle text-secondary-hub text-xs font-bold rounded-xl border border-subtle transition-colors cursor-pointer"
                                 >
                                     Cancelar

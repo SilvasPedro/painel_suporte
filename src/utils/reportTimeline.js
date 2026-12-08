@@ -116,6 +116,25 @@ export const createComment = ({ text, actor = {}, isStaff = false, kind = 'comme
     };
 };
 
+const SAFE_PHOTO = /^(https:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i;
+
+/**
+ * Foto de perfil de quem comentou: procura o colaborador pelo id do autor (id, firestoreId ou uid) e,
+ * se não achar, pelo nome. `self` ({ id, name, photoURL }) cobre quem não tem cadastro na equipe. '' = sem foto.
+ */
+export const resolveAuthorPhoto = ({ authorId, authorName }, collaborators = [], self = null) => {
+    const id = String(authorId || '').trim().toLowerCase();
+    const name = String(authorName || '').trim().toLowerCase();
+    const list = Array.isArray(collaborators) ? collaborators : [];
+    const found = (id && list.find((c) => [c?.id, c?.firestoreId, c?.uid].some((v) => v && String(v).trim().toLowerCase() === id)))
+        || (name && list.find((c) => String(c?.name || c?.displayName || '').trim().toLowerCase() === name))
+        || null;
+    let photo = found ? (found.photoURL || found.photoUrl || '') : '';
+    if (!photo && self && ((id && String(self.id || '').trim().toLowerCase() === id))) photo = self.photoURL || '';
+    photo = String(photo || '').trim();
+    return SAFE_PHOTO.test(photo) ? photo : '';
+};
+
 export const getOfficialOpinion = (report) => report?.adminComment || report?.closingComment || report?.solution || '';
 
 const LEGACY_OPINION = /^\[Parecer da Gestão[^\]]*\]\n?/;

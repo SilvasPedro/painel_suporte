@@ -457,7 +457,12 @@ export default function ReportDetailModal({
                                 </section>
                             )}
 
-                            <ActivityFeed report={report} currentUserId={actorId} />
+                            <ActivityFeed
+                                report={report}
+                                currentUserId={actorId}
+                                collaborators={collaborators}
+                                self={{ id: actorId, photoURL: currentUser?.photoURL || currentUser?.photoUrl || user?.photoURL || user?.photoUrl || '' }}
+                            />
 
                             {!isWatcher && canDispatch && (
                                 <StatusActions

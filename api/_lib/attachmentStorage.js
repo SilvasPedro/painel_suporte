@@ -15,14 +15,17 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const ATTACHMENT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf'];
 export const ATTACHMENT_PER_MINUTE = 40;
 
-// report-attachments/{uid}/{arquivo}, sem "..", sem barras extras
-const PATH_RE = /^report-attachments\/([A-Za-z0-9]{1,128})\/([A-Za-z0-9._-]{1,140})$/;
+export const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+export const MAX_AVATAR_BYTES = 1024 * 1024;
 
-/** @returns {{ ok: true, uid: string } | { ok: false }} */
+// report-attachments/{uid}/{arquivo} (anexos) ou avatars/{uid}/{arquivo} (foto de perfil), sem "..", sem barras extras
+const PATH_RE = /^(report-attachments|avatars)\/([A-Za-z0-9]{1,128})\/([A-Za-z0-9._-]{1,140})$/;
+
+/** @returns {{ ok: true, uid: string, folder: string } | { ok: false }} */
 export const parseAttachmentPath = (path) => {
     const match = PATH_RE.exec(String(path || ''));
     if (!match || String(path).includes('..')) return { ok: false };
-    return { ok: true, uid: match[1] };
+    return { ok: true, uid: match[2], folder: match[1] };
 };
 
 export const getSupabaseConfig = (env = {}) => {
@@ -51,6 +54,14 @@ export const validateAttachmentRequest = (body, uid) => {
             return { ok: false, status: 415, message: 'Use imagem (PNG, JPG, WebP, GIF) ou PDF.' };
         }
         const size = Number(body?.size);
+        if (parsed.folder === 'avatars') {
+            if (!AVATAR_TYPES.includes(type)) {
+                return { ok: false, status: 415, message: 'A foto de perfil deve ser PNG, JPG ou WebP.' };
+            }
+            if (!Number.isFinite(size) || size <= 0 || size > MAX_AVATAR_BYTES) {
+                return { ok: false, status: 413, message: 'A foto de perfil passa de 1 MB.' };
+            }
+        }
         if (!Number.isFinite(size) || size <= 0 || size > MAX_ATTACHMENT_BYTES) {
             return { ok: false, status: 413, message: 'O arquivo passa de 10 MB.' };
         }

@@ -34,8 +34,14 @@ export const sanitizeFileName = (name) => {
     return (clean || 'arquivo').slice(-80);
 };
 
-export const buildStoragePath = (uid, fileName, now = Date.now(), code = Math.random().toString(36).slice(2, 8)) =>
-    `report-attachments/${uid}/${now}-${code}-${sanitizeFileName(fileName)}`;
+export const buildStoragePath = (uid, fileName, now = Date.now(), code = Math.random().toString(36).slice(2, 8), folder = 'report-attachments') =>
+    `${folder}/${uid}/${now}-${code}-${sanitizeFileName(fileName)}`;
+
+/** Caminho no Storage de uma foto de perfil (avatars/{uid}/{arquivo}) a partir do endereço público; '' se não for nossa. */
+export const avatarPathFromUrl = (url) => {
+    const match = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/painel-anexos\/(avatars\/[A-Za-z0-9]{1,128}\/[A-Za-z0-9._-]{1,140})$/i.exec(String(url || '').trim());
+    return match ? match[1] : '';
+};
 
 /** Chama /api/attachment com o login do usuário. Devolve o JSON ou lança Error com mensagem pronta. */
 const callAttachmentApi = async (payload) => {
@@ -144,6 +150,37 @@ export const deleteAttachment = async (attachment) => {
     } catch {
         return false;
     }
+};
+
+export const AVATAR_LIMITS = { maxSide: 256, quality: 0.85, maxPickBytes: 10 * 1024 * 1024 };
+const AVATAR_PICK_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
+/** Foto de perfil: PNG, JPG ou WebP. Devolve { ok } ou { ok: false, error }. */
+export const validateAvatarFile = (file) => {
+    if (!file) return { ok: false, error: 'Arquivo inválido.' };
+    if (!AVATAR_PICK_TYPES.includes(String(file.type || '').toLowerCase())) return { ok: false, error: 'Use uma imagem PNG, JPG ou WebP.' };
+    if (file.size > AVATAR_LIMITS.maxPickBytes) return { ok: false, error: 'A imagem passa de 10 MB.' };
+    return { ok: true };
+};
+
+/**
+ * Reduz a foto para no máximo 256 px e envia para avatars/{uid}/ no Storage.
+ * @returns {Promise<{ url: string, path: string, size: number }>}
+ */
+export const uploadAvatar = async (file, { uid, onProgress = () => {} }) => {
+    if (!uid) throw new Error('Entre no sistema para trocar a foto.');
+    const result = await compressImage(file, { maxSide: AVATAR_LIMITS.maxSide, quality: AVATAR_LIMITS.quality });
+    if (result.blob.size > 1024 * 1024) throw new Error('A foto continua acima de 1 MB. Escolha uma imagem menor.');
+    const path = buildStoragePath(uid, result.name, Date.now(), undefined, 'avatars');
+    const { uploadUrl, publicUrl } = await callAttachmentApi({ action: 'sign', path, type: result.type, size: result.blob.size });
+    await putToSignedUrl(uploadUrl, result.blob, result.type, onProgress);
+    return { url: publicUrl, path, size: result.blob.size };
+};
+
+/** Apaga uma foto de perfil guardada no nosso Storage (pelo endereço). Ignora URLs externas e falha em silêncio. */
+export const deleteAvatarByUrl = async (url) => {
+    const path = avatarPathFromUrl(url);
+    return path ? deleteAttachment({ path }) : false;
 };
 
 /** Mensagem clara para os erros mais comuns do envio. */

@@ -4,7 +4,7 @@ import { getRoleLabel } from '../../../services/rbac';
 import CommentMarkdown from './CommentMarkdown';
 import AttachmentGallery from '../attachments/AttachmentGallery';
 import {
-    buildActivityFeed, describeEvent, formatDateTime, getIdleLabel, getStatusLabel, sortFeed,
+    buildActivityFeed, describeEvent, resolveAuthorPhoto, formatDateTime, getIdleLabel, getStatusLabel, sortFeed,
     FEED_ORDERS, FEED_ORDER_STORAGE_KEY
 } from '../../../utils/reportTimeline';
 
@@ -23,8 +23,21 @@ const SystemDot = ({ icon: Icon }) => (
     </div>
 );
 
+/** Foto de perfil de quem comentou; sem foto (ou se ela não carregar) mostra a inicial. */
+const Avatar = ({ name, photo, className }) => {
+    const [failedUrl, setFailedUrl] = useState('');
+    const showPhoto = photo && failedUrl !== photo;
+    return (
+        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border overflow-hidden ${showPhoto ? 'bg-subtle border-subtle' : className}`} aria-hidden="true">
+            {showPhoto
+                ? <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedUrl(photo)} className="w-full h-full object-cover" />
+                : (name || 'U').charAt(0).toUpperCase()}
+        </div>
+    );
+};
+
 /** Linha do tempo única: abertura, eventos do sistema e comentários, do mais antigo ao mais recente. */
-export default function ActivityFeed({ report, currentUserId }) {
+export default function ActivityFeed({ report, currentUserId, collaborators = [], self = null }) {
     const [order, setOrder] = useState(() => {
         try { return localStorage.getItem(FEED_ORDER_STORAGE_KEY) === 'desc' ? 'desc' : 'asc'; } catch { return 'asc'; }
     });
@@ -115,9 +128,7 @@ export default function ActivityFeed({ report, currentUserId }) {
 
                     return (
                         <li key={item.key} className="flex gap-3 relative pb-4 before:absolute before:left-3.5 before:top-8 before:bottom-0 before:w-px before:bg-subtle last:before:hidden">
-                            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border ${avatar}`} aria-hidden="true">
-                                {(item.authorName || 'U').charAt(0).toUpperCase()}
-                            </div>
+                            <Avatar name={item.authorName} photo={resolveAuthorPhoto(item, collaborators, self)} className={avatar} />
                             <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap mb-1">
                                     <span className="text-xs font-semibold text-primary-hub">{item.authorName}</span>

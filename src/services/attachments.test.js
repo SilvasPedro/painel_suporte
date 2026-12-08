@@ -3,7 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('./firebase', () => ({ auth: {} }));
 
 import {
-    ATTACHMENT_LIMITS, sanitizeFileName, buildStoragePath, validatePickedFile, isSafeAttachmentUrl, isImageAttachment, describeUploadError
+    ATTACHMENT_LIMITS, sanitizeFileName, buildStoragePath, validatePickedFile, isSafeAttachmentUrl, isImageAttachment, describeUploadError,
+    avatarPathFromUrl, validateAvatarFile
 } from './attachments';
 
 describe('nomes e caminhos', () => {
@@ -17,6 +18,22 @@ describe('nomes e caminhos', () => {
     it('buildStoragePath guarda na pasta de quem enviou', () => {
         expect(buildStoragePath('uid-1', 'foto final.webp', 1700000000000, 'abc123'))
             .toBe('report-attachments/uid-1/1700000000000-abc123-foto-final.webp');
+    });
+});
+
+describe('foto de perfil', () => {
+    it('avatarPathFromUrl só reconhece fotos do nosso Storage', () => {
+        const base = 'https://abc.supabase.co/storage/v1/object/public/painel-anexos/';
+        expect(avatarPathFromUrl(`${base}avatars/uid1/1-abc-foto.webp`)).toBe('avatars/uid1/1-abc-foto.webp');
+        expect(avatarPathFromUrl(`${base}report-attachments/uid1/1-abc-foto.webp`)).toBe('');
+        expect(avatarPathFromUrl('https://images.unsplash.com/photo-1.jpg')).toBe('');
+        expect(avatarPathFromUrl('')).toBe('');
+    });
+    it('validateAvatarFile aceita PNG, JPG e WebP até 10 MB', () => {
+        expect(validateAvatarFile({ type: 'image/webp', size: 1000 }).ok).toBe(true);
+        expect(validateAvatarFile({ type: 'image/gif', size: 1000 }).ok).toBe(false);
+        expect(validateAvatarFile({ type: 'application/pdf', size: 1000 }).ok).toBe(false);
+        expect(validateAvatarFile({ type: 'image/png', size: 11 * 1024 * 1024 }).ok).toBe(false);
     });
 });
 

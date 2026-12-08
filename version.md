@@ -4,6 +4,21 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.36.0] - 2026-12-08
+
+### 🚀 Novas Funcionalidades (Added)
+- **Foto de perfil na linha do tempo**: `detail/ActivityFeed.jsx` mostra o avatar de quem comentou (inicial como reserva, também se a imagem falhar). O novo `resolveAuthorPhoto` (`utils/reportTimeline.js`) acha o colaborador por id/uid/nome e só aceita `https:` ou `data:image`; `ReportDetailModal` repassa `collaborators` e a foto do usuário logado.
+- **Envio da foto de perfil (Supabase Storage)**: em `MyProfile.jsx`, "Enviar do seu computador" reduz a imagem para 256 px (WebP/JPEG, até 1 MB) e envia para `avatars/{uid}/` do bucket `painel-anexos`; só o endereço vai para o perfil. Antes a imagem era gravada como base64 no Firestore.
+- **Regra de economia**: ao salvar com foto trocada ou removida, a foto antiga guardada no Storage é apagada (`deleteAvatarByUrl`). Envios não salvos (cancelar, trocar de escolha, sair da tela) também são apagados.
+
+### 🔄 Alterado (Changed)
+- `/api/attachment` (`api/_lib/attachmentStorage.js`) aceita também a pasta `avatars/{uid}/`, só PNG/JPG/WebP e até 1 MB; continua restrita à pasta de quem pede. Sem mudança em `firestore.rules`.
+
+### ⚠️ Limitações
+- Quando a Gestão troca a foto de outra pessoa, a foto antiga não é apagada do Storage (a pasta pertence ao dono); fotos de URL externa ou presets nunca são apagadas.
+
+---
+
 ## [v4.35.0] - 2026-12-08
 
 ### 🚀 Novas Funcionalidades (Added)
