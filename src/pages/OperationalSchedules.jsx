@@ -7,7 +7,7 @@ import {
     AlertCircle, CheckCircle2, Sparkles, Filter, Upload, Download, FileSpreadsheet, Hourglass, CalendarRange
 } from 'lucide-react';
 import Schedule5x2 from './Schedule5x2';
-import { SCHEDULE_5X2_START } from '../utils/schedule5x2';
+import { CYCLE_START } from '../utils/schedule5x2Cycle';
 import { VACATION_YEAR, VACATION_COLLECTION, nextVacationStart, toISO, formatBR } from '../utils/vacationSchedule';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
@@ -672,14 +672,14 @@ export const OperationalSchedules = ({
                                 {activeTab === 'diaria' ? 'Escala Diária Operacional' : activeTab === '5x2' ? 'Escala 5x2' : 'Escala de Plantão (Domingos)'}
                             </h1>
                             <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-subtle text-secondary-hub border border-subtle">
-                                {activeTab === 'diaria' ? 'Horários Fixos Semanais' : activeTab === '5x2' ? `A partir de ${formatBR(SCHEDULE_5X2_START)}` : `${MONTH_NAMES[sundayMonth]} ${sundayYear}`}
+                                {activeTab === 'diaria' ? 'Horários Fixos Semanais' : activeTab === '5x2' ? `A partir de ${formatBR(CYCLE_START)}` : `${MONTH_NAMES[sundayMonth]} ${sundayYear}`}
                             </span>
                         </div>
                         <p className="text-xs text-secondary-hub hidden sm:block">
                             {activeTab === 'diaria'
                                 ? 'Distribuição semanal dos postos de atendimento: Telefonia, Huggy e Apoio'
                                 : activeTab === '5x2'
-                                    ? '5 dias de trabalho e 2 de folga por semana, por colaborador'
+                                    ? 'Ciclo de 11 semanas: 5 dias de trabalho e 2 de folga por semana'
                                     : 'Escalação dos plantonistas para os finais de semana e feriados'}
                         </p>
                     </div>
@@ -882,7 +882,7 @@ export const OperationalSchedules = ({
                 </div>
             )}
 
-            {/* ESCALA 5x2 (a partir de 14/12/2026) */}
+            {/* ESCALA 5x2 (a partir de 16/12/2026) */}
             {activeTab === '5x2' && <Schedule5x2 readOnly={readOnly} />}
 
             {/* CORPO PRINCIPAL COM SIDEBAR ARRASTÁVEL E QUADRO DE ESCALA */}

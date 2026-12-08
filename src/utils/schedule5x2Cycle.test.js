@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import {
     CYCLE_START, CYCLE_DAYS, CYCLE_WEEKS, buildCycleDates, groupWeeks, cycleWeekOf, normalizeName,
-    parseCycleCsv, matchCollaborators, buildCycleDoc, getCycleDayStatus, countDays, weeksOutOfPattern, brToIso
+    parseCycleCsv, matchCollaborators, buildCycleDoc, getCycleDayStatus, countDays, weeksOutOfPattern, brToIso, weekRestCount, classifyRest, toggleDayCode
 } from './schedule5x2Cycle';
 
 const CSV_FILE = path.resolve('extracao_relatorios/escala_5x2_ciclo_11_semanas.csv');
@@ -69,6 +69,21 @@ describe('ciclo 5x2 de 11 semanas', () => {
     it('buildCycleDoc ignora matriz de tamanho errado', () => {
         const doc = buildCycleDoc(buildCycleDates('2026-12-16', 3), [{ id: 'a', row: { name: 'Ana', days: 'TF' } }]);
         expect(doc.assignments).toEqual({});
+    });
+
+    it('weekRestCount e classifyRest classificam a semana pelos descansos', () => {
+        const weeks = groupWeeks(buildCycleDates());
+        const days = 'TFFTT' + 'TTTTTFH' + 'F'.repeat(7) + 'T'.repeat(56);
+        expect(weekRestCount(days, weeks[0])).toBe(2);
+        expect(weekRestCount(days, weeks[1])).toBe(2);
+        expect(weekRestCount(days, weeks[2])).toBe(7);
+        expect([0, 1, 2, 3].map(classifyRest)).toEqual(['zero', 'one', 'two', 'many']);
+    });
+
+    it('toggleDayCode alterna T e F e preserva feriado', () => {
+        expect(toggleDayCode('TFH', 0)).toBe('FFH');
+        expect(toggleDayCode('TFH', 1)).toBe('TTH');
+        expect(toggleDayCode('TFH', 2)).toBe('TFH');
     });
 
     it('countDays conta trabalho, folga e feriado', () => {

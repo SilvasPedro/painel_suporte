@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Save, Upload, Info, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Loader2, Save, AlertCircle, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { isViewerOnly } from '../services/rbac';
@@ -7,11 +7,11 @@ import { subscribeSharedCollection, subscribeSharedDocument } from '../services/
 import { useNotification } from '../context/NotificationContext';
 import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import {
-    SCHEDULE_5X2_CYCLE_DOC, CYCLE_WEEKS, groupWeeks, isoToBr, weekdayOfIso, parseCycleCsv,
-    matchCollaborators, buildCycleDoc, countDays, weeksOutOfPattern, buildCycleDates
+    SCHEDULE_5X2_CYCLE_DOC, groupWeeks, isoToBr, weekdayOfIso, parseCycleCsv, matchCollaborators,
+    buildCycleDoc, countDays, buildCycleDates, weekRestCount, classifyRest, toggleDayCode
 } from '../utils/schedule5x2Cycle';
 
-const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', ];
 
 const CELL = {
     T: { text: 'Trab.', cls: 'bg-canvas text-secondary-hub border-subtle' },
@@ -19,9 +19,27 @@ const CELL = {
     H: { text: 'Feriado', cls: 'bg-amber-100 text-amber-700 border-amber-300' }
 };
 
+// Cartões por semana: quantas pessoas têm 2 folgas, 1 folga, nenhuma ou 3 ou mais
+const CARDS = [
+    { id: 'two', title: '2 folgas', hint: 'Semana completa', tone: 'border-emerald-300 bg-emerald-50 text-emerald-800', ring: 'ring-emerald-500' },
+    { id: 'one', title: 'Só 1 folga', hint: 'Precisa de ajuste', tone: 'border-amber-300 bg-amber-50 text-amber-800', ring: 'ring-amber-500' },
+    { id: 'zero', title: 'Sem folga', hint: 'Precisa de ajuste', tone: 'border-rose-300 bg-rose-50 text-rose-800', ring: 'ring-rose-500' },
+    { id: 'many', title: '3 ou mais folgas', hint: 'Confira', tone: 'border-sky-300 bg-sky-50 text-sky-800', ring: 'ring-sky-500' }
+];
+
+/** Logo do Excel (quadrado verde com X). */
+function ExcelIcon({ className = 'w-4 h-4' }) {
+    return (
+        <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="3.5" fill="#107C41" />
+            <path d="M7.8 7.8l8.4 8.4M16.2 7.8l-8.4 8.4" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+    );
+}
+
 /**
- * Ciclo de 11 semanas da Escala 5x2 (16/12/2026 a 28/02/2027): importa o CSV exportado da planilha
- * (um status por colaborador e por dia) e grava em `schedule_5x2/cycle`.
+ * Escala 5x2 em ciclo de 11 semanas (16/12/2026 a 28/02/2027): importa o CSV (um status por colaborador
+ * e por dia), permite ajustar as folgas na própria tela e grava em `schedule_5x2/cycle`.
  */
 export default function Schedule5x2Cycle({ readOnly = false }) {
     const { showToast } = useNotification();
@@ -29,9 +47,11 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
     const [collaborators, setCollaborators] = useState([]);
     const [saved, setSaved] = useState(null);       // documento gravado
     const [draft, setDraft] = useState(null);       // { dates, rows, errors, fileName } vindo do CSV
+    const [edits, setEdits] = useState({});         // chave da linha -> matriz de dias ajustada
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [weekIndex, setWeekIndex] = useState(0);
+    const [filter, setFilter] = useState(null);     // 'two' | 'one' | 'zero' | 'many' | null
 
     useEffect(() => {
         const unsub = subscribeSharedCollection('collaborators', (items) => {
@@ -48,29 +68,56 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
         const unsub = subscribeSharedDocument(SCHEDULE_5X2_COLLECTION, SCHEDULE_5X2_CYCLE_DOC, (data) => {
             if (!mounted) return;
             setSaved(data && data.assignments ? data : null);
+            setEdits({});
             setLoading(false);
         });
         const timer = setTimeout(() => { if (mounted) setLoading(false); }, 1200);
         return () => { mounted = false; clearTimeout(timer); unsub(); };
     }, []);
 
-    // O que a tabela mostra: o CSV recém-lido (rascunho) ou o ciclo já gravado
-    const view = useMemo(() => {
+    // Base da tabela: o CSV recém-lido (rascunho) ou o ciclo já gravado
+    const base = useMemo(() => {
         if (draft && draft.errors.length === 0) {
             const match = matchCollaborators(draft.rows, collaborators);
-            return { source: 'draft', dates: draft.dates, match, items: draft.rows.map((r) => ({ key: r.name, row: r })) };
+            const ids = new Map(match.matched.map((m) => [m.row, m.id]));
+            return { source: 'draft', dates: draft.dates, match, items: draft.rows.map((r) => ({ key: r.name, id: ids.get(r) || null, row: r })) };
         }
         if (saved) {
             const dates = buildCycleDates(saved.startDate, saved.dayCount || undefined);
-            const items = Object.entries(saved.assignments).map(([id, a]) => ({ key: id, row: a }))
+            const items = Object.entries(saved.assignments).map(([id, a]) => ({ key: id, id, row: a }))
                 .sort((a, b) => a.row.name.localeCompare(b.row.name));
             return { source: 'saved', dates, match: null, items };
         }
         return null;
     }, [draft, saved, collaborators]);
 
-    const weeks = useMemo(() => (view ? groupWeeks(view.dates) : []), [view]);
+    // Linhas já com os ajustes feitos na tela
+    const items = useMemo(
+        () => (base ? base.items.map((it) => ({ ...it, days: edits[it.key] ?? it.row.days })) : []),
+        [base, edits]
+    );
+
+    const weeks = useMemo(() => (base ? groupWeeks(base.dates) : []), [base]);
     const week = weeks[Math.min(weekIndex, Math.max(weeks.length - 1, 0))];
+
+    // Contagem da semana selecionada: atualiza a cada ajuste de folga
+    const buckets = useMemo(() => {
+        const map = { two: [], one: [], zero: [], many: [] };
+        if (week) items.forEach((it) => map[classifyRest(weekRestCount(it.days, week))].push(it.key));
+        return map;
+    }, [items, week]);
+
+    const visibleItems = useMemo(
+        () => (filter ? items.filter((it) => buckets[filter].includes(it.key)) : items),
+        [items, filter, buckets]
+    );
+
+    const dirty = Object.keys(edits).some((key) => {
+        const it = base?.items.find((i) => i.key === key);
+        return it && edits[key] !== it.row.days;
+    });
+    const matchedCount = base?.match?.matched.length || 0;
+    const canSave = !readOnly && !saving && !!base && (base.source === 'draft' ? matchedCount > 0 : dirty);
 
     const handleFile = async (event) => {
         const file = event.target.files?.[0];
@@ -79,7 +126,9 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
         try {
             const parsed = parseCycleCsv(await file.text());
             setDraft({ ...parsed, fileName: file.name });
+            setEdits({});
             setWeekIndex(0);
+            setFilter(null);
             if (parsed.errors.length) showToast('O CSV tem problemas. Veja os detalhes na tela.', 'error');
         } catch (err) {
             console.error('Erro ao ler CSV do ciclo 5x2:', err);
@@ -87,18 +136,29 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
         }
     };
 
+    const toggleDay = (item, dayIndex) => {
+        if (readOnly) return;
+        const next = toggleDayCode(item.days, dayIndex);
+        if (next === item.days) return;
+        setEdits((prev) => ({ ...prev, [item.key]: next }));
+    };
+
     const handleSave = async () => {
-        if (readOnly || !view || view.source !== 'draft') return;
+        if (!canSave) return;
         setSaving(true);
         try {
-            const payload = buildCycleDoc(view.dates, view.match.matched);
+            const matched = base.source === 'draft'
+                ? items.filter((it) => it.id).map((it) => ({ id: it.id, row: { ...it.row, days: it.days } }))
+                : items.map((it) => ({ id: it.id, row: { ...it.row, days: it.days } }));
+            const payload = buildCycleDoc(base.dates, matched);
             // Sem merge: o ciclo novo substitui o anterior por inteiro
             await setDoc(doc(db, SCHEDULE_5X2_COLLECTION, SCHEDULE_5X2_CYCLE_DOC), {
                 ...payload,
-                sourceFile: draft.fileName || '',
+                sourceFile: draft?.fileName || saved?.sourceFile || '',
                 updatedAt: new Date()
             });
             setDraft(null);
+            setEdits({});
             showToast('Ciclo de 11 semanas salvo com sucesso!', 'success');
         } catch (err) {
             console.error('Erro ao salvar o ciclo 5x2:', err);
@@ -108,25 +168,16 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
         }
     };
 
-    const matchedCount = view?.match?.matched.length || 0;
-    const canSave = !readOnly && view?.source === 'draft' && matchedCount > 0 && !saving;
+    const goToWeek = (index) => { setWeekIndex(index); };
 
     return (
         <div className="flex-1 flex flex-col overflow-hidden">
             <div className="px-4 sm:px-6 pt-4 shrink-0 space-y-3">
-                <div className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sky-900" role="note">
-                    <Info className="w-5 h-5 mt-0.5 shrink-0 text-sky-600" aria-hidden="true" />
-                    <p className="text-sm leading-snug">
-                        Ciclo de <strong>{CYCLE_WEEKS} semanas</strong>, de <strong>16/12/2026 a 28/02/2027</strong> (a 1ª semana tem 5 dias; 14 e 15/12 ficam na escala antiga).
-                        Importe o CSV <code className="text-xs">escala_5x2_ciclo_11_semanas.csv</code> (colunas de data com Trabalha, Folga ou Feriado) e salve.
-                    </p>
-                </div>
-
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="text-xs text-secondary-hub">
-                        {view?.source === 'saved' && <>Ciclo salvo: <strong>{Object.keys(saved.assignments).length}</strong> colaboradores</>}
-                        {view?.source === 'draft' && <>Prévia de <strong>{draft.fileName}</strong>: <strong className="text-emerald-600 dark:text-emerald-400">{matchedCount}</strong> encontrados no Hubdesk</>}
-                        {!view && !draft && 'Nenhum ciclo importado ainda.'}
+                        {base?.source === 'saved' && <>Ciclo salvo: <strong>{items.length}</strong> colaboradores · 16/12/2026 a 28/02/2027</>}
+                        {base?.source === 'draft' && <>Prévia de <strong>{draft.fileName}</strong>: <strong className="text-emerald-600 dark:text-emerald-400">{matchedCount}</strong> encontrados no Hubdesk</>}
+                        {!base && 'Nenhum ciclo importado ainda.'}
                     </div>
                     {!readOnly && (
                         <div className="flex items-center gap-2">
@@ -134,9 +185,9 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                             <button
                                 type="button"
                                 onClick={() => fileRef.current?.click()}
-                                className="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border border-subtle bg-surface text-primary-hub hover:border-rose-300 transition-colors cursor-pointer"
+                                className="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border border-subtle bg-surface text-primary-hub hover:border-emerald-400 transition-colors cursor-pointer"
                             >
-                                <Upload className="w-3.5 h-3.5" /> Importar CSV
+                                <ExcelIcon /> Importar CSV
                             </button>
                             <button
                                 type="button"
@@ -145,7 +196,7 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                                 className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors ${canSave ? 'bg-rose-600 hover:bg-rose-500 text-white cursor-pointer' : 'bg-subtle text-muted-hub border border-subtle cursor-default'}`}
                             >
                                 {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                                <span>{saving ? 'Salvando...' : 'Salvar ciclo'}</span>
+                                <span>{saving ? 'Salvando...' : canSave ? 'Salvar ciclo' : 'Salvo'}</span>
                             </button>
                         </div>
                     )}
@@ -161,42 +212,77 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                     </div>
                 )}
 
-                {view?.match && (view.match.unmatched.length > 0 || view.match.idle.length > 0) && (
+                {base?.match && (base.match.unmatched.length > 0 || base.match.idle.length > 0) && (
                     <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900" role="status">
-                        {view.match.unmatched.length > 0 && (
-                            <p><strong>Sem correspondência no Hubdesk (não serão salvos):</strong> {view.match.unmatched.map((r) => r.name).join(', ')}.</p>
+                        {base.match.unmatched.length > 0 && (
+                            <p><strong>Sem correspondência no Hubdesk (não serão salvos):</strong> {base.match.unmatched.map((r) => r.name).join(', ')}.</p>
                         )}
-                        {view.match.idle.length > 0 && (
-                            <p><strong>No Hubdesk, mas fora do CSV:</strong> {view.match.idle.map((c) => c.name).join(', ')}.</p>
+                        {base.match.idle.length > 0 && (
+                            <p><strong>No Hubdesk, mas fora do CSV:</strong> {base.match.idle.map((c) => c.name).join(', ')}.</p>
                         )}
                     </div>
                 )}
 
-                {view && week && (
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            aria-label="Semana anterior"
-                            disabled={weekIndex === 0}
-                            onClick={() => setWeekIndex((i) => Math.max(0, i - 1))}
-                            className="p-1.5 rounded-lg border border-subtle bg-surface text-secondary-hub disabled:opacity-40 cursor-pointer disabled:cursor-default"
-                        ><ChevronLeft className="w-4 h-4" /></button>
-                        <select
-                            aria-label="Semana do ciclo"
-                            value={weekIndex}
-                            onChange={(e) => setWeekIndex(Number(e.target.value))}
-                            className="px-3 py-1.5 bg-surface border border-subtle rounded-lg text-xs text-primary-hub font-semibold outline-none focus:border-rose-500"
-                        >
-                            {weeks.map((w, i) => <option key={w.number} value={i}>{w.label}</option>)}
-                        </select>
-                        <button
-                            type="button"
-                            aria-label="Próxima semana"
-                            disabled={weekIndex >= weeks.length - 1}
-                            onClick={() => setWeekIndex((i) => Math.min(weeks.length - 1, i + 1))}
-                            className="p-1.5 rounded-lg border border-subtle bg-surface text-secondary-hub disabled:opacity-40 cursor-pointer disabled:cursor-default"
-                        ><ChevronRight className="w-4 h-4" /></button>
-                    </div>
+                {base && week && (
+                    <>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                aria-label="Semana anterior"
+                                disabled={weekIndex === 0}
+                                onClick={() => goToWeek(Math.max(0, weekIndex - 1))}
+                                className="p-1.5 rounded-lg border border-subtle bg-surface text-secondary-hub disabled:opacity-40 cursor-pointer disabled:cursor-default"
+                            ><ChevronLeft className="w-4 h-4" /></button>
+                            <select
+                                aria-label="Semana do ciclo"
+                                value={weekIndex}
+                                onChange={(e) => goToWeek(Number(e.target.value))}
+                                className="px-3 py-1.5 bg-surface border border-subtle rounded-lg text-xs text-primary-hub font-semibold outline-none focus:border-rose-500"
+                            >
+                                {weeks.map((w, i) => <option key={w.number} value={i}>{w.label}</option>)}
+                            </select>
+                            <button
+                                type="button"
+                                aria-label="Próxima semana"
+                                disabled={weekIndex >= weeks.length - 1}
+                                onClick={() => goToWeek(Math.min(weeks.length - 1, weekIndex + 1))}
+                                className="p-1.5 rounded-lg border border-subtle bg-surface text-secondary-hub disabled:opacity-40 cursor-pointer disabled:cursor-default"
+                            ><ChevronRight className="w-4 h-4" /></button>
+                            {week.dates.length < 7 && <span className="text-[11px] text-muted-hub">Semana parcial ({week.dates.length} dias)</span>}
+                        </div>
+
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5" role="group" aria-label="Resumo de folgas da semana (clique para filtrar)">
+                            {CARDS.map((card) => {
+                                const count = buckets[card.id].length;
+                                const active = filter === card.id;
+                                return (
+                                    <button
+                                        key={card.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => setFilter(active ? null : card.id)}
+                                        className={`text-left rounded-xl border px-4 py-3 transition-all cursor-pointer ${card.tone} ${active ? `ring-2 ${card.ring} shadow-sm` : 'hover:shadow-sm'} ${count === 0 && !active ? 'opacity-60' : ''}`}
+                                    >
+                                        <span className="block text-[11px] font-bold uppercase tracking-wider">{card.title}</span>
+                                        <span className="flex items-baseline gap-1.5">
+                                            <span className="text-2xl font-black leading-tight">{count}</span>
+                                            <span className="text-[11px] font-medium">de {items.length}</span>
+                                        </span>
+                                        <span className="block text-[11px] opacity-80">{active ? 'Filtrando · clique para limpar' : card.hint}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {filter && (
+                            <div className="flex items-center gap-2 text-xs text-secondary-hub">
+                                <span>Mostrando <strong>{visibleItems.length}</strong> de {items.length} colaboradores ({CARDS.find((c) => c.id === filter).title.toLowerCase()}).</span>
+                                <button type="button" onClick={() => setFilter(null)} className="inline-flex items-center gap-1 font-bold text-rose-600 hover:text-rose-500 cursor-pointer">
+                                    <X className="w-3.5 h-3.5" /> Limpar filtro
+                                </button>
+                            </div>
+                        )}
+                    </>
                 )}
             </div>
 
@@ -205,8 +291,10 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                     <div className="flex items-center justify-center gap-2 py-16 text-xs font-bold text-secondary-hub">
                         <Loader2 className="w-4 h-4 animate-spin" /> Carregando ciclo...
                     </div>
-                ) : !view || !week ? (
+                ) : !base || !week ? (
                     <p className="text-center text-xs text-muted-hub py-16">Importe o CSV do ciclo para visualizar a escala.</p>
+                ) : visibleItems.length === 0 ? (
+                    <p className="text-center text-xs text-muted-hub py-16">Ninguém nesta situação na semana selecionada.</p>
                 ) : (
                     <div className="bg-surface rounded-2xl border border-subtle overflow-x-auto">
                         <table className="w-full text-xs">
@@ -218,37 +306,47 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                                             {WEEKDAY_SHORT[weekdayOfIso(iso)]} <span className="block font-medium normal-case">{isoToBr(iso).slice(0, 5)}</span>
                                         </th>
                                     ))}
-                                    <th scope="col" className="px-4 py-3 font-bold">Ciclo</th>
+                                    <th scope="col" className="px-4 py-3 font-bold">Semana</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {view.items.map(({ key, row }) => {
-                                    const counts = countDays(row.days);
-                                    const odd = weeksOutOfPattern(row.days, view.dates);
-                                    const unmatched = view.match?.unmatched.includes(row);
+                                {visibleItems.map((item) => {
+                                    const rest = weekRestCount(item.days, week);
+                                    const kind = classifyRest(rest);
+                                    const counts = countDays(item.days);
+                                    const unmatched = base.match?.unmatched.includes(item.row);
                                     return (
-                                        <tr key={key} className={`border-b border-subtle last:border-0 hover:bg-subtle/50 ${unmatched ? 'opacity-60' : ''}`}>
+                                        <tr key={item.key} className={`border-b border-subtle last:border-0 hover:bg-subtle/50 ${unmatched ? 'opacity-60' : ''}`}>
                                             <td className="px-4 py-2.5">
-                                                <p className="font-bold text-primary-hub">{row.name}</p>
-                                                {(row.shift || row.hours) && <p className="text-[11px] text-muted-hub">{[row.shift, row.hours].filter(Boolean).join(' · ')}</p>}
-                                                {row.note && <p className="text-[11px] text-amber-600 dark:text-amber-400">{row.note}</p>}
+                                                <p className="font-bold text-primary-hub">{item.row.name}</p>
+                                                {(item.row.shift || item.row.hours) && <p className="text-[11px] text-muted-hub">{[item.row.shift, item.row.hours].filter(Boolean).join(' · ')}</p>}
+                                                {item.row.note && <p className="text-[11px] text-amber-600 dark:text-amber-400">{item.row.note}</p>}
                                             </td>
                                             {week.dates.map((iso, i) => {
-                                                const cell = CELL[row.days[week.from + i]] || CELL.T;
+                                                const dayIndex = week.from + i;
+                                                const code = item.days[dayIndex] in CELL ? item.days[dayIndex] : 'T';
+                                                const cell = CELL[code];
+                                                const editable = !readOnly && code !== 'H';
                                                 return (
                                                     <td key={iso} className="px-1.5 py-2 text-center">
-                                                        <span className={`block min-w-[3.25rem] px-2 py-1.5 rounded-lg border text-[11px] font-bold ${cell.cls}`}>{cell.text}</span>
+                                                        {editable ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => toggleDay(item, dayIndex)}
+                                                                aria-label={`${item.row.name}, ${isoToBr(iso)}: ${code === 'F' ? 'folga' : 'trabalha'}. Clique para alternar`}
+                                                                className={`block w-full min-w-[3.25rem] px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer hover:border-rose-400 ${cell.cls}`}
+                                                            >{cell.text}</button>
+                                                        ) : (
+                                                            <span className={`block min-w-[3.25rem] px-2 py-1.5 rounded-lg border text-[11px] font-bold ${cell.cls}`}>{cell.text}</span>
+                                                        )}
                                                     </td>
                                                 );
                                             })}
-                                            <td className="px-4 py-2.5 whitespace-nowrap text-[11px] text-secondary-hub">
-                                                {counts.work} trab. · {counts.off} folgas{counts.holiday ? ` · ${counts.holiday} feriado` : ''}
-                                                {odd.length > 0 && (
-                                                    <span className="ml-2 inline-flex items-center gap-1 text-amber-600 dark:text-amber-400" title={`Semanas com menos de 2 descansos: ${odd.join(', ')}`}>
-                                                        <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> sem. {odd.join(', ')}
-                                                    </span>
-                                                )}
-                                                {!odd.length && <CheckCircle2 className="inline w-3.5 h-3.5 ml-2 text-emerald-600 dark:text-emerald-400" aria-label="Todas as semanas com 2 descansos" />}
+                                            <td className="px-4 py-2.5 whitespace-nowrap text-[11px]">
+                                                <span className={`font-bold ${kind === 'two' ? 'text-emerald-600 dark:text-emerald-400' : kind === 'one' ? 'text-amber-600 dark:text-amber-400' : kind === 'zero' ? 'text-rose-600 dark:text-rose-400' : 'text-sky-600 dark:text-sky-400'}`}>
+                                                    {rest} {rest === 1 ? 'folga' : 'folgas'}
+                                                </span>
+                                                <span className="block text-muted-hub">ciclo: {counts.work} trab. · {counts.off} folgas{counts.holiday ? ` · ${counts.holiday} feriado` : ''}</span>
                                             </td>
                                         </tr>
                                     );

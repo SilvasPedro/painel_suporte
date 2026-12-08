@@ -188,6 +188,22 @@ export const weeksOutOfPattern = (days, dates) => groupWeeks(dates)
     })
     .map((w) => w.number);
 
+/** Dias de descanso (Folga ou Feriado) de uma pessoa dentro de uma semana devolvida por `groupWeeks`. */
+export const weekRestCount = (days, week) => {
+    const slice = String(days || '').slice(week.from, week.from + week.dates.length);
+    return (slice.match(/[FH]/g) || []).length;
+};
+
+/** 'two' (2 folgas), 'one' (só 1), 'zero' (nenhuma) ou 'many' (3 ou mais). */
+export const classifyRest = (count) => (count === 2 ? 'two' : count === 1 ? 'one' : count === 0 ? 'zero' : 'many');
+
+/** Alterna Trabalha <-> Folga no índice do dia; Feriado (calendário) não muda. */
+export const toggleDayCode = (days, index) => {
+    const code = String(days || '')[index];
+    if (code !== 'T' && code !== 'F') return days;
+    return days.slice(0, index) + (code === 'T' ? 'F' : 'T') + days.slice(index + 1);
+};
+
 /**
  * Cruza as linhas do CSV com os colaboradores do Hubdesk pelo nome (sem acento/caixa).
  * Devolve { matched: [{ id, row }], unmatched: [row], idle: [colab] } — `idle` são colaboradores ativos que ficaram fora do arquivo.
