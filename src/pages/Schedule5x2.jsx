@@ -9,6 +9,7 @@ import {
     SCHEDULE_5X2_COLLECTION, SCHEDULE_5X2_DOC, SCHEDULE_5X2_START, WEEK_DAYS_5X2,
     toggleOffDay, getRowStatus, buildAssignments, normalizeOffDays
 } from '../utils/schedule5x2';
+import Schedule5x2Cycle from './Schedule5x2Cycle';
 
 const startLabel = (() => {
     const [y, m, d] = SCHEDULE_5X2_START.split('-');
@@ -34,6 +35,7 @@ export default function Schedule5x2({ readOnly = false }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [search, setSearch] = useState('');
+    const [mode, setMode] = useState('cycle'); // 'cycle' (11 semanas) | 'weekly' (folgas fixas por dia da semana)
 
     useEffect(() => {
         const unsub = subscribeSharedCollection('collaborators', (items) => {
@@ -110,8 +112,37 @@ export default function Schedule5x2({ readOnly = false }) {
         }
     };
 
+    const modeSwitch = (
+        <div className="px-4 sm:px-6 pt-4 shrink-0">
+            <div className="inline-flex bg-subtle p-0.5 rounded-xl border border-subtle text-xs font-bold" role="tablist" aria-label="Modo da Escala 5x2">
+                {[{ id: 'cycle', label: 'Ciclo de 11 semanas' }, { id: 'weekly', label: 'Folgas semanais' }].map((m) => (
+                    <button
+                        key={m.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={mode === m.id}
+                        onClick={() => setMode(m.id)}
+                        className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${mode === m.id ? 'bg-surface text-primary-hub shadow-xs font-black' : 'text-secondary-hub hover:text-primary-hub'}`}
+                    >
+                        {m.label}
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+
+    if (mode === 'cycle') {
+        return (
+            <div className="flex-1 flex flex-col overflow-hidden">
+                {modeSwitch}
+                <Schedule5x2Cycle readOnly={readOnly} />
+            </div>
+        );
+    }
+
     return (
         <div className="flex-1 flex flex-col overflow-hidden">
+            {modeSwitch}
             <div className="px-4 sm:px-6 pt-4 shrink-0 space-y-3">
                 <div className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sky-900" role="note">
                     <Info className="w-5 h-5 mt-0.5 shrink-0 text-sky-600" aria-hidden="true" />

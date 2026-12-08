@@ -32,3 +32,7 @@ dist-ssr
 node_modules/
 .antigravity/
 .antigravity
+
+# Escala nominal dos colaboradores (dado pessoal): fica só local e é importada pela tela Escala 5x2
+extracao_relatorios/escala_5x2_ciclo_11_semanas.csv
+scripts/generate_5x2_cycle_csv.mjs

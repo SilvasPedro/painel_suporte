@@ -1,0 +1,92 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+import {
+    CYCLE_START, CYCLE_DAYS, CYCLE_WEEKS, buildCycleDates, groupWeeks, cycleWeekOf, normalizeName,
+    parseCycleCsv, matchCollaborators, buildCycleDoc, getCycleDayStatus, countDays, weeksOutOfPattern, brToIso
+} from './schedule5x2Cycle';
+
+const CSV_FILE = path.resolve('extracao_relatorios/escala_5x2_ciclo_11_semanas.csv');
+
+describe('ciclo 5x2 de 11 semanas', () => {
+    it('tem 75 dias de 16/12/2026 a 28/02/2027 em 11 semanas', () => {
+        const dates = buildCycleDates();
+        expect(dates).toHaveLength(CYCLE_DAYS);
+        expect(dates[0]).toBe(CYCLE_START);
+        expect(dates[74]).toBe('2027-02-28');
+        const weeks = groupWeeks(dates);
+        expect(weeks).toHaveLength(CYCLE_WEEKS);
+        expect(weeks[0].dates).toHaveLength(5);
+        expect(weeks.slice(1).every((w) => w.dates.length === 7)).toBe(true);
+        expect(weeks[1].label).toBe('Semana 2 · 21/12 a 27/12');
+    });
+
+    it('cycleWeekOf devolve a semana da data', () => {
+        expect(cycleWeekOf('2026-12-16')).toBe(1);
+        expect(cycleWeekOf('2026-12-21')).toBe(2);
+        expect(cycleWeekOf('2027-02-28')).toBe(11);
+        expect(cycleWeekOf('2027-03-01')).toBe(0);
+    });
+
+    it('normalizeName ignora acento e caixa', () => {
+        expect(normalizeName('Luana Ângelo')).toBe(normalizeName(' luana  angelo '));
+    });
+
+    it('brToIso valida a data', () => {
+        expect(brToIso('16/12/2026')).toBe('2026-12-16');
+        expect(brToIso('31/02/2027')).toBeNull();
+        expect(brToIso('abc')).toBeNull();
+    });
+
+    it('parseCycleCsv lê matriz, aceita ; e aponta valores inválidos', () => {
+        const ok = parseCycleCsv('Colaborador;Turno;16/12/2026;17/12/2026;18/12/2026\r\nAna;Abertura;Trabalha;Folga;Feriado');
+        expect(ok.errors).toEqual([]);
+        expect(ok.rows[0]).toMatchObject({ name: 'Ana', shift: 'Abertura', days: 'TFH' });
+        const bad = parseCycleCsv('Colaborador;16/12/2026;18/12/2026\nAna;Trabalha;Folga');
+        expect(bad.errors.some((e) => e.includes('consecutivas'))).toBe(true);
+        const bad2 = parseCycleCsv('Colaborador;16/12/2026\nAna;Talvez');
+        expect(bad2.errors.some((e) => e.includes('inválido'))).toBe(true);
+    });
+
+    it('matchCollaborators cruza por nome sem acento e lista sobras', () => {
+        const rows = [{ name: 'Luana Angelo', days: 'T' }, { name: 'Fulano', days: 'T' }];
+        const collabs = [{ id: 'a', name: 'Luana Ângelo' }, { id: 'b', name: 'Beltrano' }];
+        const r = matchCollaborators(rows, collabs);
+        expect(r.matched.map((m) => m.id)).toEqual(['a']);
+        expect(r.unmatched.map((u) => u.name)).toEqual(['Fulano']);
+        expect(r.idle.map((c) => c.id)).toEqual(['b']);
+    });
+
+    it('getCycleDayStatus lê a matriz pela data', () => {
+        const dates = buildCycleDates('2026-12-16', 3);
+        const doc = buildCycleDoc(dates, [{ id: 'a', row: { name: 'Ana', days: 'TFH' } }]);
+        expect(getCycleDayStatus(doc, 'a', '2026-12-17')).toBe('F');
+        expect(getCycleDayStatus(doc, 'a', '2026-12-18')).toBe('H');
+        expect(getCycleDayStatus(doc, 'a', '2026-12-19')).toBeNull();
+        expect(getCycleDayStatus(doc, 'x', '2026-12-17')).toBeNull();
+    });
+
+    it('buildCycleDoc ignora matriz de tamanho errado', () => {
+        const doc = buildCycleDoc(buildCycleDates('2026-12-16', 3), [{ id: 'a', row: { name: 'Ana', days: 'TF' } }]);
+        expect(doc.assignments).toEqual({});
+    });
+
+    it('countDays conta trabalho, folga e feriado', () => {
+        expect(countDays('TTFFH')).toEqual({ work: 2, off: 2, holiday: 1 });
+    });
+
+    // O CSV é dado pessoal e fica só na máquina local (fora do git): sem ele, o teste é pulado
+    it.skipIf(!fs.existsSync(CSV_FILE))('CSV exportado da aba Início 16-12 está consistente', () => {
+        const parsed = parseCycleCsv(fs.readFileSync(CSV_FILE, 'utf8'));
+        expect(parsed.errors).toEqual([]);
+        expect(parsed.rows).toHaveLength(20);
+        expect(parsed.dates).toEqual(buildCycleDates());
+        const danilo = parsed.rows.find((r) => r.name === 'Danilo dos Santos Amaro');
+        expect(countDays(danilo.days)).toEqual({ work: 53, off: 21, holiday: 1 });
+        parsed.rows.forEach((r) => {
+            const c = countDays(r.days);
+            expect(c.work + c.off + c.holiday).toBe(CYCLE_DAYS);
+            expect(weeksOutOfPattern(r.days, parsed.dates)).toEqual([]);
+        });
+    });
+});

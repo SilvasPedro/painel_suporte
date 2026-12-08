@@ -4,6 +4,17 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.40.0] - 2026-12-08
+
+### 🚀 Novas Funcionalidades (Added)
+- **Escala 5x2 em ciclo de 11 semanas** (`pages/Schedule5x2Cycle.jsx`, `utils/schedule5x2Cycle.js`): a aba Escala 5x2 ganhou o modo "Ciclo de 11 semanas" (padrão), com a escala de 16/12/2026 a 28/02/2027 (75 dias; a 1ª semana tem 5 dias). Importa o CSV (uma linha por colaborador, uma coluna por data com Trabalha, Folga ou Feriado), cruza os nomes com os colaboradores ativos (sem acento/caixa), mostra prévia por semana com alerta de semana sem 2 descansos e grava em `schedule_5x2/cycle` (a matriz de cada pessoa fica como texto `TFH...`). `getCycleDayStatus` lê o status de uma pessoa numa data. O modo "Folgas semanais" anterior continua disponível.
+- **Importação do CSV da escala**: o CSV nominal (20 colaboradores x 75 dias, um status por data) e o script que o gera ficam apenas na máquina local, fora do git (`.gitignore`), por conter a escala individual. O teste que lê o CSV é pulado quando o arquivo não existe.
+
+### ⚠️ Observações
+- Nenhum outro módulo (Dashboard, Folgas) consome o ciclo ainda: ele só é importado, exibido e gravado. As regras do Firestore já cobrem `schedule_5x2/{doc}`.
+
+---
+
 ## [v4.39.0] - 2026-12-08
 
 ### 🚀 Novas Funcionalidades (Added)

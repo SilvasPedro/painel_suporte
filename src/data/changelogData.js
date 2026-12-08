@@ -1,13 +1,29 @@
 import { Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.39.0';
+export const CURRENT_VERSION = 'v4.40.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.39.0',
+    version: 'v4.40.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.40.0: a Escala 5x2 passa a receber o ciclo de 11 semanas (16/12/2026 a 28/02/2027) importado de um CSV.',
+    items: [
+      {
+        icon: CalendarRange,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Escala 5x2 em ciclo de 11 semanas',
+        category: 'Escalas',
+        description: 'Importe o CSV da escala e veja semana a semana quem trabalha, folga ou está de feriado. O sistema avisa quando alguém não aparece no Hubdesk ou fica uma semana sem 2 descansos, e só grava ao clicar em Salvar ciclo.'
+      }
+    ]
+  },
+  {
+    version: 'v4.39.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.39.0: com o tema de Natal ligado, as fotos de perfil ganham uma moldura discreta de folhas e leds e as notificações tocam um badalo de sino bem suave.',
     items: [
       {
