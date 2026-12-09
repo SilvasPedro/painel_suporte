@@ -1,13 +1,36 @@
-import { Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange } from 'lucide-react';
+import { HelpCircle, Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.40.0';
+export const CURRENT_VERSION = 'v4.41.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.40.0',
+    version: 'v4.41.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v4.41.0: consulte a sua escala 5x2, veja a próxima folga na nova escala a partir de 16/12 e tire dúvidas no chat do botão "?".',
+    items: [
+      {
+        icon: CalendarRange,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Minha escala 5x2 e próxima folga',
+        category: 'Escalas',
+        description: 'O cartão de folga em Meu Desempenho agora tem o botão "Consultar escala 5x2", com suas 11 semanas, turno, horário e almoço. A partir de 16/12 o cartão passa a mostrar só as folgas da escala 5x2, automaticamente.'
+      },
+      {
+        icon: HelpCircle,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Chat de dúvidas da Escala 5x2',
+        category: 'Comunicação',
+        description: 'Clique no "?" do cartão de folga para perguntar. A gestão responde na mesma janela, todos acompanham, e dá para usar Markdown, colar prints e ver a foto de quem perguntou ou respondeu.'
+      }
+    ]
+  },
+  {
+    version: 'v4.40.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.40.0: a Escala 5x2 passa a receber o ciclo de 11 semanas (16/12/2026 a 28/02/2027) importado de um CSV.',
     items: [
       {

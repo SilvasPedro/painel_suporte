@@ -1,0 +1,120 @@
+import React, { useMemo } from 'react';
+import { CalendarRange, Clock, Utensils, HelpCircle, Coffee } from 'lucide-react';
+import { Modal } from '../ui';
+import { cn } from '../../utils/cn';
+import {
+    CYCLE_START, CYCLE_DAYS, personWeeks, upcomingRestDays, countDays, isoToBr, weekdayOfIso
+} from '../../utils/schedule5x2Cycle';
+import { openScheduleChat } from '../../utils/scheduleChat';
+
+const HEADERS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const CELL = {
+    T: { text: 'Trabalha', cls: 'bg-canvas text-secondary-hub border-subtle' },
+    F: { text: 'Folga', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 font-bold' },
+    H: { text: 'Feriado', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 font-bold' },
+    '?': { text: '—', cls: 'bg-subtle text-muted-hub border-subtle' }
+};
+
+const shortDate = (iso) => `${isoToBr(iso).slice(0, 5)} · ${WEEKDAYS[weekdayOfIso(iso)].slice(0, 3)}`;
+
+/**
+ * "Minha escala 5x2": o ciclo completo (16/12/2026 a 28/02/2027) só do colaborador, semana a semana,
+ * com turno, horário e almoço. Somente leitura; vem do documento `schedule_5x2/cycle`.
+ */
+export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, todayIso, userName }) {
+    const startDate = cycle?.startDate || CYCLE_START;
+    const dayCount = cycle?.dayCount || CYCLE_DAYS;
+    const weeks = useMemo(() => (assignment ? personWeeks(assignment, startDate, dayCount) : []), [assignment, startDate, dayCount]);
+    const upcoming = useMemo(() => upcomingRestDays(assignment, startDate, todayIso, 4), [assignment, startDate, todayIso]);
+    const totals = useMemo(() => countDays(assignment?.days), [assignment]);
+
+    return (
+        <Modal
+            isOpen={isOpen}
+            onClose={onClose}
+            size="xl"
+            title="Minha escala 5x2"
+            description={`${userName || 'Colaborador'} · ciclo de ${isoToBr(startDate)} a ${isoToBr(cycle?.endDate || '')}`}
+            footer={(
+                <div className="flex items-center justify-between gap-3 w-full">
+                    <button type="button" onClick={() => { onClose(); openScheduleChat(); }} className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
+                        <HelpCircle className="w-4 h-4" aria-hidden="true" /> Tirar uma dúvida sobre a escala
+                    </button>
+                    <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-bold border border-subtle text-primary-hub hover:bg-subtle cursor-pointer">Fechar</button>
+                </div>
+            )}
+        >
+            {!assignment ? (
+                <div className="py-10 text-center text-sm text-muted-hub space-y-1">
+                    <CalendarRange className="w-8 h-8 mx-auto text-muted-hub" aria-hidden="true" />
+                    <p className="font-semibold text-secondary-hub">Sua escala 5x2 ainda não foi lançada.</p>
+                    <p className="text-xs">Quando a gestão publicar o ciclo, ele aparece aqui. Em caso de dúvida, use o botão “?” do cartão de folga.</p>
+                </div>
+            ) : (
+                <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div className="rounded-xl border border-subtle bg-canvas px-3 py-2.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-hub flex items-center gap-1"><Clock className="w-3 h-3" aria-hidden="true" /> Turno</p>
+                            <p className="text-sm font-bold text-primary-hub">{assignment.shift || '—'}</p>
+                            <p className="text-xs text-secondary-hub">{assignment.hours || ''}</p>
+                        </div>
+                        <div className="rounded-xl border border-subtle bg-canvas px-3 py-2.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-hub flex items-center gap-1"><Utensils className="w-3 h-3" aria-hidden="true" /> Almoço</p>
+                            <p className="text-sm font-bold text-primary-hub">{assignment.lunch || '—'}</p>
+                            <p className="text-xs text-secondary-hub">{assignment.group ? `Grupo de domingo ${assignment.group}` : ''}</p>
+                        </div>
+                        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1"><Coffee className="w-3 h-3" aria-hidden="true" /> Próximas folgas</p>
+                            {upcoming.length === 0
+                                ? <p className="text-sm font-bold text-primary-hub">Nenhuma até o fim do ciclo</p>
+                                : <p className="text-sm font-bold text-primary-hub">{upcoming.map((d) => shortDate(d.iso)).join(' · ')}</p>}
+                            <p className="text-xs text-secondary-hub">{totals.off} folga(s) e {totals.holiday} feriado(s) no ciclo</p>
+                        </div>
+                    </div>
+
+                    {assignment.note && <p className="text-xs text-secondary-hub rounded-xl border border-subtle bg-subtle/50 px-3 py-2">{assignment.note}</p>}
+
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[34rem] border-separate border-spacing-1 text-center" aria-label="Minha escala por semana">
+                            <thead>
+                                <tr>
+                                    <th className="text-left text-[10px] font-bold uppercase tracking-wider text-muted-hub pl-1 w-28">Semana</th>
+                                    {HEADERS.map((h) => <th key={h} className="text-[10px] font-bold uppercase tracking-wider text-muted-hub">{h}</th>)}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {weeks.map((w) => {
+                                    const lead = (weekdayOfIso(w.dates[0]) + 6) % 7; // a semana parcial começa no meio (quarta)
+                                    return (
+                                        <tr key={w.number}>
+                                            <th scope="row" className="text-left pl-1 align-middle">
+                                                <span className="block text-xs font-bold text-primary-hub">Semana {w.number}</span>
+                                                <span className="block text-[10px] font-medium text-muted-hub">{isoToBr(w.dates[0]).slice(0, 5)} a {isoToBr(w.dates[w.dates.length - 1]).slice(0, 5)}</span>
+                                            </th>
+                                            {Array.from({ length: lead }).map((_, i) => <td key={`lead-${i}`} />)}
+                                            {w.dates.map((iso, k) => {
+                                                const cell = CELL[w.codes[k]] || CELL['?'];
+                                                return (
+                                                    <td
+                                                        key={iso}
+                                                        title={`${WEEKDAYS[weekdayOfIso(iso)]}, ${isoToBr(iso)}: ${cell.text}`}
+                                                        className={cn('rounded-lg border px-1 py-1.5 align-middle', cell.cls, iso === todayIso && 'ring-2 ring-rose-500')}
+                                                    >
+                                                        <span className="block text-xs leading-none">{isoToBr(iso).slice(0, 2)}</span>
+                                                        <span className="block text-[9px] leading-tight mt-0.5">{cell.text}</span>
+                                                    </td>
+                                                );
+                                            })}
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p className="text-[11px] text-muted-hub">O dia de hoje aparece com contorno vermelho.</p>
+                </div>
+            )}
+        </Modal>
+    );
+}

@@ -5,7 +5,7 @@ import {
     CheckCircle2, TrendingUp, TrendingDown, CalendarDays, Coffee, Calendar, 
     ChevronRight, LifeBuoy, Activity, Sparkles, Layers, Shield, FileText,
     Spline, LineChart as LineChartIcon, BarChart3, AreaChart as AreaChartIcon, Footprints,
-    Plane, CalendarCheck, BellRing
+    Plane, CalendarCheck, BellRing, HelpCircle, CalendarRange
 } from 'lucide-react';
 import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
 import {
@@ -19,6 +19,14 @@ import { VACATION_YEAR, VACATION_COLLECTION, myVacationSummary, toISO, formatVac
 import { AGENDA_COLLECTION, upcomingEvents, myResponse, summarizeResponses, formatEventWhen } from '../utils/agenda';
 import { BorderBeam } from '../components/magicui';
 import { nextAutoSundayOff } from '../utils/sundayDayOff';
+import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
+import {
+    SCHEDULE_5X2_CYCLE_DOC, CYCLE_START, isCycleActive, findCycleAssignment, upcomingRestDays, isoToBr
+} from '../utils/schedule5x2Cycle';
+import {
+    SCHEDULE_CHAT_COLLECTION, SCHEDULE_CHAT_SEEN_EVENT, openScheduleChat, countUnreadChat, loadChatSeen
+} from '../utils/scheduleChat';
+import MyScale5x2Modal from '../components/dashboard/MyScale5x2Modal';
 import { cn } from '../utils/cn';
 
 const formatNextDateInfo = (dateStr, fallbackType = 'folga') => {
@@ -245,6 +253,10 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
     const [nextSundayShift, setNextSundayShift] = useState(null);
     const [manualNextDayOff, setManualNextDayOff] = useState(null); // próxima folga lançada na Escala de Folgas
     const [sundayAssignments, setSundayAssignments] = useState({}); // plantões de domingo de todos os meses
+    const [cycle, setCycle] = useState(null);            // Escala 5x2 (schedule_5x2/cycle)
+    const [scaleOpen, setScaleOpen] = useState(false);   // modal "Minha escala 5x2"
+    const [chatItems, setChatItems] = useState([]);      // mensagens do chat de dúvidas (só para a bolinha de novas)
+    const [chatSeen, setChatSeen] = useState(loadChatSeen);
 
     const [reportStats, setReportCounts] = useState({ pending: 0, inProgress: 0, resolved: 0 });
     const [unreadFeedbacks, setUnreadFeedbacks] = useState(0);
@@ -332,6 +344,13 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             setManualNextDayOff(next);
         });
 
+        const unsubCycle = subscribeSharedDocument(SCHEDULE_5X2_COLLECTION, SCHEDULE_5X2_CYCLE_DOC, (docData) => {
+            setCycle(docData || null);
+        });
+        const unsubChat = subscribeSharedCollection(SCHEDULE_CHAT_COLLECTION, setChatItems);
+        const onChatSeen = () => setChatSeen(loadChatSeen());
+        window.addEventListener(SCHEDULE_CHAT_SEEN_EVENT, onChatSeen);
+
         const unsubGoals = subscribeSharedDocument("system_settings", "sector_goals", (docData) => {
             if (docData) setGoals(docData);
         });
@@ -399,6 +418,9 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
         }, { where: [['participantIds', 'array-contains', currentUserId]] });
 
         return () => {
+            unsubCycle();
+            unsubChat();
+            window.removeEventListener(SCHEDULE_CHAT_SEEN_EVENT, onChatSeen);
             unsubVacation();
             unsubAgenda();
             unsubKpi();
@@ -426,8 +448,22 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
         try { localStorage.setItem(CHART_TYPE_STORAGE_KEY, id); } catch { /* armazenamento indisponível */ }
     };
 
-    // Quem não está no plantão de um domingo folga nele (mesma regra da Escala de Folgas): vale a data mais próxima
-    const nextDayOff = useMemo(() => {
+    const todayISO = toISO(new Date());
+
+    // Escala 5x2: a partir de 16/12/2026 o cartão de folga olha só o ciclo; antes disso vale a regra antiga
+    const cycleActive = isCycleActive(todayISO, cycle);
+    const myAssignment = useMemo(
+        () => findCycleAssignment(cycle, [currentUserId, currentUser?.uid, currentUser?.firestoreId, currentUser?.id]),
+        [cycle, currentUserId, currentUser]
+    );
+    const cycleRest = useMemo(
+        () => upcomingRestDays(myAssignment, cycle?.startDate, todayISO, 3),
+        [myAssignment, cycle?.startDate, todayISO]
+    );
+
+    // Folga antiga (até a véspera da escala 5x2): quem não está no plantão de um domingo folga nele (mesma regra da
+    // Escala de Folgas) e vale a data mais próxima. Datas a partir de 16/12 já pertencem à escala 5x2.
+    const legacyDayOff = useMemo(() => {
         const isMe = (c) => Boolean(c) && (
             c.id === currentUserId ||
             c.uid === currentUserId ||
@@ -435,15 +471,31 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             (currentUserName && c.name && c.name.trim().toLowerCase() === currentUserName.trim().toLowerCase())
         );
         const auto = currentUserId ? nextAutoSundayOff({ sundayAssignments, isMe }) : null;
-        if (auto && manualNextDayOff) return auto < manualNextDayOff ? auto : manualNextDayOff;
-        return auto || manualNextDayOff;
-    }, [sundayAssignments, manualNextDayOff, currentUserId, currentUserName]);
+        const next = auto && manualNextDayOff ? (auto < manualNextDayOff ? auto : manualNextDayOff) : (auto || manualNextDayOff);
+        return next && next < (cycle?.startDate || CYCLE_START) ? next : null;
+    }, [sundayAssignments, manualNextDayOff, currentUserId, currentUserName, cycle?.startDate]);
+
+    // Data exibida: depois da virada, só a escala 5x2; antes, a folga antiga e (se não restar nenhuma) a primeira da 5x2
+    const nextDayOff = cycleActive ? (cycleRest[0]?.iso || null) : (legacyDayOff || cycleRest[0]?.iso || null);
+    const nextDayOffIsCycle = Boolean(nextDayOff) && nextDayOff !== legacyDayOff;
+    const nextDayOffIsHoliday = nextDayOffIsCycle && cycleRest[0]?.iso === nextDayOff && cycleRest[0]?.code === 'H';
 
     const nextSundayInfo = useMemo(() => formatNextDateInfo(nextSundayShift, 'plantao'), [nextSundayShift]);
-    const nextDayOffInfo = useMemo(() => formatNextDateInfo(nextDayOff, 'folga'), [nextDayOff]);
+    const nextDayOffInfo = useMemo(() => {
+        if (!nextDayOff && cycleActive) {
+            return myAssignment
+                ? { label: 'Sem folgas no ciclo', detail: 'Nenhuma folga restante até 28/02' }
+                : { label: 'Escala não lançada', detail: 'Sua escala 5x2 ainda não foi publicada' };
+        }
+        const info = formatNextDateInfo(nextDayOff, 'folga');
+        return nextDayOffIsHoliday ? { ...info, detail: `${info.detail} • Feriado` } : info;
+    }, [nextDayOff, cycleActive, myAssignment, nextDayOffIsHoliday]);
+    const chatUnread = useMemo(
+        () => countUnreadChat(chatItems, chatSeen, currentUser?.uid),
+        [chatItems, chatSeen, currentUser?.uid]
+    );
 
     // Cartões de Férias e de Agenda
-    const todayISO = toISO(new Date());
     const vacation = useMemo(() => myVacationSummary(myVacationEntries, currentUserId, todayISO), [myVacationEntries, currentUserId, todayISO]);
     const agenda = useMemo(() => {
         const upcoming = upcomingEvents(myAgendaEvents.filter(e => myResponse(e, currentUserId) !== 'recusado'), todayISO);
@@ -655,7 +707,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             </div>
 
             {/* BENTO TRIO: TAREFA HOJE, PRÓXIMO PLANTÃO E PRÓXIMA FOLGA */}
-            <div className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="mb-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                 {/* 1. Minha Tarefa Hoje */}
                 <div className="bg-surface p-5 rounded-2xl border border-subtle shadow-xs flex flex-col justify-between hover:border-blue-500/40 hover:shadow-md transition-all group">
                     <div>
@@ -742,44 +794,106 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                     </div>
                 </div>
 
-                {/* 3. Próxima Folga */}
-                <div className="bg-surface p-5 rounded-2xl border border-subtle shadow-xs flex flex-col justify-between hover:border-emerald-500/40 hover:shadow-md transition-all group">
-                    <div>
-                        <div className="flex items-start justify-between mb-3">
-                            <div className="space-y-1">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-500 block">
-                                    Próxima Folga
-                                </span>
-                                <Badge variant={nextDayOff ? "success" : "neutral"} size="sm">
-                                    {nextDayOff ? (nextDayOffInfo.isToday ? 'Hoje!' : nextDayOffInfo.isTomorrow ? 'Amanhã' : 'Descanso') : 'A Definir'}
-                                </Badge>
+                {/* 3. Próxima Folga: dividido em folga já marcada (até 15/12) e Escala 5x2 (vale a partir de 16/12) */}
+                <div className="md:col-span-2 bg-surface rounded-2xl border border-subtle shadow-xs flex flex-col justify-between hover:border-emerald-500/40 hover:shadow-md transition-all group">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-subtle">
+                        <div className="p-5 flex flex-col">
+                            <div className="flex items-start justify-between mb-3">
+                                <div className="space-y-1">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-500 block">
+                                        {cycleActive || nextDayOffIsCycle ? 'Próxima Folga • Escala 5x2' : 'Próxima Folga'}
+                                    </span>
+                                    <Badge variant={nextDayOff ? "success" : "neutral"} size="sm">
+                                        {nextDayOff ? (nextDayOffInfo.isToday ? 'Hoje!' : nextDayOffInfo.isTomorrow ? 'Amanhã' : 'Descanso') : 'A Definir'}
+                                    </Badge>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={openScheduleChat}
+                                        aria-label={chatUnread > 0 ? `Tirar dúvidas sobre a escala 5x2 (${chatUnread} mensagem(ns) nova(s))` : 'Tirar dúvidas sobre a escala 5x2'}
+                                        title="Dúvidas sobre a escala 5x2"
+                                        className="relative w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-white bg-linear-to-br from-emerald-400 to-emerald-600 border border-emerald-300/60 shadow-lg shadow-emerald-600/30 hover:scale-110 hover:shadow-emerald-500/50 active:scale-95 transition-all cursor-pointer"
+                                    >
+                                        <HelpCircle className="w-6 h-6" aria-hidden="true" />
+                                        {chatUnread > 0 && (
+                                            <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center border-2 border-surface">
+                                                {chatUnread > 9 ? '9+' : chatUnread}
+                                            </span>
+                                        )}
+                                    </button>
+                                    <div className={cn(
+                                        "icon-3d w-10 h-10 rounded-xl border flex items-center justify-center shrink-0",
+                                        nextDayOff
+                                            ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                                            : "bg-subtle text-muted-hub border-subtle"
+                                    )}>
+                                        <Coffee className="w-5 h-5" />
+                                    </div>
+                                </div>
                             </div>
-                            <div className={cn(
-                                "icon-3d w-10 h-10 rounded-xl border flex items-center justify-center shrink-0",
-                                nextDayOff 
-                                    ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" 
-                                    : "bg-subtle text-muted-hub border-subtle"
-                            )}>
-                                <Coffee className="w-5 h-5" />
+                            <div className="mt-2">
+                                <h3 className="font-brand text-2xl font-black text-primary-hub tracking-tight">
+                                    {nextDayOffInfo.label}
+                                </h3>
+                                <p className="text-xs text-secondary-hub mt-1 leading-relaxed">
+                                    {nextDayOffInfo.detail}
+                                </p>
                             </div>
                         </div>
-                        <div className="mt-2">
-                            <h3 className="font-brand text-2xl font-black text-primary-hub tracking-tight">
-                                {nextDayOffInfo.label}
-                            </h3>
-                            <p className="text-xs text-secondary-hub mt-1 leading-relaxed">
-                                {nextDayOffInfo.detail}
-                            </p>
+
+                        <div className="p-5 flex flex-col justify-between border-t border-subtle sm:border-t-0 gap-3">
+                            <div>
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-sky-500 block">Escala 5x2</span>
+                                <Badge variant={cycleActive ? 'success' : 'info'} size="sm" className="mt-1">
+                                    {cycleActive ? 'Em vigor' : `Começa dia ${isoToBr(cycle?.startDate || CYCLE_START).slice(0, 5)}`}
+                                </Badge>
+                                {cycleActive && cycleRest.length > 0 ? (
+                                    <ul className="mt-3 space-y-1">
+                                        {cycleRest.map(({ iso, code }) => {
+                                            const info = formatNextDateInfo(iso, 'folga');
+                                            return (
+                                                <li key={iso} className="flex items-center justify-between gap-2 text-xs">
+                                                    <span className="font-bold text-primary-hub">{info.label}</span>
+                                                    <span className="text-muted-hub truncate">{info.detail.split(' • ')[0]}{code === 'H' ? ' • Feriado' : ''}</span>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                ) : (
+                                    <p className="text-xs text-secondary-hub mt-3 leading-relaxed">
+                                        {cycleActive
+                                            ? (myAssignment ? 'Nenhuma folga restante neste ciclo.' : 'Sua escala 5x2 ainda não foi publicada.')
+                                            : 'A nova escala vale a partir de 16/12. Veja desde já como ficou a sua e tire suas dúvidas no botão “?”.'}
+                                    </p>
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setScaleOpen(true)}
+                                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 border border-sky-500/40 shadow-xs transition-colors cursor-pointer"
+                            >
+                                <CalendarRange className="w-4 h-4" aria-hidden="true" /> Consultar escala 5x2
+                            </button>
                         </div>
                     </div>
-                    <div className="pt-3 mt-4 border-t border-subtle flex items-center justify-between text-[11px] text-muted-hub font-medium">
-                        <span>Grade Mensal de Folgas</span>
+                    <div className="px-5 py-3 border-t border-subtle flex items-center justify-between text-[11px] text-muted-hub font-medium">
+                        <span>{cycleActive || nextDayOffIsCycle ? 'Escala 5x2 (16/12 a 28/02)' : 'Grade Mensal de Folgas'}</span>
                         <span className="text-emerald-500 font-bold">
                             {nextDayOff ? 'Folga programada' : 'Aguardando escala'}
                         </span>
                     </div>
                 </div>
             </div>
+
+            <MyScale5x2Modal
+                isOpen={scaleOpen}
+                onClose={() => setScaleOpen(false)}
+                cycle={cycle}
+                assignment={myAssignment}
+                todayIso={todayISO}
+                userName={currentUser?.name}
+            />
 
             {/* FÉRIAS E AGENDA */}
             <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">

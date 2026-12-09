@@ -3,7 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import {
     CYCLE_START, CYCLE_DAYS, CYCLE_WEEKS, buildCycleDates, groupWeeks, cycleWeekOf, normalizeName,
-    parseCycleCsv, matchCollaborators, buildCycleDoc, getCycleDayStatus, countDays, weeksOutOfPattern, brToIso, weekRestCount, classifyRest, toggleDayCode
+    parseCycleCsv, matchCollaborators, buildCycleDoc, getCycleDayStatus, countDays, weeksOutOfPattern, brToIso, weekRestCount, classifyRest, toggleDayCode,
+    isCycleActive, findCycleAssignment, upcomingRestDays, personWeeks
 } from './schedule5x2Cycle';
 
 const CSV_FILE = path.resolve('extracao_relatorios/escala_5x2_ciclo_11_semanas.csv');
@@ -103,5 +104,39 @@ describe('ciclo 5x2 de 11 semanas', () => {
             expect(c.work + c.off + c.holiday).toBe(CYCLE_DAYS);
             expect(weeksOutOfPattern(r.days, parsed.dates)).toEqual([]);
         });
+    });
+});
+
+describe('cartão de folga e consulta pessoal', () => {
+    const cycle = { startDate: '2026-12-16', assignments: { u1: { days: 'TTTTFTTTTFTFTT'.padEnd(75, 'T') } } };
+
+    it('isCycleActive vira em 16/12/2026', () => {
+        expect(isCycleActive('2026-12-15')).toBe(false);
+        expect(isCycleActive('2026-12-16')).toBe(true);
+        expect(isCycleActive('2027-01-10')).toBe(true);
+    });
+
+    it('findCycleAssignment tenta cada identificador', () => {
+        expect(findCycleAssignment(cycle, ['x', 'u1'])).toBe(cycle.assignments.u1);
+        expect(findCycleAssignment(cycle, [undefined, 'zz'])).toBeNull();
+        expect(findCycleAssignment(null, ['u1'])).toBeNull();
+    });
+
+    it('upcomingRestDays lista folgas e feriados a partir da data', () => {
+        const a = { days: 'TTTTFTTTTFTHTT' };
+        expect(upcomingRestDays(a, '2026-12-16', '2026-12-16', 2)).toEqual([
+            { iso: '2026-12-20', code: 'F' }, { iso: '2026-12-25', code: 'F' }
+        ]);
+        expect(upcomingRestDays(a, '2026-12-16', '2026-12-21').map((d) => d.iso)).toEqual(['2026-12-25', '2026-12-27']);
+        expect(upcomingRestDays(a, '2026-12-16', '2026-12-27')[1]).toBeUndefined();
+        expect(upcomingRestDays({}, '2026-12-16', '2026-12-16')).toEqual([]);
+    });
+
+    it('personWeeks agrupa a matriz por semana e conta os descansos', () => {
+        const weeks = personWeeks({ days: 'TTTTFTTTTFFTTT'.padEnd(75, 'T') });
+        expect(weeks).toHaveLength(11);
+        expect(weeks[0].codes).toEqual(['T', 'T', 'T', 'T', 'F']);
+        expect(weeks[1].codes).toHaveLength(7);
+        expect(weeks[1].rest).toBe(2);
     });
 });

@@ -4,6 +4,21 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v4.41.0] - 2026-12-09
+
+### 🚀 Novas Funcionalidades (Added)
+- **Cartão de folga dividido em Meu Desempenho** (`pages/MyDashboard.jsx`): metade esquerda com a próxima folga já marcada (regra antiga, só datas antes de 16/12) e metade direita "Escala 5x2" com o botão "Consultar escala 5x2". A virada é automática: a partir de 16/12/2026 (`isCycleActive`) o cartão olha só o ciclo `schedule_5x2/cycle` (próxima folga, feriados e as 3 próximas folgas). Nos dias 14 e 15/12, sem folga antiga restante, mostra a primeira folga da 5x2.
+- **Minha escala 5x2** (`components/dashboard/MyScale5x2Modal.jsx`): modal somente leitura com turno, horário, almoço, próximas folgas e as 11 semanas do colaborador (folga em verde, feriado em âmbar, hoje com contorno). Novos helpers em `utils/schedule5x2Cycle.js`: `isCycleActive`, `findCycleAssignment`, `upcomingRestDays`, `personWeeks`.
+- **Chat de dúvidas da Escala 5x2** (`components/floating/ScheduleChat.jsx`, `utils/scheduleChat.js`): botão "?" em destaque no cartão de folga abre uma janela flutuante (sala única, todos veem perguntas e respostas). Cada mensagem tem foto em miniatura de quem escreveu, selo "Gestão", Markdown (negrito, itálico, sublinhado, listas, links), prints/PDF (colar, arrastar ou escolher), "Responder" com citação clicável, exclusão da própria mensagem (a gestão modera) e bolinha de mensagens novas no "?". As mensagens ficam em `schedule_5x2_chat` (últimas 150 no cache).
+
+### 🔒 Segurança
+- `firestore.rules`: nova coleção `schedule_5x2_chat` (leitura para logados; criação só em nome próprio, até 1.500 caracteres e 6 anexos, exceto perfil Qualidade; exclusão pelo autor ou pela gestão; sem edição). **Publicar as regras antes de usar o chat.**
+
+### 🐛 Corrigido (Fixed)
+- **Escala de Natal e Ano Novo**: Sarah folga em 25/12 e trabalha em 01/01; Luana trabalha em 25/12 e folga em 01/01. Para manter 2 descansos por semana, Sarah também passou a trabalhar em 26/12 e folgar em 30/12, e Luana passou a trabalhar em 30/12. O CSV do ciclo e a escala diária local foram regerados; o ciclo já gravado no Firestore precisa ser reimportado.
+
+---
+
 ## [v4.40.0] - 2026-12-08
 
 ### 🚀 Novas Funcionalidades (Added)

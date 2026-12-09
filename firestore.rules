@@ -268,10 +268,23 @@ service cloud.firestore {
       allow write: if isStaffAdmin();
     }
 
-    // Escala 5x2 (vale a partir de 14/12/2026): dias de folga por colaborador
+    // Escala 5x2 (vale a partir de 16/12/2026): dias de folga por colaborador
     match /schedule_5x2/{schedId} {
       allow read: if isSignedIn();
       allow write: if isStaffAdmin();
+    }
+
+    // Chat de dúvidas da Escala 5x2: sala única; todos leem e escrevem (menos Qualidade, que só lê).
+    // Cada pessoa só cria mensagem em seu nome e apaga a própria; a gestão modera.
+    match /schedule_5x2_chat/{msgId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && !isQualidade()
+        && incoming().authorId == request.auth.uid
+        && incoming().content is string
+        && incoming().content.size() <= 1500
+        && incoming().get('attachments', []).size() <= 6;
+      allow delete: if isSignedIn() && (existing().authorId == request.auth.uid || isStaffAdmin());
+      allow update: if false;
     }
 
     match /daily_schedules/{schedId} {

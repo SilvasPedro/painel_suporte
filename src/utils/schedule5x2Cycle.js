@@ -251,3 +251,43 @@ export const getCycleDayStatus = (cycle, collaboratorId, iso) => {
     const code = a.days?.[idx];
     return idx >= 0 && code ? code : null;
 };
+
+/** Dia em que a Escala 5x2 passa a valer no sistema: a partir dele o cartão de folga só olha o ciclo. */
+export const isCycleActive = (todayIso, cycle = null) => String(todayIso || '') >= (cycle?.startDate || CYCLE_START);
+
+/** Assinatura do colaborador no ciclo: tenta cada identificador conhecido (id, firestoreId, uid). */
+export const findCycleAssignment = (cycle, ids = []) => {
+    const list = Array.isArray(ids) ? ids : [ids];
+    for (const id of list) {
+        const a = id ? cycle?.assignments?.[id] : null;
+        if (a) return a;
+    }
+    return null;
+};
+
+/**
+ * Dias de descanso (Folga ou Feriado) de uma pessoa a partir de `fromIso` (inclusive), em ordem.
+ * Devolve [{ iso, code }]; `limit` corta a lista (padrão: todos).
+ */
+export const upcomingRestDays = (assignment, startDate, fromIso, limit = Infinity) => {
+    const days = String(assignment?.days || '');
+    if (!days || !startDate) return [];
+    const out = [];
+    for (let i = 0; i < days.length && out.length < limit; i += 1) {
+        const code = days[i];
+        if (code !== 'F' && code !== 'H') continue;
+        const iso = addDaysIso(startDate, i);
+        if (iso >= fromIso) out.push({ iso, code });
+    }
+    return out;
+};
+
+/** Semanas do ciclo com o texto da matriz de cada uma, para a pessoa consultar a própria escala. */
+export const personWeeks = (assignment, startDate = CYCLE_START, dayCount = CYCLE_DAYS) => {
+    const days = String(assignment?.days || '');
+    return groupWeeks(buildCycleDates(startDate, dayCount)).map((w) => ({
+        ...w,
+        codes: w.dates.map((iso, k) => days[w.from + k] || '?'),
+        rest: weekRestCount(days, w)
+    }));
+};

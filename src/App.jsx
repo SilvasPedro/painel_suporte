@@ -5,6 +5,7 @@ import { PermissionsProvider, usePermissions } from './context/PermissionsContex
 import { NotificationProvider } from './context/NotificationContext';
 import { ThemeProvider } from './context/ThemeContext';
 import FloatingHub from './components/floating/FloatingHub';
+import ScheduleChat from './components/floating/ScheduleChat';
 import ChristmasTheme from './components/christmas/ChristmasTheme';
 
 // Importação das páginas
@@ -155,6 +156,7 @@ function App() {
                                     <AppRoutes />
                                 </ErrorBoundary>
                                 <FloatingHub />
+                                <ScheduleChat />
                                 <ChristmasTheme />
                             </BrowserRouter>
                         </PermissionsProvider>
