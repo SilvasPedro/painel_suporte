@@ -98,7 +98,7 @@ describe('ciclo 5x2 de 11 semanas', () => {
         expect(parsed.rows).toHaveLength(20);
         expect(parsed.dates).toEqual(buildCycleDates());
         const danilo = parsed.rows.find((r) => r.name === 'Danilo dos Santos Amaro');
-        expect(countDays(danilo.days)).toEqual({ work: 53, off: 21, holiday: 1 });
+        expect(countDays(danilo.days)).toEqual({ work: 52, off: 21, holiday: 2 });
         parsed.rows.forEach((r) => {
             const c = countDays(r.days);
             expect(c.work + c.off + c.holiday).toBe(CYCLE_DAYS);

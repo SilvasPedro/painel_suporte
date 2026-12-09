@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Save, AlertCircle, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Loader2, Save, AlertCircle, ChevronLeft, ChevronRight, X, Search } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { isViewerOnly } from '../services/rbac';
@@ -9,7 +9,7 @@ import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import {
     SCHEDULE_5X2_CYCLE_DOC, groupWeeks, isoToBr, weekdayOfIso, parseCycleCsv, matchCollaborators,
     buildCycleDoc, countDays, buildCycleDates, weekRestCount, classifyRest, toggleDayCode,
-    compareByName, diffCycle, statusLabel
+    compareByName, diffCycle, statusLabel, normalizeName, weeksOutOfPattern
 } from '../utils/schedule5x2Cycle';
 
 const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', ];
@@ -53,6 +53,12 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
     const [saving, setSaving] = useState(false);
     const [weekIndex, setWeekIndex] = useState(0);
     const [filter, setFilter] = useState(null);     // 'two' | 'one' | 'zero' | 'many' | null
+    const [query, setQuery] = useState('');         // busca por nome, cargo, turno, grupo...
+    const [viewMode, setViewMode] = useState('week'); // 'week' | 'cycle' (ciclo completo)
+    const [dateIso, setDateIso] = useState('');     // data escolhida para consulta
+    const [dayStatus, setDayStatus] = useState(''); // '' | 'off' | 'work' (na data escolhida)
+    const [onlyOut, setOnlyOut] = useState(false);  // ciclo completo: só quem tem semana fora do padrão
+    const [sortDesc, setSortDesc] = useState(false);
 
     useEffect(() => {
         const unsub = subscribeSharedCollection('collaborators', (items) => {
@@ -116,10 +122,52 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
         return map;
     }, [items, week]);
 
-    const visibleItems = useMemo(
-        () => (filter ? items.filter((it) => buckets[filter].includes(it.key)) : items),
-        [items, filter, buckets]
+    const dayIdx = base && dateIso ? base.dates.indexOf(dateIso) : -1;
+
+    const visibleItems = useMemo(() => {
+        const q = normalizeName(query);
+        let list = items.filter((it) => {
+            if (viewMode === 'week' && filter && !buckets[filter].includes(it.key)) return false;
+            if (viewMode === 'cycle' && onlyOut && base && weeksOutOfPattern(it.days, base.dates).length === 0) return false;
+            if (q) {
+                const hay = normalizeName([it.row.name, it.row.role, it.row.shift, it.row.hours, it.row.group, it.row.note].filter(Boolean).join(' '));
+                if (!q.split(' ').every((part) => hay.includes(part))) return false;
+            }
+            if (dayStatus && dayIdx >= 0) {
+                const code = it.days[dayIdx];
+                if (dayStatus === 'off' ? code === 'T' : code !== 'T') return false;
+            }
+            return true;
+        });
+        list = [...list].sort((a, b) => compareByName(a.row.name, b.row.name));
+        return sortDesc ? list.reverse() : list;
+    }, [items, filter, buckets, query, viewMode, onlyOut, dayStatus, dayIdx, sortDesc, base]);
+
+    const hasActiveFilters = Boolean(query.trim() || filter || dateIso || dayStatus || onlyOut);
+    const clearAllFilters = () => { setQuery(''); setFilter(null); setDateIso(''); setDayStatus(''); setOnlyOut(false); };
+
+    // Colunas exibidas: a semana selecionada ou o ciclo inteiro
+    const columns = useMemo(() => {
+        if (!base) return [];
+        if (viewMode === 'cycle') return base.dates.map((iso, index) => ({ iso, index }));
+        return week ? week.dates.map((iso, i) => ({ iso, index: week.from + i })) : [];
+    }, [base, viewMode, week]);
+
+    // Quantas pessoas (entre as listadas) estão de folga/feriado em cada dia
+    const restPerDay = useMemo(
+        () => columns.map((c) => visibleItems.filter((it) => it.days[c.index] !== 'T').length),
+        [columns, visibleItems]
     );
+
+    const handleDateChange = (value) => {
+        setDateIso(value);
+        if (!value || !base) { setDayStatus(''); return; }
+        const idx = base.dates.indexOf(value);
+        if (idx >= 0) {
+            const w = weeks.findIndex((x) => idx >= x.from && idx < x.from + x.dates.length);
+            if (w >= 0) setWeekIndex(w);
+        }
+    };
 
     const dirty = Object.keys(edits).some((key) => {
         const it = base?.items.find((i) => i.key === key);
@@ -262,6 +310,78 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                 )}
 
                 {base && week && (
+                    <div className="flex flex-wrap items-center gap-2" role="search">
+                        <div className="relative flex-1 min-w-[14rem] max-w-md">
+                            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-hub pointer-events-none" />
+                            <input
+                                type="search"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Buscar por nome, cargo, turno ou grupo..."
+                                aria-label="Buscar colaborador"
+                                className="w-full pl-8 pr-3 py-2 bg-surface border border-subtle rounded-xl text-xs text-primary-hub outline-none focus:border-rose-500"
+                            />
+                        </div>
+                        <label className="flex items-center gap-1.5 text-[11px] font-bold text-secondary-hub">
+                            Data
+                            <input
+                                type="date"
+                                value={dateIso}
+                                min={base.dates[0]}
+                                max={base.dates[base.dates.length - 1]}
+                                onChange={(e) => handleDateChange(e.target.value)}
+                                aria-label="Consultar uma data"
+                                className="px-2 py-1.5 bg-surface border border-subtle rounded-lg text-xs text-primary-hub font-semibold outline-none focus:border-rose-500"
+                            />
+                        </label>
+                        {dateIso && dayIdx >= 0 && (
+                            <select
+                                value={dayStatus}
+                                onChange={(e) => setDayStatus(e.target.value)}
+                                aria-label="Situação na data escolhida"
+                                className="px-2 py-1.5 bg-surface border border-subtle rounded-lg text-xs text-primary-hub font-semibold outline-none focus:border-rose-500"
+                            >
+                                <option value="">Todos em {isoToBr(dateIso).slice(0, 5)}</option>
+                                <option value="off">De folga / feriado</option>
+                                <option value="work">Trabalhando</option>
+                            </select>
+                        )}
+                        {dateIso && dayIdx < 0 && <span className="text-[11px] text-rose-600">Data fora do ciclo.</span>}
+                        <button
+                            type="button"
+                            onClick={() => setSortDesc((v) => !v)}
+                            className="px-3 py-2 rounded-xl text-[11px] font-bold border border-subtle bg-surface text-secondary-hub hover:border-rose-400 cursor-pointer"
+                            title="Inverter a ordem alfabética"
+                        >{sortDesc ? 'Z → A' : 'A → Z'}</button>
+                        <div className="flex rounded-xl border border-subtle overflow-hidden text-[11px] font-bold" role="group" aria-label="Modo de visualização">
+                            {[['week', 'Por semana'], ['cycle', 'Ciclo completo']].map(([mode, label]) => (
+                                <button
+                                    key={mode}
+                                    type="button"
+                                    aria-pressed={viewMode === mode}
+                                    onClick={() => setViewMode(mode)}
+                                    className={`px-3 py-2 cursor-pointer transition-colors ${viewMode === mode ? 'bg-rose-600 text-white' : 'bg-surface text-secondary-hub hover:bg-subtle'}`}
+                                >{label}</button>
+                            ))}
+                        </div>
+                        {viewMode === 'cycle' && (
+                            <label className="flex items-center gap-1.5 text-[11px] font-bold text-secondary-hub cursor-pointer">
+                                <input type="checkbox" checked={onlyOut} onChange={(e) => setOnlyOut(e.target.checked)} />
+                                Só quem tem semana sem 2 folgas
+                            </label>
+                        )}
+                        {hasActiveFilters && (
+                            <button type="button" onClick={clearAllFilters} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:text-rose-500 cursor-pointer">
+                                <X className="w-3.5 h-3.5" /> Limpar filtros
+                            </button>
+                        )}
+                        <span className="text-[11px] text-muted-hub ml-auto" aria-live="polite">
+                            {visibleItems.length} de {items.length} colaboradores
+                        </span>
+                    </div>
+                )}
+
+                {base && week && viewMode === 'week' && (
                     <>
                         <div className="flex flex-wrap items-center gap-2">
                             <button
@@ -332,64 +452,103 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                 ) : !base || !week ? (
                     <p className="text-center text-xs text-muted-hub py-16">Importe o CSV do ciclo para visualizar a escala.</p>
                 ) : visibleItems.length === 0 ? (
-                    <p className="text-center text-xs text-muted-hub py-16">Ninguém nesta situação na semana selecionada.</p>
+                    <div className="text-center text-xs text-muted-hub py-16 space-y-2">
+                        <p>Nenhum colaborador encontrado com os filtros atuais.</p>
+                        {hasActiveFilters && (
+                            <button type="button" onClick={clearAllFilters} className="font-bold text-rose-600 hover:text-rose-500 cursor-pointer">Limpar filtros</button>
+                        )}
+                    </div>
                 ) : (
-                    <div className="bg-surface rounded-2xl border border-subtle overflow-x-auto">
-                        <table className="w-full text-xs">
+                    <div className="bg-surface rounded-2xl border border-subtle w-max min-w-full">
+                        <table className="w-full text-xs border-separate border-spacing-0">
                             <thead>
-                                <tr className="border-b border-subtle text-left text-muted-hub uppercase tracking-wider">
-                                    <th scope="col" className="px-4 py-3 font-bold">Colaborador</th>
-                                    {week.dates.map((iso) => (
-                                        <th key={iso} scope="col" className="px-2 py-3 font-bold text-center whitespace-nowrap">
+                                {viewMode === 'cycle' && (
+                                    <tr className="text-muted-hub">
+                                        <th scope="col" className="sticky left-0 top-0 z-30 bg-surface border-b border-subtle px-4 py-2" />
+                                        {weeks.map((w) => (
+                                            <th key={w.number} colSpan={w.dates.length} scope="colgroup" className="sticky top-0 z-20 bg-surface border-b border-l border-subtle px-2 py-2 text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
+                                                {w.label}
+                                            </th>
+                                        ))}
+                                        <th scope="col" className="sticky top-0 z-20 bg-surface border-b border-l border-subtle" />
+                                    </tr>
+                                )}
+                                <tr className="text-left text-muted-hub uppercase tracking-wider">
+                                    <th scope="col" className={`sticky left-0 z-30 bg-surface border-b border-subtle px-4 py-3 font-bold min-w-[12rem] ${viewMode === 'cycle' ? 'top-[34px]' : 'top-0'}`}>Colaborador</th>
+                                    {columns.map(({ iso }) => (
+                                        <th key={iso} scope="col" className={`sticky z-20 border-b border-subtle py-3 font-bold text-center whitespace-nowrap ${viewMode === 'cycle' ? 'top-[34px] px-1 text-[10px]' : 'top-0 px-2'} ${iso === dateIso ? 'bg-rose-100 text-rose-700' : 'bg-surface'}`}>
                                             {WEEKDAY_SHORT[weekdayOfIso(iso)]} <span className="block font-medium normal-case">{isoToBr(iso).slice(0, 5)}</span>
                                         </th>
                                     ))}
-                                    <th scope="col" className="px-4 py-3 font-bold">Semana</th>
+                                    <th scope="col" className={`sticky z-20 bg-surface border-b border-subtle px-4 py-3 font-bold ${viewMode === 'cycle' ? 'top-[34px]' : 'top-0'}`}>{viewMode === 'cycle' ? 'Resumo' : 'Semana'}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {visibleItems.map((item) => {
+                                    const compact = viewMode === 'cycle';
                                     const rest = weekRestCount(item.days, week);
                                     const kind = classifyRest(rest);
                                     const counts = countDays(item.days);
+                                    const outWeeks = compact ? weeksOutOfPattern(item.days, base.dates) : [];
                                     const unmatched = base.match?.unmatched.includes(item.row);
                                     return (
-                                        <tr key={item.key} className={`border-b border-subtle last:border-0 hover:bg-subtle/50 ${unmatched ? 'opacity-60' : ''}`}>
-                                            <td className="px-4 py-2.5">
+                                        <tr key={item.key} className={`group hover:bg-subtle/50 ${unmatched ? 'opacity-60' : ''}`}>
+                                            <td className="sticky left-0 z-10 bg-surface group-hover:bg-subtle border-b border-subtle px-4 py-2.5">
                                                 <p className="font-bold text-primary-hub">{item.row.name}</p>
                                                 {(item.row.shift || item.row.hours) && <p className="text-[11px] text-muted-hub">{[item.row.shift, item.row.hours].filter(Boolean).join(' · ')}</p>}
                                                 {item.row.note && <p className="text-[11px] text-amber-600 dark:text-amber-400">{item.row.note}</p>}
                                             </td>
-                                            {week.dates.map((iso, i) => {
-                                                const dayIndex = week.from + i;
+                                            {columns.map(({ iso, index: dayIndex }) => {
                                                 const code = item.days[dayIndex] in CELL ? item.days[dayIndex] : 'T';
                                                 const cell = CELL[code];
                                                 const editable = !readOnly && code !== 'H';
+                                                const weekStart = compact && weekdayOfIso(iso) === 1;
+                                                const sizing = compact ? 'min-w-[1.75rem] px-1 py-1 text-[10px]' : 'min-w-[3.25rem] px-2 py-1.5 text-[11px]';
+                                                const label = compact ? code : cell.text;
+                                                const highlight = iso === dateIso ? 'ring-2 ring-rose-500' : '';
                                                 return (
-                                                    <td key={iso} className="px-1.5 py-2 text-center">
+                                                    <td key={iso} className={`border-b border-subtle ${compact ? 'px-0.5 py-1.5' : 'px-1.5 py-2'} text-center ${weekStart ? 'border-l' : ''}`}>
                                                         {editable ? (
                                                             <button
                                                                 type="button"
                                                                 onClick={() => toggleDay(item, dayIndex)}
+                                                                title={`${isoToBr(iso)} · ${cell.text}`}
                                                                 aria-label={`${item.row.name}, ${isoToBr(iso)}: ${code === 'F' ? 'folga' : 'trabalha'}. Clique para alternar`}
-                                                                className={`block w-full min-w-[3.25rem] px-2 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer hover:border-rose-400 ${cell.cls}`}
-                                                            >{cell.text}</button>
+                                                                className={`block w-full ${sizing} rounded-lg border font-bold transition-colors cursor-pointer hover:border-rose-400 ${cell.cls} ${highlight}`}
+                                                            >{label}</button>
                                                         ) : (
-                                                            <span className={`block min-w-[3.25rem] px-2 py-1.5 rounded-lg border text-[11px] font-bold ${cell.cls}`}>{cell.text}</span>
+                                                            <span title={`${isoToBr(iso)} · ${cell.text}`} className={`block ${sizing} rounded-lg border font-bold ${cell.cls} ${highlight}`}>{label}</span>
                                                         )}
                                                     </td>
                                                 );
                                             })}
-                                            <td className="px-4 py-2.5 whitespace-nowrap text-[11px]">
-                                                <span className={`font-bold ${kind === 'two' ? 'text-emerald-600 dark:text-emerald-400' : kind === 'one' ? 'text-amber-600 dark:text-amber-400' : kind === 'zero' ? 'text-rose-600 dark:text-rose-400' : 'text-sky-600 dark:text-sky-400'}`}>
-                                                    {rest} {rest === 1 ? 'folga' : 'folgas'}
-                                                </span>
+                                            <td className="border-b border-subtle px-4 py-2.5 whitespace-nowrap text-[11px]">
+                                                {compact ? (
+                                                    <span className={`font-bold ${outWeeks.length ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                                                        {outWeeks.length ? `Semana(s) sem 2 folgas: ${outWeeks.join(', ')}` : 'Todas as semanas com 2 folgas'}
+                                                    </span>
+                                                ) : (
+                                                    <span className={`font-bold ${kind === 'two' ? 'text-emerald-600 dark:text-emerald-400' : kind === 'one' ? 'text-amber-600 dark:text-amber-400' : kind === 'zero' ? 'text-rose-600 dark:text-rose-400' : 'text-sky-600 dark:text-sky-400'}`}>
+                                                        {rest} {rest === 1 ? 'folga' : 'folgas'}
+                                                    </span>
+                                                )}
                                                 <span className="block text-muted-hub">ciclo: {counts.work} trab. · {counts.off} folgas{counts.holiday ? ` · ${counts.holiday} feriado` : ''}</span>
                                             </td>
                                         </tr>
                                     );
                                 })}
                             </tbody>
+                            <tfoot>
+                                <tr>
+                                    <th scope="row" className="sticky left-0 z-10 bg-subtle px-4 py-2.5 text-left text-[11px] font-bold text-secondary-hub">
+                                        De folga no dia <span className="font-medium text-muted-hub">(entre os {visibleItems.length} listados)</span>
+                                    </th>
+                                    {columns.map(({ iso }, i) => (
+                                        <td key={iso} className={`bg-subtle py-2.5 text-center font-bold text-secondary-hub ${viewMode === 'cycle' ? 'text-[10px]' : 'text-[11px]'} ${iso === dateIso ? 'text-rose-600' : ''}`}>{restPerDay[i]}</td>
+                                    ))}
+                                    <td className="bg-subtle" />
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
                 )}
