@@ -17,6 +17,7 @@ import CommentMarkdown from '../reports/detail/CommentMarkdown';
 import AttachmentGallery from '../reports/attachments/AttachmentGallery';
 import FormatMarkdownButton from '../reports/form/FormatMarkdownButton';
 import { cn } from '../../utils/cn';
+import { sendScheduleChatDm } from '../../services/discordDm';
 
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,application/pdf';
 
@@ -308,7 +309,9 @@ export default function ScheduleChat() {
                 isStaff,
                 replyTo
             });
-            await addDoc(collection(db, SCHEDULE_CHAT_COLLECTION), message);
+            const ref = await addDoc(collection(db, SCHEDULE_CHAT_COLLECTION), message);
+            // Dúvida de colaborador: avisa a gestão no Discord (o site avisa pelo NotificationManager). Falha aqui não atrapalha o envio.
+            if (!isStaff) void sendScheduleChatDm({ messageId: ref.id }).catch(() => {});
             setText('');
             setAttachments([]);
             setReplyTo(null);

@@ -43,6 +43,8 @@ export const DEFAULT_DM_CONFIG = {
  * Retorna null quando não há o que dizer (ex.: função indisponível fora do site publicado).
  */
 export const describeDmResult = ({ event, httpStatus, error, summary, reason, linked = 0 } = {}) => {
+    // Quem pergunta no chat da escala é colaborador comum: sem mensagens técnicas de envio
+    if (event === 'schedule_chat') return null;
     const isTest = event === 'test';
 
     // DM pulada por configuração: só avisa se alguém vinculou o Discord e deixaria de receber
@@ -141,7 +143,7 @@ const countLinkedRecipients = (recipients) => {
  * - 'test': envia ao próprio usuário logado, sem depender dessa configuração.
  * @param {{ event: string, recipients?: Array<{ id: string, params?: object }> }} request
  */
-export const sendDiscordDms = async ({ event, recipients = [], reportId, eventId, params }) => {
+export const sendDiscordDms = async ({ event, recipients = [], reportId, eventId, messageId, params }) => {
     // Pula o envio e, se alguém vinculado deixaria de receber, avisa o gestor na tela
     const skip = (reason) => {
         const linked = countLinkedRecipients(recipients);
@@ -151,7 +153,8 @@ export const sendDiscordDms = async ({ event, recipients = [], reportId, eventId
     };
 
     try {
-        if (event !== 'test') {
+        // 'test' e 'schedule_chat' não dependem da configuração de DM da gestão (quem pergunta no chat não consegue lê-la)
+        if (event !== 'test' && event !== 'schedule_chat') {
             if (!recipients.length) return { status: 'skipped', reason: 'sem-destinatarios' };
             const config = await getWebhookConfig();
             const dm = config?.dm;
@@ -171,6 +174,7 @@ export const sendDiscordDms = async ({ event, recipients = [], reportId, eventId
                 recipients,
                 ...(reportId ? { reportId } : {}),
                 ...(eventId ? { eventId } : {}),
+                ...(messageId ? { messageId } : {}),
                 ...(params ? { params } : {})
             })
         });
@@ -214,6 +218,16 @@ export const sendReportDm = async ({ report, kind, withComment = false }) => {
         reportId: report.id,
         params: withComment ? { withComment: true } : undefined
     });
+};
+
+/**
+ * Avisa por DM os gestores e supervisores (com Discord vinculado) de uma nova dúvida no chat da Escala 5x2.
+ * O servidor lê a mensagem e escolhe os destinatários; só vale para quem escreveu a mensagem.
+ * Mensagens da própria gestão não geram aviso.
+ */
+export const sendScheduleChatDm = async ({ messageId }) => {
+    if (!messageId) return { status: 'skipped', reason: 'sem-mensagem' };
+    return sendDiscordDms({ event: 'schedule_chat', messageId });
 };
 
 /**

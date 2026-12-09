@@ -7,6 +7,8 @@ import { NOTIFICATION_EVENTS, inboxOptions, describeWebhookResult } from '../ser
 import { describeDmResult } from '../services/discordDm';
 import { registerMessagingServiceWorker } from '../services/browserNotifications';
 import { resolveUserName } from '../utils/userResolvers';
+import { resolveAccessLevel } from '../services/rbac';
+import { SCHEDULE_CHAT_COLLECTION, previewText, openScheduleChat } from '../utils/scheduleChat';
 
 /**
  * Componente invisível de escuta em tempo real para Notificações Push do Navegador (v3.8.1)
@@ -288,6 +290,44 @@ export const NotificationManager = () => {
 
         return () => unsubscribe();
     }, [currentUser, isInactive, notify]);
+
+    // 4b. Chat de dúvidas da Escala 5x2: a gestão é avisada quando um colaborador pergunta
+    const knownChatIds = useRef(new Set());
+    const isChatInitialized = useRef(false);
+    useEffect(() => {
+        if (!currentUser || isInactive || currentUser.isInactive) return;
+        const level = resolveAccessLevel(currentUser);
+        const staff = Boolean(isMasterAdmin) || level === 'gestor' || level === 'supervisor';
+        if (!staff) return;
+        const myId = currentUser.firestoreId || currentUser.uid;
+
+        const unsubscribe = subscribeSharedCollection(SCHEDULE_CHAT_COLLECTION, (items) => {
+            if (!Array.isArray(items)) return;
+            // Primeira carga: só memoriza o que já existia
+            if (!isChatInitialized.current) {
+                items.forEach(m => { if (m.id) knownChatIds.current.add(m.id); });
+                isChatInitialized.current = true;
+                return;
+            }
+            items.forEach((m) => {
+                if (!m?.id || knownChatIds.current.has(m.id)) return;
+                knownChatIds.current.add(m.id);
+                // Só perguntas de colaboradores (a gestão respondendo, ou o próprio autor, não geram aviso)
+                if (m.isStaff || m.authorId === myId || m.authorId === currentUser.uid) return;
+                const preview = previewText(m, 140) || 'Nova dúvida no chat.';
+                notify({
+                    title: '❓ Nova dúvida na Escala 5x2',
+                    body: `${m.authorName || 'Colaborador'}: "${preview}"`,
+                    type: 'schedule_chat',
+                    tag: `schedule-chat-${m.id}`,
+                    data: { id: m.id, type: 'schedule_chat', tab: 'my_dashboard' },
+                    action: { label: 'Responder', onClick: openScheduleChat },
+                    onClick: openScheduleChat
+                });
+            });
+        });
+        return () => unsubscribe();
+    }, [currentUser, isInactive, isMasterAdmin, notify]);
 
     // 5. Escuta em TEMPO REAL a coleção 'critical_reports' (Regras v3.8.1)
     // REGRA 1: Novo relatório -> Usuários com role de "Gestor" recebem notificação

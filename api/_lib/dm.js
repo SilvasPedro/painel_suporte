@@ -28,7 +28,7 @@ const MASTER_EMAIL = 'pedrosouzactt@gmail.com';
 // Eventos de tarefas/relatórios: status vai ao SOLICITANTE; comentário vai ao SOLICITANTE e ao RESPONSÁVEL.
 // A função lê o relatório no Firestore (nada disso vem do navegador)
 export const REPORT_EVENTS = ['report_status', 'report_comment'];
-export const DM_EVENTS = ['weekly_evaluation', 'feedback', 'monthly_evaluation', ...REPORT_EVENTS, 'agenda_invite', 'test'];
+export const DM_EVENTS = ['weekly_evaluation', 'feedback', 'monthly_evaluation', ...REPORT_EVENTS, 'agenda_invite', 'schedule_chat', 'test'];
 export const MAX_RECIPIENTS = 100;
 const CONCURRENCY = 5;
 
@@ -190,6 +190,36 @@ export const getFirestoreDoc = async (path, { idToken, projectId, fetchImpl = fe
     return res.json();
 };
 
+// Lista os documentos de uma coleção (com paginação), sempre com o token de quem chamou
+export const listFirestoreDocs = async (collection, { idToken, projectId, fetchImpl = fetch }, maxPages = 5) => {
+    const docs = [];
+    let pageToken = '';
+    for (let page = 0; page < maxPages; page += 1) {
+        const res = await fetchImpl(
+            `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`,
+            { headers: { Authorization: `Bearer ${idToken}` } }
+        );
+        if (!res.ok) {
+            const error = new Error(`Firestore respondeu ${res.status}`);
+            error.status = res.status;
+            throw error;
+        }
+        const data = await res.json();
+        (data.documents || []).forEach(d => docs.push(d));
+        pageToken = data.nextPageToken || '';
+        if (!pageToken) break;
+    }
+    return docs;
+};
+
+// Gestor ou supervisor (quem acompanha o chat de dúvidas), a partir do cadastro do colaborador
+export const isChatStaffDoc = (doc) => {
+    const level = readString(doc, 'accessLevel').trim().toLowerCase();
+    const role = readString(doc, 'role').trim().toLowerCase();
+    if (level) return level === 'gestor' || level === 'supervisor';
+    return role.includes('gestor') || role.includes('supervis');
+};
+
 // A pessoa é da gestão? Mesma regra do Firestore (isStaffAdmin).
 export const isStaffUser = async ({ uid, email }, ctx) => {
     if (email && email === MASTER_EMAIL) return true;
@@ -308,6 +338,12 @@ export const buildDmContent = (event, params = {}, link = '') => {
                 return `⏰ **Lembrete: seu evento começa em ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}**\n**${title}**${details}${where}`;
             }
             return `🔔 **Seu evento começa agora**\n**${title}**${details}${where}`;
+        }
+        case 'schedule_chat': {
+            const author = cleanInline(params.author, 40) || 'Um colaborador';
+            const body = cleanBlock(params.content, 500, 8);
+            const quoted = body ? `\n${body.split('\n').map(line => `> ${line}`).join('\n')}\n` : '\n';
+            return `❓ **Nova dúvida no chat da Escala 5x2**\n${author} perguntou:${quoted}Abra o Hubdesk para responder.${where}`;
         }
         case 'test':
             return '✅ **Teste do Hubdesk**\nSe você recebeu esta mensagem, os avisos por mensagem direta estão funcionando para a sua conta.';
@@ -525,6 +561,43 @@ export const processDmRequest = async ({ body, idToken, env = {}, fetchImpl = fe
             rescheduled: clientParams.rescheduled === true // só muda o texto da mensagem
         };
         recipients = targets.map(id => ({ id, params: shared }));
+    } else if (event === 'schedule_chat') {
+        // A mensagem é lida no servidor: autor, texto e destinatários (gestores/supervisores) nunca vêm do navegador
+        const messageId = body?.messageId;
+        if (!isSafeDocId(messageId)) return { status: 400, json: { error: 'mensagem-invalida' } };
+
+        let messageDoc;
+        try {
+            messageDoc = await getFirestoreDoc(`schedule_5x2_chat/${messageId}`, firestoreCtx);
+        } catch (error) {
+            return { status: error.status === 403 ? 403 : 502, json: { error: error.status === 403 ? 'sem-permissao' : 'falha-ao-ler-mensagem' } };
+        }
+        if (!messageDoc) return { status: 404, json: { error: 'mensagem-nao-encontrada' } };
+
+        const nothingToDo = { status: 200, json: { event, summary: summarize([]), results: [] } };
+        const message = toPlain(messageDoc);
+        // Só quem escreveu a mensagem pede o aviso, e só logo depois de enviá-la
+        if (String(message.authorId || '') !== caller.uid) return { status: 403, json: { error: 'sem-permissao' } };
+        const sentAt = Date.parse(String(message.createdAt || ''));
+        if (!Number.isFinite(sentAt) || now - sentAt > 10 * 60 * 1000) return nothingToDo;
+
+        // Mensagem da própria gestão não gera aviso à gestão
+        if (message.isStaff === true || (await isStaffUser(caller, firestoreCtx))) return nothingToDo;
+
+        let colabDocs;
+        try {
+            colabDocs = await listFirestoreDocs('collaborators', firestoreCtx);
+        } catch {
+            return { status: 502, json: { error: 'falha-ao-listar-gestao' } };
+        }
+        const shared = { author: message.authorName || '', content: String(message.content || '') };
+        recipients = colabDocs
+            .filter(d => isChatStaffDoc(d) && readBoolean(d, 'active') !== false)
+            .map(d => String(d.name || '').split('/').pop())
+            .filter(id => isSafeDocId(id) && id !== caller.uid)
+            .slice(0, MAX_RECIPIENTS)
+            .map(id => ({ id, params: shared }));
+        if (recipients.length === 0) return nothingToDo;
     } else if (event === 'test') {
         recipients = [{ id: caller.uid, params: {} }];
     } else {
@@ -539,7 +612,7 @@ export const processDmRequest = async ({ body, idToken, env = {}, fetchImpl = fe
     }
 
     const appUrl = (env.APP_URL || origin || DEFAULT_APP_URL).replace(/\/+$/, '');
-    const tab = REPORT_EVENTS.includes(event) ? 'reports' : (event === 'agenda_invite' ? 'agenda' : 'my_history');
+    const tab = REPORT_EVENTS.includes(event) ? 'reports' : (event === 'agenda_invite' ? 'agenda' : (event === 'schedule_chat' ? 'my_dashboard' : 'my_history'));
     const link = `${appUrl}/home?tab=${tab}`;
     const discordCtx = { token, fetchImpl };
 
