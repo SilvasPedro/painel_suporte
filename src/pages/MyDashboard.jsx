@@ -810,10 +810,11 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                                 <div className="flex items-center gap-2">
                                     <button
                                         type="button"
+                                        data-no-gloss
                                         onClick={openScheduleChat}
                                         aria-label={chatUnread > 0 ? `Tirar dúvidas sobre a escala 5x2 (${chatUnread} mensagem(ns) nova(s))` : 'Tirar dúvidas sobre a escala 5x2'}
                                         title="Dúvidas sobre a escala 5x2"
-                                        className="relative w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-white bg-linear-to-br from-emerald-400 to-emerald-600 border border-emerald-300/60 shadow-lg shadow-emerald-600/30 hover:scale-110 hover:shadow-emerald-500/50 active:scale-95 transition-all cursor-pointer"
+                                        className="relative w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-white bg-linear-to-br from-emerald-400 to-emerald-600 border border-emerald-300/60 shadow-lg shadow-emerald-600/30 hover:shadow-emerald-500/50 active:scale-95 transition-[box-shadow,transform] duration-150 cursor-pointer"
                                     >
                                         <HelpCircle className="w-6 h-6" aria-hidden="true" />
                                         {chatUnread > 0 && (

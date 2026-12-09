@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Send, Reply, Trash2, Paperclip, Loader2, AlertCircle, HelpCircle, CornerUpLeft } from 'lucide-react';
+import { X, Send, Reply, Trash2, Paperclip, Loader2, AlertCircle, HelpCircle, CornerUpLeft, Maximize2, Minimize2 } from 'lucide-react';
 import { addDoc, collection, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useAuth } from '../../context/AuthContext';
@@ -19,6 +19,22 @@ import FormatMarkdownButton from '../reports/form/FormatMarkdownButton';
 import { cn } from '../../utils/cn';
 
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,application/pdf';
+
+// Tamanho da janela (arrastar as bordas ou ampliar). A janela fica ancorada no canto inferior direito.
+const SIZE_KEY = 'scheduleChat:size';
+const MIN_W = 320;
+const MIN_H = 360;
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const maxW = () => Math.max(MIN_W, window.innerWidth - 32);
+const maxH = () => Math.max(MIN_H, window.innerHeight - 112);
+
+const loadSize = () => {
+    try {
+        const s = JSON.parse(localStorage.getItem(SIZE_KEY) || 'null');
+        if (s && Number.isFinite(s.w) && Number.isFinite(s.h)) return { w: s.w, h: s.h };
+    } catch { /* sem acesso ao armazenamento */ }
+    return null;
+};
 
 /** Foto de perfil em miniatura; sem foto (ou se não carregar) mostra a inicial. */
 function ChatAvatar({ name, photo, staff }) {
@@ -43,8 +59,10 @@ function MessageItem({ message, mine, photo, canDelete, canReply, onReply, onDel
     const [confirming, setConfirming] = useState(false);
     const staff = Boolean(message.isStaff);
     const bubble = mine
-        ? 'bg-rose-500/10 border-rose-500/30'
-        : staff ? 'bg-indigo-500/5 border-indigo-500/30' : 'bg-surface border-subtle';
+        ? 'bg-rose-500/10 border-rose-500/30 dark:bg-rose-500/15 dark:border-rose-400/30'
+        : staff
+            ? 'bg-indigo-500/5 border-indigo-500/30 dark:bg-indigo-500/15 dark:border-indigo-400/35'
+            : 'bg-surface border-subtle dark:bg-white/5 dark:border-white/10';
     const hasFiles = Array.isArray(message.attachments) && message.attachments.length > 0;
 
     return (
@@ -135,6 +153,45 @@ export default function ScheduleChat() {
     const areaRef = useRef(null);
     const fileRef = useRef(null);
     const stickRef = useRef(true);
+    const boxRef = useRef(null);
+    const [size, setSize] = useState(loadSize); // null = tamanho padrão
+    const [expanded, setExpanded] = useState(false);
+    const [resizing, setResizing] = useState(false);
+
+    const persistSize = (s) => {
+        try { localStorage.setItem(SIZE_KEY, JSON.stringify(s)); } catch { /* sem acesso ao armazenamento */ }
+    };
+
+    // Arrastar uma borda/canto: como a janela está ancorada embaixo à direita, puxar para cima/esquerda a amplia.
+    const startResize = (e, dx, dy) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        const rect = boxRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        const start = { x: e.clientX, y: e.clientY, w: rect.width, h: rect.height };
+        let last = { w: start.w, h: start.h };
+        setExpanded(false);
+        setResizing(true);
+        const move = (ev) => {
+            last = {
+                w: dx ? clamp(start.w + (start.x - ev.clientX), MIN_W, maxW()) : start.w,
+                h: dy ? clamp(start.h + (start.y - ev.clientY), MIN_H, maxH()) : start.h
+            };
+            setSize(last);
+        };
+        const up = () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+            setResizing(false);
+            persistSize(last);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+    };
+
+    const resetSize = () => { setSize(null); setExpanded(false); persistSize(null); };
 
     const myId = currentUser?.uid || '';
     const level = resolveAccessLevel(currentUser);
@@ -279,28 +336,59 @@ export default function ScheduleChat() {
 
     const full = attachments.length + uploads >= ATTACHMENT_LIMITS.maxFiles;
 
+    // Ampliado: ocupa a maior área livre; senão usa o tamanho arrastado (sempre limitado à tela)
+    const boxStyle = expanded
+        ? { width: 'min(64rem, calc(100vw - 2rem))', height: 'calc(100dvh - 7rem)' }
+        : size
+            ? { width: `min(${Math.round(size.w)}px, calc(100vw - 2rem))`, height: `min(${Math.round(size.h)}px, calc(100dvh - 7rem))` }
+            : undefined;
+
     return (
         <section
+            ref={boxRef}
             aria-label="Chat de dúvidas da Escala 5x2"
             aria-hidden={!open}
             onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}
+            style={boxStyle}
             className={cn(
-                'fixed bottom-24 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[26rem] h-[min(38rem,calc(100dvh-7rem))] bg-surface rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-subtle origin-bottom-right transition-all duration-200',
+                'fixed bottom-24 right-4 sm:right-6 z-50 bg-surface rounded-2xl shadow-2xl dark:shadow-black/60 flex flex-col overflow-hidden border border-subtle dark:border-white/10 origin-bottom-right',
+                !boxStyle && 'w-[calc(100vw-2rem)] sm:w-[26rem] h-[min(38rem,calc(100dvh-7rem))]',
+                resizing ? 'select-none' : 'transition-[opacity,transform] duration-200',
                 open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none invisible'
             )}
         >
-            <header className="flex items-center gap-2.5 px-4 py-3 bg-emerald-600 text-white shrink-0">
+            {/* Alças de redimensionamento: borda de cima, borda da esquerda e o canto */}
+            <div onPointerDown={(e) => startResize(e, false, true)} aria-hidden="true" className="absolute top-0 left-4 right-0 h-1.5 cursor-ns-resize z-10" />
+            <div onPointerDown={(e) => startResize(e, true, false)} aria-hidden="true" className="absolute top-4 bottom-0 left-0 w-1.5 cursor-ew-resize z-10" />
+            <div
+                onPointerDown={(e) => startResize(e, true, true)}
+                onDoubleClick={resetSize}
+                aria-hidden="true"
+                title="Arraste para ampliar (duplo clique restaura)"
+                className="absolute top-0 left-0 w-4 h-4 cursor-nwse-resize z-20 touch-none"
+            />
+
+            <header className="flex items-center gap-2.5 px-4 py-3 bg-emerald-600 dark:bg-emerald-700 text-white shrink-0">
                 <HelpCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                     <h2 className="text-sm font-bold leading-tight">Dúvidas da Escala 5x2</h2>
                     <p className="text-[11px] text-emerald-50/90 leading-tight">Pergunte aqui; a gestão responde e todos acompanham.</p>
                 </div>
+                <button
+                    type="button"
+                    onClick={() => (expanded || size ? resetSize() : setExpanded(true))}
+                    aria-label={expanded || size ? 'Restaurar tamanho do chat' : 'Ampliar o chat'}
+                    title={expanded || size ? 'Restaurar tamanho' : 'Ampliar'}
+                    className="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer hidden sm:block"
+                >
+                    {expanded || size ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
                 <button type="button" onClick={() => setOpen(false)} aria-label="Fechar o chat" className="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer">
                     <X className="w-4 h-4" />
                 </button>
             </header>
 
-            <div ref={listRef} onScroll={onScroll} className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 bg-canvas">
+            <div ref={listRef} onScroll={onScroll} className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 bg-canvas dark:bg-black/25">
                 {loadError ? (
                     <p role="alert" className="flex items-start gap-1.5 text-xs text-rose-600 dark:text-rose-400 py-6 justify-center">
                         <AlertCircle className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />{loadError}
@@ -335,7 +423,7 @@ export default function ScheduleChat() {
                 <p className="px-4 py-3 text-[11px] text-muted-hub border-t border-subtle shrink-0">Seu perfil tem acesso somente de leitura neste chat.</p>
             ) : (
                 <div
-                    className={cn('border-t border-subtle p-2.5 space-y-2 shrink-0 bg-surface transition-colors', dragging && 'bg-emerald-500/5')}
+                    className={cn('border-t border-subtle dark:border-white/10 p-2.5 space-y-2 shrink-0 bg-surface transition-colors', dragging && 'bg-emerald-500/5 dark:bg-emerald-500/10')}
                     onDragOver={(e) => { e.preventDefault(); if (!full) setDragging(true); }}
                     onDragLeave={() => setDragging(false)}
                     onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer?.files); }}
@@ -376,7 +464,7 @@ export default function ScheduleChat() {
                         }}
                         aria-label="Mensagem"
                         placeholder={replyTo ? 'Escreva sua resposta…' : 'Escreva sua dúvida sobre a escala 5x2…'}
-                        className="w-full p-2.5 border border-subtle rounded-xl text-sm text-primary-hub placeholder:text-muted-hub focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none bg-canvas resize-none leading-relaxed"
+                        className="w-full p-2.5 border border-subtle rounded-xl text-sm text-primary-hub placeholder:text-muted-hub focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none bg-canvas dark:bg-black/30 dark:border-white/15 dark:focus:border-emerald-400 resize-none leading-relaxed"
                     />
 
                     <FormatMarkdownButton value={text} onApply={setText} disabled={sending} compact />
@@ -406,7 +494,7 @@ export default function ScheduleChat() {
                             type="button"
                             onClick={send}
                             disabled={sending || uploads > 0}
-                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                            className="px-4 py-2 bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
                         >
                             {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Send className="w-3.5 h-3.5" aria-hidden="true" />}
                             {replyTo ? 'Responder' : 'Enviar'}

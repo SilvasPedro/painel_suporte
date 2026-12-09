@@ -16,6 +16,11 @@ function parseAlpha(color) {
 }
 
 function evaluate(btn) {
+    // data-no-gloss: botão com visual próprio (degradê + transição), o brilho automático o sobrescreveria e ele piscaria
+    if (btn.hasAttribute('data-no-gloss')) {
+        if (btn.classList.contains('btn-gloss')) btn.classList.remove('btn-gloss');
+        return;
+    }
     if (btn.classList.contains('btn-3d') || btn.classList.contains('btn-excel')) return;
     const cs = getComputedStyle(btn);
     const solid = parseAlpha(cs.backgroundColor) >= 0.6 || cs.backgroundImage.includes('gradient');
