@@ -8,7 +8,8 @@ import { useNotification } from '../context/NotificationContext';
 import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import {
     SCHEDULE_5X2_CYCLE_DOC, groupWeeks, isoToBr, weekdayOfIso, parseCycleCsv, matchCollaborators,
-    buildCycleDoc, countDays, buildCycleDates, weekRestCount, classifyRest, toggleDayCode
+    buildCycleDoc, countDays, buildCycleDates, weekRestCount, classifyRest, toggleDayCode,
+    compareByName, diffCycle, statusLabel
 } from '../utils/schedule5x2Cycle';
 
 const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', ];
@@ -58,7 +59,7 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
             setCollaborators(items
                 .filter((c) => c.active !== false && String(c.status || '').toLowerCase() !== 'inativo' && !isViewerOnly(c))
                 .map((c) => ({ id: c.id || c.firestoreId || c.uid, name: c.name || c.email?.split('@')[0] || 'Colaborador' }))
-                .sort((a, b) => a.name.localeCompare(b.name)));
+                .sort((a, b) => compareByName(a.name, b.name)));
         });
         return () => unsub();
     }, []);
@@ -80,12 +81,14 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
         if (draft && draft.errors.length === 0) {
             const match = matchCollaborators(draft.rows, collaborators);
             const ids = new Map(match.matched.map((m) => [m.row, m.id]));
-            return { source: 'draft', dates: draft.dates, match, items: draft.rows.map((r) => ({ key: r.name, id: ids.get(r) || null, row: r })) };
+            const items = draft.rows.map((r) => ({ key: r.name, id: ids.get(r) || null, row: r }))
+                .sort((a, b) => compareByName(a.row.name, b.row.name));
+            return { source: 'draft', dates: draft.dates, match, items };
         }
         if (saved) {
             const dates = buildCycleDates(saved.startDate, saved.dayCount || undefined);
             const items = Object.entries(saved.assignments).map(([id, a]) => ({ key: id, id, row: a }))
-                .sort((a, b) => a.row.name.localeCompare(b.row.name));
+                .sort((a, b) => compareByName(a.row.name, b.row.name));
             return { source: 'saved', dates, match: null, items };
         }
         return null;
@@ -95,6 +98,12 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
     const items = useMemo(
         () => (base ? base.items.map((it) => ({ ...it, days: edits[it.key] ?? it.row.days })) : []),
         [base, edits]
+    );
+
+    // Comparação do CSV importado com o ciclo que está salvo (só no modo prévia)
+    const diff = useMemo(
+        () => (base?.source === 'draft' && saved ? diffCycle(saved, base.dates, base.items.map((it) => ({ id: it.id, row: it.row }))) : null),
+        [base, saved]
     );
 
     const weeks = useMemo(() => (base ? groupWeeks(base.dates) : []), [base]);
@@ -211,6 +220,35 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                         </ul>
                     </div>
                 )}
+
+                {diff && (diff.identical ? (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900" role="status">
+                        <strong>Nenhuma alteração</strong> em relação ao ciclo salvo: folgas, colaboradores e período idênticos.
+                    </div>
+                ) : (
+                    <details open className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900" role="status">
+                        <summary className="cursor-pointer font-bold">
+                            Alterações em relação ao ciclo salvo: {diff.changed.length} colaborador(es) com folgas diferentes
+                            {diff.added.length > 0 && ` · ${diff.added.length} novo(s)`}
+                            {diff.removed.length > 0 && ` · ${diff.removed.length} fora do CSV`}
+                        </summary>
+                        <div className="mt-2 space-y-2">
+                            {diff.periodChanged && <p>O período do ciclo mudou (antes {isoToBr(saved.startDate)} a {isoToBr(saved.endDate)}).</p>}
+                            {diff.added.length > 0 && <p><strong>Entram no ciclo:</strong> {diff.added.join(', ')}.</p>}
+                            {diff.removed.length > 0 && <p><strong>Saem do ciclo (estão salvos, mas não vieram no CSV):</strong> {diff.removed.join(', ')}.</p>}
+                            {diff.changed.length > 0 && (
+                                <ul className="space-y-1 max-h-56 overflow-y-auto pr-1">
+                                    {diff.changed.map((c) => (
+                                        <li key={c.id}>
+                                            <strong>{c.name}</strong> ({c.days.length} dia{c.days.length > 1 ? 's' : ''}):{' '}
+                                            {c.days.map((d) => `${isoToBr(d.iso).slice(0, 5)} ${statusLabel(d.from)} → ${statusLabel(d.to)}`).join(' · ')}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    </details>
+                ))}
 
                 {base?.match && (base.match.unmatched.length > 0 || base.match.idle.length > 0) && (
                     <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900" role="status">

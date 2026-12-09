@@ -168,6 +168,54 @@ export const parseCycleCsv = (text) => {
     return { dates, rows, errors };
 };
 
+/** Ordem alfabética por nome (sem acento nem caixa, números em ordem natural). */
+export const compareByName = (a, b) => {
+    const na = normalizeName(a);
+    const nb = normalizeName(b);
+    return na.localeCompare(nb, 'pt-BR', { numeric: true }) || String(a || '').localeCompare(String(b || ''), 'pt-BR');
+};
+
+const STATUS_LABEL = { T: 'Trabalha', F: 'Folga', H: 'Feriado' };
+
+/**
+ * Compara o CSV lido (`draftItems`: [{ id, row }], com `dates`) com o ciclo já gravado.
+ * Devolve { periodChanged, added, removed, changed, identical }:
+ * - changed: [{ id, name, days: [{ iso, from, to }] }] (só dias presentes nos dois, comparados por data)
+ * - added / removed: nomes que entram ou saem do ciclo
+ */
+export const diffCycle = (saved, dates, draftItems) => {
+    const savedAssignments = saved?.assignments || {};
+    const savedStart = saved?.startDate;
+    const periodChanged = Boolean(saved) && (savedStart !== dates[0] || saved.endDate !== dates[dates.length - 1]);
+    const changed = [];
+    const added = [];
+    const seen = new Set();
+
+    draftItems.filter((it) => it.id).forEach(({ id, row }) => {
+        seen.add(id);
+        const old = savedAssignments[id];
+        if (!old) { added.push(row.name); return; }
+        const diffs = [];
+        dates.forEach((iso, i) => {
+            const idx = savedStart ? Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${savedStart}T00:00:00Z`)) / 86400000) : -1;
+            const from = idx >= 0 ? old.days?.[idx] : undefined;
+            const to = row.days?.[i];
+            if (from && to && from !== to) diffs.push({ iso, from, to });
+        });
+        if (diffs.length) changed.push({ id, name: row.name, days: diffs });
+    });
+    const removed = Object.entries(savedAssignments).filter(([id]) => !seen.has(id)).map(([, a]) => a.name);
+    changed.sort((a, b) => compareByName(a.name, b.name));
+    added.sort(compareByName);
+    removed.sort(compareByName);
+    return {
+        periodChanged, added, removed, changed,
+        identical: Boolean(saved) && !periodChanged && !added.length && !removed.length && !changed.length
+    };
+};
+
+export const statusLabel = (code) => STATUS_LABEL[code] || code;
+
 /** Folgas e dias de trabalho de uma matriz "TFH...". */
 export const countDays = (days) => {
     const s = String(days || '');

@@ -140,3 +140,27 @@ describe('cartão de folga e consulta pessoal', () => {
         expect(weeks[1].rest).toBe(2);
     });
 });
+
+describe('ordem alfabética e comparação com o ciclo salvo', () => {
+    it('ordena sem considerar acento nem caixa', async () => {
+        const { compareByName } = await import('./schedule5x2Cycle');
+        const names = ['Érica', 'ana', 'Bruno', 'Álvaro', 'zeca'];
+        expect([...names].sort(compareByName)).toEqual(['Álvaro', 'ana', 'Bruno', 'Érica', 'zeca']);
+    });
+
+    it('detecta dias alterados, novos e removidos; sem mudança vira identical', async () => {
+        const { diffCycle } = await import('./schedule5x2Cycle');
+        const dates = ['2026-12-16', '2026-12-17', '2026-12-18'];
+        const saved = {
+            startDate: '2026-12-16', endDate: '2026-12-18',
+            assignments: { a: { name: 'Ana', days: 'TFT' }, b: { name: 'Bia', days: 'TTF' } }
+        };
+        const same = diffCycle(saved, dates, [{ id: 'a', row: { name: 'Ana', days: 'TFT' } }, { id: 'b', row: { name: 'Bia', days: 'TTF' } }]);
+        expect(same.identical).toBe(true);
+        const d = diffCycle(saved, dates, [{ id: 'a', row: { name: 'Ana', days: 'TTF' } }, { id: 'c', row: { name: 'Caio', days: 'TTT' } }]);
+        expect(d.identical).toBe(false);
+        expect(d.changed[0].days).toEqual([{ iso: '2026-12-17', from: 'F', to: 'T' }, { iso: '2026-12-18', from: 'T', to: 'F' }]);
+        expect(d.added).toEqual(['Caio']);
+        expect(d.removed).toEqual(['Bia']);
+    });
+});
