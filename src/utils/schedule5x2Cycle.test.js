@@ -4,7 +4,7 @@ import path from 'path';
 import {
     CYCLE_START, CYCLE_DAYS, CYCLE_WEEKS, buildCycleDates, groupWeeks, cycleWeekOf, normalizeName,
     parseCycleCsv, matchCollaborators, buildCycleDoc, getCycleDayStatus, countDays, weeksOutOfPattern, brToIso, weekRestCount, classifyRest, toggleDayCode,
-    isCycleActive, findCycleAssignment, upcomingRestDays, personWeeks, buildRotationTemplateCsv, dropAssignmentsFrom
+    isCycleActive, findCycleAssignment, upcomingRestDays, personWeeks, buildRotationTemplateCsv, dropAssignmentsFrom, visibleDayCount
 } from './schedule5x2Cycle';
 
 const CSV_FILE = path.resolve('extracao_relatorios/escala_5x2_ciclo_11_semanas.csv');
@@ -223,5 +223,16 @@ describe('rodízio de 3 semanas', () => {
         });
         expect(Object.keys(kept)).toEqual(['2026-12-15']);
         expect(removed).toBe(3);
+    });
+});
+
+describe('semanas visíveis', () => {
+    it('mostra só as semanas 1 a 3: 16/12 a 03/01 (19 dias), com a semana 1 parcial', () => {
+        const dates = buildCycleDates();
+        expect(visibleDayCount(dates)).toBe(19);
+        const weeks = groupWeeks(dates.slice(0, 19));
+        expect(weeks).toHaveLength(3);
+        expect(weeks[0].dates).toHaveLength(5);
+        expect(weeks[2].dates[weeks[2].dates.length - 1]).toBe('2027-01-03');
     });
 });

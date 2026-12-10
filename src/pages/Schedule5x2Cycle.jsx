@@ -9,7 +9,7 @@ import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import {
     SCHEDULE_5X2_CYCLE_DOC, groupWeeks, isoToBr, weekdayOfIso, parseCycleCsv, matchCollaborators,
     buildCycleDoc, countDays, buildCycleDates, weekRestCount, classifyRest, toggleDayCode,
-    compareByName, diffCycle, statusLabel, normalizeName, weeksOutOfPattern, buildRotationTemplateCsv
+    compareByName, diffCycle, statusLabel, normalizeName, weeksOutOfPattern, buildRotationTemplateCsv, visibleDayCount
 } from '../utils/schedule5x2Cycle';
 
 const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', ];
@@ -112,7 +112,9 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
         [base, saved]
     );
 
-    const weeks = useMemo(() => (base ? groupWeeks(base.dates) : []), [base]);
+    // Só as semanas 1 a 3 aparecem; o restante do ciclo segue gravado, mas oculto
+    const visibleDates = useMemo(() => (base ? base.dates.slice(0, visibleDayCount(base.dates)) : []), [base]);
+    const weeks = useMemo(() => groupWeeks(visibleDates), [visibleDates]);
     const week = weeks[Math.min(weekIndex, Math.max(weeks.length - 1, 0))];
 
     // Contagem da semana selecionada: atualiza a cada ajuste de folga
@@ -122,13 +124,13 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
         return map;
     }, [items, week]);
 
-    const dayIdx = base && dateIso ? base.dates.indexOf(dateIso) : -1;
+    const dayIdx = base && dateIso ? visibleDates.indexOf(dateIso) : -1;
 
     const visibleItems = useMemo(() => {
         const q = normalizeName(query);
         let list = items.filter((it) => {
             if (viewMode === 'week' && filter && !buckets[filter].includes(it.key)) return false;
-            if (viewMode === 'cycle' && onlyOut && base && weeksOutOfPattern(it.days, base.dates).length === 0) return false;
+            if (viewMode === 'cycle' && onlyOut && base && weeksOutOfPattern(it.days, visibleDates).length === 0) return false;
             if (q) {
                 const hay = normalizeName([it.row.name, it.row.role, it.row.shift, it.row.hours, it.row.group, it.row.note].filter(Boolean).join(' '));
                 if (!q.split(' ').every((part) => hay.includes(part))) return false;
@@ -141,7 +143,7 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
         });
         list = [...list].sort((a, b) => compareByName(a.row.name, b.row.name));
         return sortDesc ? list.reverse() : list;
-    }, [items, filter, buckets, query, viewMode, onlyOut, dayStatus, dayIdx, sortDesc, base]);
+    }, [items, filter, buckets, query, viewMode, onlyOut, dayStatus, dayIdx, sortDesc, base, visibleDates]);
 
     const hasActiveFilters = Boolean(query.trim() || filter || dateIso || dayStatus || onlyOut);
     const clearAllFilters = () => { setQuery(''); setFilter(null); setDateIso(''); setDayStatus(''); setOnlyOut(false); };
@@ -149,9 +151,9 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
     // Colunas exibidas: a semana selecionada ou o ciclo inteiro
     const columns = useMemo(() => {
         if (!base) return [];
-        if (viewMode === 'cycle') return base.dates.map((iso, index) => ({ iso, index }));
+        if (viewMode === 'cycle') return visibleDates.map((iso, index) => ({ iso, index }));
         return week ? week.dates.map((iso, i) => ({ iso, index: week.from + i })) : [];
-    }, [base, viewMode, week]);
+    }, [base, viewMode, week, visibleDates]);
 
     // Quantas pessoas (entre as listadas) estão de folga/feriado em cada dia
     const restPerDay = useMemo(
@@ -162,7 +164,7 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
     const handleDateChange = (value) => {
         setDateIso(value);
         if (!value || !base) { setDayStatus(''); return; }
-        const idx = base.dates.indexOf(value);
+        const idx = visibleDates.indexOf(value);
         if (idx >= 0) {
             const w = weeks.findIndex((x) => idx >= x.from && idx < x.from + x.dates.length);
             if (w >= 0) setWeekIndex(w);
@@ -242,7 +244,7 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
             <div className="px-4 sm:px-6 pt-4 shrink-0 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="text-xs text-secondary-hub">
-                        {base?.source === 'saved' && <>Ciclo salvo: <strong>{items.length}</strong> colaboradores · 16/12/2026 a 28/02/2027</>}
+                        {base?.source === 'saved' && <>Escala salva: <strong>{items.length}</strong> colaboradores · Semanas 1 a 3 ({isoToBr(visibleDates[0])} a {isoToBr(visibleDates[visibleDates.length - 1])})</>}
                         {base?.source === 'draft' && <>Prévia de <strong>{draft.fileName}</strong>{draft.rotation ? ' (rodízio de 3 semanas repetido de 16/12 a 28/02)' : ''}: <strong className="text-emerald-600 dark:text-emerald-400">{matchedCount}</strong> encontrados no Hubdesk</>}
                         {!base && 'Nenhuma escala importada ainda. Baixe o modelo de 3 semanas, preencha e importe.'}
                     </div>
@@ -345,8 +347,8 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                             <input
                                 type="date"
                                 value={dateIso}
-                                min={base.dates[0]}
-                                max={base.dates[base.dates.length - 1]}
+                                min={visibleDates[0]}
+                                max={visibleDates[visibleDates.length - 1]}
                                 onChange={(e) => handleDateChange(e.target.value)}
                                 aria-label="Consultar uma data"
                                 className="px-2 py-1.5 bg-surface border border-subtle rounded-lg text-xs text-primary-hub font-semibold outline-none focus:border-rose-500"
@@ -424,7 +426,7 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                                 onClick={() => goToWeek(Math.min(weeks.length - 1, weekIndex + 1))}
                                 className="p-1.5 rounded-lg border border-subtle bg-surface text-secondary-hub disabled:opacity-40 cursor-pointer disabled:cursor-default"
                             ><ChevronRight className="w-4 h-4" /></button>
-                            {week.dates.length < 7 && <span className="text-[11px] text-muted-hub">Semana parcial ({week.dates.length} dias)</span>}
+                            {week.dates.length < 7 && <span className="text-[11px] text-muted-hub">Semana parcial: {week.dates.length} dias, de {WEEKDAY_SHORT[weekdayOfIso(week.dates[0])]} {isoToBr(week.dates[0]).slice(0, 5)} em diante</span>}
                         </div>
 
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5" role="group" aria-label="Resumo de folgas da semana (clique para filtrar)">
@@ -462,7 +464,7 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                 )}
             </div>
 
-            <div className="flex-1 overflow-auto px-4 sm:px-6 py-4">
+            <div className="flex-1 overflow-auto pb-4">
                 {loading ? (
                     <div className="flex items-center justify-center gap-2 py-16 text-xs font-bold text-secondary-hub">
                         <Loader2 className="w-4 h-4 animate-spin" /> Carregando ciclo...
@@ -477,7 +479,7 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                         )}
                     </div>
                 ) : (
-                    <div className="bg-surface rounded-2xl border border-subtle w-max min-w-full">
+                    <div className="bg-surface rounded-2xl border border-subtle w-max min-w-full mt-4 ml-4 sm:ml-6 mr-4 sm:mr-6">
                         <table className="w-full text-xs border-separate border-spacing-0">
                             <thead>
                                 {viewMode === 'cycle' && (
@@ -506,8 +508,8 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                                     const compact = viewMode === 'cycle';
                                     const rest = weekRestCount(item.days, week);
                                     const kind = classifyRest(rest);
-                                    const counts = countDays(item.days);
-                                    const outWeeks = compact ? weeksOutOfPattern(item.days, base.dates) : [];
+                                    const counts = countDays(item.days.slice(0, visibleDates.length));
+                                    const outWeeks = compact ? weeksOutOfPattern(item.days, visibleDates) : [];
                                     const unmatched = base.match?.unmatched.includes(item.row);
                                     return (
                                         <tr key={item.key} className={`group hover:bg-subtle/50 ${unmatched ? 'opacity-60' : ''}`}>
@@ -550,7 +552,7 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                                                         {rest} {rest === 1 ? 'folga' : 'folgas'}
                                                     </span>
                                                 )}
-                                                <span className="block text-muted-hub">ciclo: {counts.work} trab. · {counts.off} folgas{counts.holiday ? ` · ${counts.holiday} feriado` : ''}</span>
+                                                <span className="block text-muted-hub">semanas 1 a 3: {counts.work} trab. · {counts.off} folgas{counts.holiday ? ` · ${counts.holiday} feriado` : ''}</span>
                                             </td>
                                         </tr>
                                     );

@@ -666,7 +666,7 @@ export const OperationalSchedules = ({
                             {activeTab === 'diaria'
                                 ? 'Distribuição semanal dos postos de atendimento: Telefonia, Huggy e Apoio'
                                 : activeTab === '5x2'
-                                    ? 'Ciclo de 11 semanas: 5 dias de trabalho e 2 de folga por semana'
+                                    ? 'Rodízio de 3 semanas: 5 dias de trabalho e 2 de folga por semana'
                                     : 'Escalação dos plantonistas para os finais de semana e feriados'}
                         </p>
                     </div>

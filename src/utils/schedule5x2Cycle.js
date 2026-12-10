@@ -75,6 +75,16 @@ export const groupWeeks = (dates) => {
     }));
 };
 
+/** Semanas mostradas nas telas: só a 1, 2 e 3 (o rodízio da equipe). As seguintes continuam gravadas, mas ficam ocultas. */
+export const VISIBLE_WEEKS = 3;
+
+/** Quantos dias do ciclo cobrem as semanas visíveis (ex.: 19 dias = qua 16/12 a dom 03/01). */
+export const visibleDayCount = (dates, weeks = VISIBLE_WEEKS) => {
+    const list = groupWeeks(dates).slice(0, weeks);
+    const last = list[list.length - 1];
+    return last ? last.from + last.dates.length : 0;
+};
+
 /** Número (1 a 11) da semana do ciclo a que a data pertence, ou 0 fora do ciclo. */
 export const cycleWeekOf = (iso, dates = buildCycleDates()) => {
     const idx = dates.indexOf(iso);

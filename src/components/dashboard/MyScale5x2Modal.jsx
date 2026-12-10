@@ -3,7 +3,7 @@ import { CalendarRange, Clock, Utensils, HelpCircle, Coffee } from 'lucide-react
 import { Modal } from '../ui';
 import { cn } from '../../utils/cn';
 import {
-    CYCLE_START, CYCLE_DAYS, personWeeks, upcomingRestDays, countDays, isoToBr, weekdayOfIso
+    CYCLE_START, CYCLE_DAYS, VISIBLE_WEEKS, visibleDayCount, buildCycleDates, personWeeks, upcomingRestDays, countDays, isoToBr, weekdayOfIso
 } from '../../utils/schedule5x2Cycle';
 import { openScheduleChat } from '../../utils/scheduleChat';
 
@@ -25,9 +25,11 @@ const shortDate = (iso) => `${isoToBr(iso).slice(0, 5)} · ${WEEKDAYS[weekdayOfI
 export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, todayIso, userName }) {
     const startDate = cycle?.startDate || CYCLE_START;
     const dayCount = cycle?.dayCount || CYCLE_DAYS;
-    const weeks = useMemo(() => (assignment ? personWeeks(assignment, startDate, dayCount) : []), [assignment, startDate, dayCount]);
+    // Só as semanas 1 a 3 aparecem; o restante do ciclo fica oculto
+    const shownDays = useMemo(() => visibleDayCount(buildCycleDates(startDate, dayCount)), [startDate, dayCount]);
+    const weeks = useMemo(() => (assignment ? personWeeks(assignment, startDate, dayCount).slice(0, VISIBLE_WEEKS) : []), [assignment, startDate, dayCount]);
     const upcoming = useMemo(() => upcomingRestDays(assignment, startDate, todayIso, 4), [assignment, startDate, todayIso]);
-    const totals = useMemo(() => countDays(assignment?.days), [assignment]);
+    const totals = useMemo(() => countDays(String(assignment?.days || '').slice(0, shownDays)), [assignment, shownDays]);
 
     return (
         <Modal
@@ -35,7 +37,7 @@ export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, to
             onClose={onClose}
             size="xl"
             title="Minha escala 5x2"
-            description={`${userName || 'Colaborador'} · ciclo de ${isoToBr(startDate)} a ${isoToBr(cycle?.endDate || '')}`}
+            description={`${userName || 'Colaborador'} · semanas 1 a 3, a partir de ${isoToBr(startDate)}`}
             footer={(
                 <div className="flex items-center justify-between gap-3 w-full">
                     <button type="button" onClick={() => { onClose(); openScheduleChat(); }} className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">

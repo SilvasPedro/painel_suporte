@@ -47,7 +47,7 @@ describe('MyScale5x2Modal', () => {
     const cycle = { startDate: CYCLE_START, endDate: '2027-02-28', dayCount: 75 };
     const days = 'TTTTF'.padEnd(75, 'T');
 
-    it('mostra turno, almoço e as 11 semanas', () => {
+    it('mostra turno, almoço e só as semanas 1 a 3', () => {
         const html = renderToString(
             <MyScale5x2Modal isOpen onClose={() => {}} cycle={cycle} todayIso="2026-12-16" userName="Ana"
                 assignment={{ days, shift: 'Abertura', hours: '08:00–16:12', lunch: '12:30–13:30', group: 'G3' }} />
@@ -55,7 +55,8 @@ describe('MyScale5x2Modal', () => {
         expect(html).toContain('Minha escala 5x2');
         expect(html).toContain('Abertura');
         expect(html).toContain('12:30–13:30');
-        expect(html).toContain('22/02');
+        expect(html).toContain('28/12');
+        expect(html).not.toContain('22/02');
         expect(html).toContain('Próximas folgas');
         expect(buildCycleDates()).toHaveLength(75);
     });
