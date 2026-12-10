@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Save, AlertCircle, ChevronLeft, ChevronRight, X, Search } from 'lucide-react';
+import { Loader2, Save, AlertCircle, ChevronLeft, ChevronRight, X, Search, Download } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { isViewerOnly } from '../services/rbac';
@@ -9,7 +9,7 @@ import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import {
     SCHEDULE_5X2_CYCLE_DOC, groupWeeks, isoToBr, weekdayOfIso, parseCycleCsv, matchCollaborators,
     buildCycleDoc, countDays, buildCycleDates, weekRestCount, classifyRest, toggleDayCode,
-    compareByName, diffCycle, statusLabel, normalizeName, weeksOutOfPattern
+    compareByName, diffCycle, statusLabel, normalizeName, weeksOutOfPattern, buildRotationTemplateCsv
 } from '../utils/schedule5x2Cycle';
 
 const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', ];
@@ -39,8 +39,8 @@ function ExcelIcon({ className = 'w-4 h-4' }) {
 }
 
 /**
- * Escala 5x2 em ciclo de 11 semanas (16/12/2026 a 28/02/2027): importa o CSV (um status por colaborador
- * e por dia), permite ajustar as folgas na própria tela e grava em `schedule_5x2/cycle`.
+ * Escala 5x2 (16/12/2026 a 28/02/2027): importa o CSV em rodízio de 3 semanas (Semana 1, 2 e 3 repetidas)
+ * ou o CSV por data (um status por colaborador e por dia), permite ajustar as folgas na própria tela e grava em `schedule_5x2/cycle`.
  */
 export default function Schedule5x2Cycle({ readOnly = false }) {
     const { showToast } = useNotification();
@@ -176,6 +176,16 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
     const matchedCount = base?.match?.matched.length || 0;
     const canSave = !readOnly && !saving && !!base && (base.source === 'draft' ? matchedCount > 0 : dirty);
 
+    const handleDownloadTemplate = () => {
+        const blob = new Blob([buildRotationTemplateCsv(collaborators.map((c) => c.name))], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'escala_5x2_modelo_3_semanas.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
     const handleFile = async (event) => {
         const file = event.target.files?.[0];
         event.target.value = '';
@@ -216,10 +226,10 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
             });
             setDraft(null);
             setEdits({});
-            showToast('Ciclo de 11 semanas salvo com sucesso!', 'success');
+            showToast('Escala 5x2 salva com sucesso!', 'success');
         } catch (err) {
             console.error('Erro ao salvar o ciclo 5x2:', err);
-            showToast('Erro ao salvar o ciclo de 11 semanas.', 'error');
+            showToast('Erro ao salvar a escala 5x2.', 'error');
         } finally {
             setSaving(false);
         }
@@ -233,11 +243,19 @@ export default function Schedule5x2Cycle({ readOnly = false }) {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="text-xs text-secondary-hub">
                         {base?.source === 'saved' && <>Ciclo salvo: <strong>{items.length}</strong> colaboradores · 16/12/2026 a 28/02/2027</>}
-                        {base?.source === 'draft' && <>Prévia de <strong>{draft.fileName}</strong>: <strong className="text-emerald-600 dark:text-emerald-400">{matchedCount}</strong> encontrados no Hubdesk</>}
-                        {!base && 'Nenhum ciclo importado ainda.'}
+                        {base?.source === 'draft' && <>Prévia de <strong>{draft.fileName}</strong>{draft.rotation ? ' (rodízio de 3 semanas repetido de 16/12 a 28/02)' : ''}: <strong className="text-emerald-600 dark:text-emerald-400">{matchedCount}</strong> encontrados no Hubdesk</>}
+                        {!base && 'Nenhuma escala importada ainda. Baixe o modelo de 3 semanas, preencha e importe.'}
                     </div>
                     {!readOnly && (
                         <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={handleDownloadTemplate}
+                                title="Baixa o CSV com os colaboradores e as colunas Semana 1, 2 e 3 (Seg a Dom) para preencher com Trabalha ou Folga"
+                                className="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border border-subtle bg-surface text-primary-hub hover:border-sky-400 transition-colors cursor-pointer"
+                            >
+                                <Download className="w-3.5 h-3.5" /> Modelo 3 semanas
+                            </button>
                             <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleFile} />
                             <button
                                 type="button"

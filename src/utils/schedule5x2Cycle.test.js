@@ -4,7 +4,7 @@ import path from 'path';
 import {
     CYCLE_START, CYCLE_DAYS, CYCLE_WEEKS, buildCycleDates, groupWeeks, cycleWeekOf, normalizeName,
     parseCycleCsv, matchCollaborators, buildCycleDoc, getCycleDayStatus, countDays, weeksOutOfPattern, brToIso, weekRestCount, classifyRest, toggleDayCode,
-    isCycleActive, findCycleAssignment, upcomingRestDays, personWeeks
+    isCycleActive, findCycleAssignment, upcomingRestDays, personWeeks, buildRotationTemplateCsv, dropAssignmentsFrom
 } from './schedule5x2Cycle';
 
 const CSV_FILE = path.resolve('extracao_relatorios/escala_5x2_ciclo_11_semanas.csv');
@@ -162,5 +162,66 @@ describe('ordem alfabética e comparação com o ciclo salvo', () => {
         expect(d.changed[0].days).toEqual([{ iso: '2026-12-17', from: 'F', to: 'T' }, { iso: '2026-12-18', from: 'T', to: 'F' }]);
         expect(d.added).toEqual(['Caio']);
         expect(d.removed).toEqual(['Bia']);
+    });
+});
+
+describe('rodízio de 3 semanas', () => {
+    const header = ['Colaborador', 'Turno'];
+    ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].forEach((d) => {
+        for (let w = 1; w <= 3; w += 1) header.push(`Semana ${w} ${d}`);
+    });
+    // colunas ordenadas por dia, depois semana: monta a linha pelo nome do cabeçalho
+    const line = (name, off) => header.map((h) => {
+        if (h === 'Colaborador') return name;
+        if (h === 'Turno') return 'Abertura';
+        const [, w, d] = /Semana (\d) (\S+)/.exec(h);
+        return off[Number(w)]?.includes(d) ? 'Folga' : 'Trabalha';
+    }).join(';');
+    const csv = [header.join(';'), line('Ana', { 1: ['Sáb', 'Dom'], 2: ['Seg', 'Ter'], 3: ['Qua', 'Qui'] })].join('\n');
+
+    it('lê o CSV e repete a Semana 1, 2 e 3 a partir de 16/12', () => {
+        const { dates, rows, errors, rotation } = parseCycleCsv(csv);
+        expect(errors).toEqual([]);
+        expect(rotation).toBe(true);
+        expect(dates[0]).toBe('2026-12-16');
+        expect(dates).toHaveLength(75);
+        const days = rows[0].days;
+        // 16/12 (qua) pertence à Semana 1 (folga só sáb/dom): trabalha; 19 e 20 folgam
+        expect(days.slice(0, 5)).toBe('TTTFF');
+        // 21/12 (seg) começa a Semana 2: folga seg e ter
+        expect(days.slice(5, 12)).toBe('FFTTTTT');
+        // 28/12 começa a Semana 3: folga qua e qui
+        expect(days.slice(12, 19)).toBe('TTFFTTT');
+        // 04/01 volta à Semana 1
+        expect(days.slice(19, 26)).toBe('TTTTTFF');
+        expect(rows[0].pattern).toHaveLength(21);
+    });
+
+    it('aponta coluna faltando e valor inválido', () => {
+        const bad = parseCycleCsv(csv.replace(/;Semana 3 Dom/, ''));
+        expect(bad.errors[0]).toMatch(/Semana 3 Dom/);
+        const invalid = parseCycleCsv(csv.replace('Folga', 'Talvez'));
+        expect(invalid.errors.join(' ')).toMatch(/inválido/);
+    });
+
+    it('o modelo gerado volta a ser lido sem erros', () => {
+        const parsed = parseCycleCsv(buildRotationTemplateCsv(['Ana', 'Bia']));
+        expect(parsed.errors).toEqual([]);
+        expect(parsed.rows.map((r) => r.name)).toEqual(['Ana', 'Bia']);
+    });
+
+    it('guarda o padrão e o rodízio no documento do ciclo', () => {
+        const { dates, rows } = parseCycleCsv(csv);
+        const docData = buildCycleDoc(dates, [{ id: 'u1', row: rows[0] }]);
+        expect(docData.rotationWeeks).toBe(3);
+        expect(docData.assignments.u1.pattern).toHaveLength(21);
+    });
+
+    it('limpa só de 16/12 em diante', () => {
+        const { kept, removed } = dropAssignmentsFrom({
+            '2026-12-15': [{ id: 'a' }], '2026-12-16': [{ id: 'a' }, { id: 'b' }], '2027-01-03': [{ id: 'c' }]
+        });
+        expect(Object.keys(kept)).toEqual(['2026-12-15']);
+        expect(removed).toBe(3);
     });
 });

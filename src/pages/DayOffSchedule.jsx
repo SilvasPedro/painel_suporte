@@ -7,12 +7,13 @@ import {
     Sparkles, ArrowRight, UserCheck, CalendarDays, ShieldAlert,
     ChevronDown
 } from 'lucide-react';
-import { doc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
 import { useNotification } from '../context/NotificationContext';
 import { getHolidaysForYear, holidayTooltip } from '../utils/holidays';
 import { deriveSundayDayOffs, mergeAutoDayOffs } from '../utils/sundayDayOff';
+import { CYCLE_START, dropAssignmentsFrom } from '../utils/schedule5x2Cycle';
 
 // Helper para obter dias do mês formatados em grade de calendário (com padding)
 const getCalendarMatrix = (year, month) => {
@@ -117,6 +118,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
     const [originalSchedule, setOriginalSchedule] = useState({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [clearing, setClearing] = useState(false);
     
     // Drag & Drop
     const [draggedItem, setDraggedItem] = useState(null);
@@ -215,7 +217,8 @@ export const DayOffSchedule = ({ readOnly = false }) => {
 
     const effectiveSchedule = useMemo(() => {
         const auto = deriveSundayDayOffs({ year, month, sundayAssignments, collaborators });
-        return mergeAutoDayOffs(schedule, auto);
+        // A partir de 16/12/2026 as folgas vêm da Escala 5x2 (aba Escalas Operacionais): aqui nada dessas datas aparece
+        return dropAssignmentsFrom(mergeAutoDayOffs(schedule, auto), CYCLE_START).kept;
     }, [schedule, sundayAssignments, collaborators, year, month]);
 
     // Navegação de Meses
@@ -330,6 +333,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
         const { colab, sourceDate } = draggedItem;
 
         if (sourceDate === targetDate) return;
+        if (targetDate >= CYCLE_START) { showToast('A partir de 16/12 as folgas ficam na Escala 5x2.', 'info'); return; }
 
         setSchedule(prev => {
             const next = { ...prev };
@@ -354,6 +358,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
     // Adição rápida via clique (modal/dropdown)
     const handleAddColabToDate = (colab, targetDate) => {
         if (readOnly || !targetDate || !colab) return;
+        if (targetDate >= CYCLE_START) { showToast('A partir de 16/12 as folgas ficam na Escala 5x2.', 'info'); setQuickAddDate(null); return; }
         setSchedule(prev => {
             const next = { ...prev };
             if (!next[targetDate]) next[targetDate] = [];
@@ -378,6 +383,38 @@ export const DayOffSchedule = ({ readOnly = false }) => {
             }
             return next;
         });
+    };
+
+    // Apaga os lançamentos de 16/12/2026 em diante em todos os meses; o que vem até 15/12 fica intacto
+    const handleClearFromCycle = async () => {
+        if (readOnly || clearing) return;
+        if (!window.confirm('Apagar todas as folgas lançadas de 16/12/2026 em diante nesta escala? As folgas até 15/12 continuam como estão. Esta ação não pode ser desfeita.')) return;
+        setClearing(true);
+        try {
+            const snap = await getDocs(collection(db, 'day_off_schedules'));
+            let removedTotal = 0;
+            for (const d of snap.docs) {
+                const data = d.data();
+                const { kept, removed } = dropAssignmentsFrom(data.assignments || {}, CYCLE_START);
+                if (removed === 0 && Object.keys(kept).length === Object.keys(data.assignments || {}).length) continue;
+                removedTotal += removed;
+                // Sem merge: o mapa novo substitui o antigo, senão as datas apagadas reapareceriam
+                await setDoc(doc(db, 'day_off_schedules', d.id), {
+                    ...data,
+                    assignments: kept,
+                    totalOffs: Object.values(kept).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0),
+                    updatedAt: new Date()
+                });
+            }
+            setSchedule(prev => dropAssignmentsFrom(prev, CYCLE_START).kept);
+            setOriginalSchedule(prev => dropAssignmentsFrom(prev, CYCLE_START).kept);
+            showToast(removedTotal ? `${removedTotal} folga(s) de 16/12 em diante removida(s).` : 'Não havia folgas lançadas de 16/12 em diante.', 'success');
+        } catch (err) {
+            console.error('Erro ao limpar folgas a partir de 16/12:', err);
+            showToast('Não foi possível limpar as folgas. Tente novamente.', 'error');
+        } finally {
+            setClearing(false);
+        }
     };
 
     const todayString = formatDateString(new Date());
@@ -415,12 +452,25 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                             )}
                         </div>
                         <p className="text-xs text-secondary-hub hidden sm:block">
-                            Arraste os colaboradores ativos para os dias do mês ou clique em + para atribuir folgas
+                            Arraste os colaboradores ativos para os dias do mês ou clique em + para atribuir folgas. De 16/12 em diante vale a Escala 5x2 (Escalas Operacionais).
                         </p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
+                    {!readOnly && (
+                        <button
+                            type="button"
+                            onClick={handleClearFromCycle}
+                            disabled={clearing}
+                            className="px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer bg-subtle text-rose-600 border-rose-300 hover:bg-rose-50 disabled:opacity-50"
+                            title="Remove as folgas lançadas de 16/12/2026 em diante (as anteriores ficam)"
+                        >
+                            {clearing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />}
+                            <span>Limpar de 16/12 em diante</span>
+                        </button>
+                    )}
+
                     {/* Mostrar/ocultar lista de colaboradores (usada para adicionar folgas) */}
                     {!readOnly && (
                         <button

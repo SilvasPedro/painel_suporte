@@ -119,6 +119,108 @@ const FIELD_ALIASES = {
     note: ['observacao']
 };
 
+/** Rodízio de 3 semanas: Semana 1, 2 e 3 se repetem em sequência. A Semana 1 é a de segunda 14/12/2026 (a 16/12 cai na quarta). */
+export const ROTATION_WEEKS = 3;
+export const ROTATION_ANCHOR = '2026-12-14';
+/** Última data da escala antiga (Escala de Folgas): daqui para trás nada é alterado. */
+export const LEGACY_LAST_DAY = '2026-12-15';
+
+const WEEKDAY_ABBR = { seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6, dom: 0 };
+const ROTATION_DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const ROTATION_DAY_LABELS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
+const daysBetween = (fromIso, toIso) => Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86400000);
+
+/** Posição (0 a 20) de uma data dentro do padrão de 3 semanas. */
+export const rotationIndexOf = (iso, anchor = ROTATION_ANCHOR) => {
+    const diff = daysBetween(anchor, iso);
+    const week = ((Math.floor(diff / 7) % ROTATION_WEEKS) + ROTATION_WEEKS) % ROTATION_WEEKS;
+    return week * 7 + ROTATION_DAY_ORDER.indexOf(weekdayOfIso(iso));
+};
+
+/** Repete o padrão de 21 letras (T/F) pelas datas do ciclo e devolve a matriz "TFFTT...". */
+export const expandRotation = (pattern, dates, anchor = ROTATION_ANCHOR) =>
+    dates.map((iso) => pattern[rotationIndexOf(iso, anchor)] || '?').join('');
+
+/** Colunas "Semana N Dia" do cabeçalho: { cols: { 'N-weekday': col }, found, missing: ['Semana 1 Seg', ...] }. */
+const findRotationColumns = (header) => {
+    const cols = {};
+    header.forEach((h, col) => {
+        const m = /^semana\s*([123])\D*?(seg|ter|qua|qui|sex|sab|dom)/.exec(normalizeName(h));
+        if (m) cols[`${m[1]}-${WEEKDAY_ABBR[m[2]]}`] = col;
+    });
+    const missing = [];
+    for (let w = 1; w <= ROTATION_WEEKS; w += 1) {
+        ROTATION_DAY_ORDER.forEach((d, i) => { if (cols[`${w}-${d}`] === undefined) missing.push(`Semana ${w} ${ROTATION_DAY_LABELS[i]}`); });
+    }
+    return { cols, found: Object.keys(cols).length, missing };
+};
+
+const BOM = String.fromCharCode(0xFEFF);
+const ROTATION_STATUS = { trabalha: 'T', trabalho: 'T', t: 'T', folga: 'F', f: 'F' };
+
+/** CSV em rodízio: uma linha por colaborador, 21 colunas (Semana 1/2/3 x Seg a Dom) com Trabalha/Folga. */
+const parseRotationTable = (table, header) => {
+    const errors = [];
+    const { cols, missing } = findRotationColumns(header);
+    if (missing.length) errors.push(`Faltam colunas no cabeçalho: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '...' : ''}.`);
+    const fieldCol = {};
+    Object.entries(FIELD_ALIASES).forEach(([field, aliases]) => {
+        const col = header.findIndex((h) => aliases.includes(normalizeName(h)));
+        if (col >= 0) fieldCol[field] = col;
+    });
+    if (fieldCol.name === undefined) errors.push('Coluna "Colaborador" não encontrada.');
+    const dates = buildCycleDates();
+    const rows = [];
+    if (errors.length === 0) {
+        table.slice(1).forEach((cells, line) => {
+            const name = String(cells[fieldCol.name] ?? '').trim();
+            if (!name) return;
+            let pattern = '';
+            for (let w = 1; w <= ROTATION_WEEKS; w += 1) {
+                ROTATION_DAY_ORDER.forEach((d, i) => {
+                    const raw = cells[cols[`${w}-${d}`]];
+                    const code = ROTATION_STATUS[normalizeName(raw)];
+                    if (!code) errors.push(`${name}: valor inválido em Semana ${w} ${ROTATION_DAY_LABELS[i]} ("${raw ?? ''}", linha ${line + 2}). Use Trabalha ou Folga.`);
+                    pattern += code || '?';
+                });
+            }
+            const pick = (f) => (fieldCol[f] === undefined ? '' : String(cells[fieldCol[f]] ?? '').trim());
+            rows.push({
+                name, role: pick('role'), shift: pick('shift'), hours: pick('hours'),
+                group: pick('group'), lunch: pick('lunch'), note: pick('note'),
+                pattern, days: expandRotation(pattern, dates)
+            });
+        });
+        if (rows.length === 0) errors.push('Nenhum colaborador encontrado no arquivo.');
+    }
+    return { dates, rows, errors, rotation: true };
+};
+
+/** CSV modelo do rodízio de 3 semanas (separador ;, com BOM). Padrão: folga sábado e domingo nas 3 semanas. */
+export const buildRotationTemplateCsv = (names = []) => {
+    const head = ['Colaborador', 'Função', 'Turno', 'Horário', 'Grupo Dom.', 'Almoço', 'Observação'];
+    for (let w = 1; w <= ROTATION_WEEKS; w += 1) ROTATION_DAY_LABELS.forEach((d) => head.push(`Semana ${w} ${d}`));
+    const body = (names.length ? names : ['Nome do colaborador']).map((name) => {
+        const cells = [name, '', '', '', '', '', ''];
+        for (let w = 0; w < ROTATION_WEEKS; w += 1) ROTATION_DAY_LABELS.forEach((d) => cells.push(d === 'Sáb' || d === 'Dom' ? 'Folga' : 'Trabalha'));
+        return cells;
+    });
+    const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    return `${BOM}${[head, ...body].map((r) => r.map(q).join(';')).join('\r\n')}\r\n`;
+};
+
+/** Separa de `assignments` (data -> lista) as datas anteriores a `fromIso` (mantidas) e conta o que sai de `fromIso` em diante. */
+export const dropAssignmentsFrom = (assignments = {}, fromIso = CYCLE_START) => {
+    const kept = {};
+    let removed = 0;
+    Object.entries(assignments).forEach(([date, list]) => {
+        if (date >= fromIso) removed += Array.isArray(list) ? list.length : 0;
+        else kept[date] = list;
+    });
+    return { kept, removed };
+};
+
 /**
  * Lê o CSV do ciclo (uma linha por colaborador, uma coluna por data dd/mm/aaaa com Trabalha/Folga/Feriado).
  * Devolve { dates, rows, errors }: `errors` vazio significa arquivo utilizável.
@@ -134,7 +236,10 @@ export const parseCycleCsv = (text) => {
         const iso = brToIso(h);
         if (iso) dateCols.push({ col, iso });
     });
-    if (dateCols.length === 0) return { dates: [], rows: [], errors: ['Nenhuma coluna de data (dd/mm/aaaa) encontrada no cabeçalho.'] };
+    if (dateCols.length === 0) {
+        if (findRotationColumns(header).found > 0) return parseRotationTable(table, header);
+        return { dates: [], rows: [], errors: ['Nenhuma coluna de data (dd/mm/aaaa) ou de semana (Semana 1 Seg ... Semana 3 Dom) encontrada no cabeçalho.'] };
+    }
 
     const dates = dateCols.map((d) => d.iso);
     dates.forEach((iso, i) => {
@@ -277,7 +382,8 @@ export const buildCycleDoc = (dates, matched) => {
         if (!id || !/^[TFH]+$/.test(row.days) || row.days.length !== dates.length) return;
         assignments[id] = {
             name: row.name, role: row.role, shift: row.shift, hours: row.hours,
-            group: row.group, lunch: row.lunch, note: row.note, days: row.days
+            group: row.group, lunch: row.lunch, note: row.note, days: row.days,
+            ...(row.pattern ? { pattern: row.pattern } : {})
         };
     });
     return {
@@ -285,7 +391,8 @@ export const buildCycleDoc = (dates, matched) => {
         endDate: dates[dates.length - 1],
         weeks: groupWeeks(dates).length,
         dayCount: dates.length,
-        assignments
+        assignments,
+        ...(matched.some((m) => m.row?.pattern) ? { rotationWeeks: ROTATION_WEEKS, rotationAnchor: ROTATION_ANCHOR } : {})
     };
 };
 
