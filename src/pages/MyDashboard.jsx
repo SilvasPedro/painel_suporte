@@ -5,7 +5,7 @@ import {
     CheckCircle2, TrendingUp, TrendingDown, CalendarDays, Coffee, Calendar, 
     ChevronRight, LifeBuoy, Activity, Sparkles, Layers, Shield, FileText,
     Spline, LineChart as LineChartIcon, BarChart3, AreaChart as AreaChartIcon, Footprints,
-    Plane, CalendarCheck, BellRing, HelpCircle, CalendarRange
+    Plane, CalendarCheck, BellRing, CalendarRange
 } from 'lucide-react';
 import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
 import {
@@ -23,9 +23,6 @@ import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import {
     SCHEDULE_5X2_CYCLE_DOC, CYCLE_START, isCycleActive, findCycleAssignment, upcomingRestDays, isoToBr
 } from '../utils/schedule5x2Cycle';
-import {
-    SCHEDULE_CHAT_COLLECTION, SCHEDULE_CHAT_SEEN_EVENT, openScheduleChat, countUnreadChat, loadChatSeen
-} from '../utils/scheduleChat';
 import MyScale5x2Modal from '../components/dashboard/MyScale5x2Modal';
 import { cn } from '../utils/cn';
 
@@ -255,8 +252,6 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
     const [sundayAssignments, setSundayAssignments] = useState({}); // plantões de domingo de todos os meses
     const [cycle, setCycle] = useState(null);            // Escala 5x2 (schedule_5x2/cycle)
     const [scaleOpen, setScaleOpen] = useState(false);   // modal "Minha escala 5x2"
-    const [chatItems, setChatItems] = useState([]);      // mensagens do chat de dúvidas (só para a bolinha de novas)
-    const [chatSeen, setChatSeen] = useState(loadChatSeen);
 
     const [reportStats, setReportCounts] = useState({ pending: 0, inProgress: 0, resolved: 0 });
     const [unreadFeedbacks, setUnreadFeedbacks] = useState(0);
@@ -347,9 +342,6 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
         const unsubCycle = subscribeSharedDocument(SCHEDULE_5X2_COLLECTION, SCHEDULE_5X2_CYCLE_DOC, (docData) => {
             setCycle(docData || null);
         });
-        const unsubChat = subscribeSharedCollection(SCHEDULE_CHAT_COLLECTION, setChatItems);
-        const onChatSeen = () => setChatSeen(loadChatSeen());
-        window.addEventListener(SCHEDULE_CHAT_SEEN_EVENT, onChatSeen);
 
         const unsubGoals = subscribeSharedDocument("system_settings", "sector_goals", (docData) => {
             if (docData) setGoals(docData);
@@ -419,8 +411,6 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
 
         return () => {
             unsubCycle();
-            unsubChat();
-            window.removeEventListener(SCHEDULE_CHAT_SEEN_EVENT, onChatSeen);
             unsubVacation();
             unsubAgenda();
             unsubKpi();
@@ -490,10 +480,6 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
         const info = formatNextDateInfo(nextDayOff, 'folga');
         return nextDayOffIsHoliday ? { ...info, detail: `${info.detail} • Feriado` } : info;
     }, [nextDayOff, cycleActive, myAssignment, nextDayOffIsHoliday]);
-    const chatUnread = useMemo(
-        () => countUnreadChat(chatItems, chatSeen, currentUser?.uid),
-        [chatItems, chatSeen, currentUser?.uid]
-    );
 
     // Cartões de Férias e de Agenda
     const vacation = useMemo(() => myVacationSummary(myVacationEntries, currentUserId, todayISO), [myVacationEntries, currentUserId, todayISO]);
@@ -808,21 +794,6 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                                     </Badge>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <button
-                                        type="button"
-                                        data-no-gloss
-                                        onClick={openScheduleChat}
-                                        aria-label={chatUnread > 0 ? `Tirar dúvidas sobre a escala 5x2 (${chatUnread} mensagem(ns) nova(s))` : 'Tirar dúvidas sobre a escala 5x2'}
-                                        title="Dúvidas sobre a escala 5x2"
-                                        className="relative w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-white bg-linear-to-br from-emerald-400 to-emerald-600 border border-emerald-300/60 shadow-lg shadow-emerald-600/30 hover:shadow-emerald-500/50 active:scale-95 transition-[box-shadow,transform] duration-150 cursor-pointer"
-                                    >
-                                        <HelpCircle className="w-6 h-6" aria-hidden="true" />
-                                        {chatUnread > 0 && (
-                                            <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center border-2 border-surface">
-                                                {chatUnread > 9 ? '9+' : chatUnread}
-                                            </span>
-                                        )}
-                                    </button>
                                     <div className={cn(
                                         "icon-3d w-10 h-10 rounded-xl border flex items-center justify-center shrink-0",
                                         nextDayOff

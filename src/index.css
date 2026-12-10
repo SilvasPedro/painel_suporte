@@ -3,10 +3,31 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* ========================================================================== */
+/* DESIGN SYSTEM SUPORTE INTERNO: tipografia New Science e paleta da marca    */
+/* vermelho #E4002B · vinho #830016 · off-white #F7F6F2 · preto #000000        */
+/* ========================================================================== */
+@font-face { font-family: 'New Science'; src: url('/fonts/NewScience-Light.otf') format('opentype'); font-weight: 100 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'New Science'; src: url('/fonts/NewScience-Bold.otf') format('opentype'); font-weight: 600 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'New Science Bold Extended'; src: url('/fonts/NewScience-BoldExtended.otf') format('opentype'); font-weight: 100 900; font-style: normal; font-display: swap; }
+
+@theme {
+  --font-sans: 'New Science', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  /* Os tons de vermelho do app (rose-* e red-*) seguem a paleta da marca */
+  --color-rose-500: #ff4d6a;
+  --color-rose-600: #e4002b;
+  --color-rose-700: #b80022;
+  --color-rose-800: #830016;
+  --color-red-500: #ff4d6a;
+  --color-red-600: #e4002b;
+  --color-red-700: #b80022;
+  --color-red-800: #830016;
+}
+
+/* ========================================================================== */
 /* DESIGN TOKENS & VARIÁVEIS SEMÂNTICAS DO HUBDESK 4.0                        */
 /* ========================================================================== */
 :root, [data-theme="light"] {
-  --bg-canvas: #f8fafc;
+  --bg-canvas: #f7f6f2;
   --bg-surface: #ffffff;
   --bg-surface-hover: #f1f5f9;
   --bg-subtle: #f8fafc;
@@ -15,10 +36,10 @@
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #94a3b8;
-  --brand-primary: #e11d48;
-  --brand-primary-hover: #be123c;
-  --brand-surface: #fff1f2;
-  --brand-border: #fecdd3;
+  --brand-primary: #e4002b;
+  --brand-primary-hover: #830016;
+  --brand-surface: #fdeaee;
+  --brand-border: #f6b3c0;
   --card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px -1px rgb(0 0 0 / 0.05);
   --card-shadow-hover: 0 10px 15px -3px rgb(0 0 0 / 0.07), 0 4px 6px -4px rgb(0 0 0 / 0.05);
   --glass-bg: rgba(255, 255, 255, 0.85);
@@ -66,10 +87,10 @@
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
-  --brand-primary: #f43f5e;
-  --brand-primary-hover: #fb7185;
-  --brand-surface: rgba(244, 63, 94, 0.1);
-  --brand-border: rgba(244, 63, 94, 0.25);
+  --brand-primary: #e4002b;
+  --brand-primary-hover: #ff4d6a;
+  --brand-surface: rgba(228, 0, 43, 0.12);
+  --brand-border: rgba(228, 0, 43, 0.35);
   --card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 4px 20px -2px rgba(0, 0, 0, 0.5);
   --card-shadow-hover: 0 0 0 1px rgba(244, 63, 94, 0.2), 0 8px 30px -4px rgba(0, 0, 0, 0.7);
   --glass-bg: rgba(17, 19, 25, 0.8);
@@ -148,7 +169,8 @@ table th {
 }
 
 .font-brand {
-    font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'New Science Bold Extended', 'New Science', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: -0.02em;
 }
 
 /* Ocultar barra de rolagem mantendo a funcionalidade de scroll */
@@ -1230,12 +1252,12 @@ button.btn-primary-std {
     line-height: 1.25rem;
     font-weight: 500;
     color: #fff;
-    background-color: #e11d48;
+    background-color: #e4002b;
     border: 1px solid rgba(244, 63, 94, 0.3);
     border-radius: 0.75rem;
     transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
-button.btn-primary-std:hover:not(:disabled) { background-color: #f43f5e; }
+button.btn-primary-std:hover:not(:disabled) { background-color: #830016; }
 button.btn-primary-std:active:not(:disabled) { background-color: #be123c; }
 
 /* =====================================================================
@@ -1466,3 +1488,26 @@ html[data-christmas="on"] [data-xmas-frame="soft"]::after {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='32.5' cy='3.5' r='2.1' fill='%23ef4444' opacity='.9'/%3E%3Ccircle cx='32.5' cy='3.5' r='3.6' fill='%23ef4444' opacity='.25'/%3E%3Ccircle cx='59.4' cy='3.5' r='2.1' fill='%23fbbf24' opacity='.9'/%3E%3Ccircle cx='59.4' cy='3.5' r='3.6' fill='%23fbbf24' opacity='.25'/%3E%3Ccircle cx='84.9' cy='9.3' r='2.1' fill='%2338bdf8' opacity='.9'/%3E%3Ccircle cx='84.9' cy='9.3' r='3.6' fill='%2338bdf8' opacity='.25'/%3E%3Ccircle cx='96.5' cy='32.5' r='2.1' fill='%23fef9c3' opacity='.9'/%3E%3Ccircle cx='96.5' cy='32.5' r='3.6' fill='%23fef9c3' opacity='.25'/%3E%3Ccircle cx='96.5' cy='59.4' r='2.1' fill='%23ef4444' opacity='.9'/%3E%3Ccircle cx='96.5' cy='59.4' r='3.6' fill='%23ef4444' opacity='.25'/%3E%3Ccircle cx='90.7' cy='84.9' r='2.1' fill='%23fbbf24' opacity='.9'/%3E%3Ccircle cx='90.7' cy='84.9' r='3.6' fill='%23fbbf24' opacity='.25'/%3E%3Ccircle cx='67.5' cy='96.5' r='2.1' fill='%2338bdf8' opacity='.9'/%3E%3Ccircle cx='67.5' cy='96.5' r='3.6' fill='%2338bdf8' opacity='.25'/%3E%3Ccircle cx='40.6' cy='96.5' r='2.1' fill='%23fef9c3' opacity='.9'/%3E%3Ccircle cx='40.6' cy='96.5' r='3.6' fill='%23fef9c3' opacity='.25'/%3E%3Ccircle cx='15.1' cy='90.7' r='2.1' fill='%23ef4444' opacity='.9'/%3E%3Ccircle cx='15.1' cy='90.7' r='3.6' fill='%23ef4444' opacity='.25'/%3E%3Ccircle cx='3.5' cy='67.5' r='2.1' fill='%23fbbf24' opacity='.9'/%3E%3Ccircle cx='3.5' cy='67.5' r='3.6' fill='%23fbbf24' opacity='.25'/%3E%3Ccircle cx='3.5' cy='40.6' r='2.1' fill='%2338bdf8' opacity='.9'/%3E%3Ccircle cx='3.5' cy='40.6' r='3.6' fill='%2338bdf8' opacity='.25'/%3E%3Ccircle cx='9.3' cy='15.1' r='2.1' fill='%23fef9c3' opacity='.9'/%3E%3Ccircle cx='9.3' cy='15.1' r='3.6' fill='%23fef9c3' opacity='.25'/%3E%3C/svg%3E");
   }
 }
+
+/* ========================================================================== */
+/* MOBILE E PWA (v5.0.0)                                                      */
+/* ========================================================================== */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+body { overscroll-behavior-y: none; }
+
+/* Campos com 16px no celular: evita o zoom automático do iOS ao focar */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Alvos de toque confortáveis nos controles pequenos, só em telas de toque */
+@media (pointer: coarse) {
+  button.p-1, button.p-1\.5, button.p-2 { min-width: 36px; min-height: 36px; }
+}
+
+/* Tabelas largas rolam dentro do próprio cartão, nunca estouram a página */
+.overflow-x-auto { -webkit-overflow-scrolling: touch; }

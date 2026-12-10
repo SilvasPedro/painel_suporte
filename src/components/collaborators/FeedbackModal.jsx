@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
     X, Loader2, MessageSquare, ThumbsUp, AlertTriangle, HelpCircle, 
     Monitor, Phone, MessageCircle, Building2, User, Tag, Check, 
-    Sparkles, Clock, CheckCircle2, Hash
+    Sparkles, Clock, CheckCircle2, Hash, ImagePlus
 } from 'lucide-react';
 import { registerFeedback } from '../../services/adminAuth';
 import { useNotification } from '../../context/NotificationContext';
 import { useAuth } from '../../context/AuthContext';
 import { subscribeFeedbackTags, DEFAULT_FEEDBACK_TAGS } from '../../services/feedbackTags';
+import { deleteAttachment } from '../../services/attachments';
+import MarkdownEditor from '../reports/form/MarkdownEditor';
+import AttachmentField from '../reports/form/AttachmentField';
 
 const FEEDBACK_TYPES = [
     { 
@@ -63,6 +66,23 @@ export const FeedbackModal = ({ colab, onClose }) => {
 
     // Tags selecionadas
     const [selectedTags, setSelectedTags] = useState([]);
+
+    // Fotos e prints (enviados ao Storage na hora; só vão para o feedback ao registrar)
+    const [attachments, setAttachments] = useState([]);
+    const savedRef = useRef(false);
+    const attachmentsRef = useRef([]);
+    useEffect(() => { attachmentsRef.current = attachments; }, [attachments]);
+    const uploader = { uid: currentUser?.uid, name: currentUser?.name };
+
+    // Fechar sem registrar apaga do Storage as fotos que ficaram soltas
+    useEffect(() => () => {
+        if (!savedRef.current) attachmentsRef.current.forEach((a) => { void deleteAttachment(a); });
+    }, []);
+
+    const removeAttachment = (att) => {
+        setAttachments((prev) => prev.filter((a) => a !== att));
+        void deleteAttachment(att);
+    };
 
     useEffect(() => {
         const unsub = subscribeFeedbackTags((freshTags) => {
@@ -160,10 +180,12 @@ export const FeedbackModal = ({ colab, onClose }) => {
                 improvementCorrect: type === 'Ponto de Melhoria' ? improvementCorrect.trim() : '',
                 improvementDeadline: type === 'Ponto de Melhoria' ? improvementDeadline.trim() : '',
                 tags: selectedTags,
+                attachments,
                 comment: unifiedComment
             };
 
             await registerFeedback(colab.id, feedbackPayload, currentUser);
+            savedRef.current = true;
             showToast("Feedback registrado com sucesso!", "success");
             onClose();
         } catch (error) {
@@ -184,12 +206,7 @@ export const FeedbackModal = ({ colab, onClose }) => {
                             <MessageSquare className="w-5 h-5" />
                         </div>
                         <div>
-                            <div className="flex items-center gap-2">
-                                <h2 className="text-base font-bold text-white">Lançar Novo Feedback</h2>
-                                <span className="text-[10px] uppercase font-mono font-bold bg-white/20 text-white px-2 py-0.5 rounded-full border border-white/25">
-                                    v3.8.4
-                                </span>
-                            </div>
+                            <h2 className="text-base font-bold text-white">Lançar Novo Feedback</h2>
                             <p className="text-xs text-red-100 flex items-center gap-1.5 mt-0.5">
                                 <User className="w-3.5 h-3.5" /> Colaborador: <span className="font-bold text-white underline decoration-white/40">{colab.name}</span>
                             </p>
@@ -356,13 +373,12 @@ export const FeedbackModal = ({ colab, onClose }) => {
                                     <ThumbsUp className="w-4 h-4 text-emerald-600" />
                                     Motivo do Elogio <span className="text-red-500">*</span>
                                 </label>
-                                <textarea
-                                    required
-                                    rows="4"
+                                <MarkdownEditor
+                                    id="fb-praise"
+                                    rows={4}
                                     placeholder="Explique o motivo do reconhecimento, o comportamento destacado e o impacto positivo gerado para o cliente e para a equipe..."
                                     value={praiseReason}
-                                    onChange={e => setPraiseReason(e.target.value)}
-                                    className="w-full p-3 bg-emerald-50/30 border border-emerald-200 rounded-xl focus:bg-surface focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 outline-none text-sm leading-relaxed"
+                                    onChange={setPraiseReason}
                                 />
                             </div>
                         )}
@@ -374,13 +390,12 @@ export const FeedbackModal = ({ colab, onClose }) => {
                                     <HelpCircle className="w-4 h-4 text-blue-600" />
                                     Orientação Passada ao Colaborador <span className="text-red-500">*</span>
                                 </label>
-                                <textarea
-                                    required
-                                    rows="4"
+                                <MarkdownEditor
+                                    id="fb-guidance"
+                                    rows={4}
                                     placeholder="Descreva detalhadamente a orientação repassada, fluxos a serem seguidos e diretrizes para os atendimentos futuros..."
                                     value={guidanceText}
-                                    onChange={e => setGuidanceText(e.target.value)}
-                                    className="w-full p-3 bg-blue-50/30 border border-blue-200 rounded-xl focus:bg-surface focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none text-sm leading-relaxed"
+                                    onChange={setGuidanceText}
                                 />
                             </div>
                         )}
@@ -394,14 +409,13 @@ export const FeedbackModal = ({ colab, onClose }) => {
                                         <AlertTriangle className="w-4 h-4 text-amber-600" />
                                         Qual foi o erro / oportunidade identificada? <span className="text-red-500">*</span>
                                     </label>
-                                    <textarea
-                                        required
-                                        rows="3"
-                                        placeholder="Descreva a falha, desvio de padrão ou ponto fraco observado no atendimento ou processo..."
-                                        value={improvementError}
-                                        onChange={e => setImprovementError(e.target.value)}
-                                        className="w-full p-3 bg-amber-50/30 border border-amber-200 rounded-xl focus:bg-surface focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 outline-none text-sm leading-relaxed"
-                                    />
+                                    <MarkdownEditor
+                                    id="fb-error"
+                                    rows={3}
+                                    placeholder="Descreva a falha, desvio de padrão ou ponto fraco observado no atendimento ou processo..."
+                                    value={improvementError}
+                                    onChange={setImprovementError}
+                                />
                                 </div>
 
                                 {/* Campo 2: Conduta correta */}
@@ -410,14 +424,13 @@ export const FeedbackModal = ({ colab, onClose }) => {
                                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                                         Qual seria a forma correta de proceder? <span className="text-red-500">*</span>
                                     </label>
-                                    <textarea
-                                        required
-                                        rows="3"
-                                        placeholder="Explique o padrão oficial, como o colaborador deve agir em situações semelhantes e a conduta esperada..."
-                                        value={improvementCorrect}
-                                        onChange={e => setImprovementCorrect(e.target.value)}
-                                        className="w-full p-3 bg-subtle border border-strong rounded-xl focus:bg-surface focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 outline-none text-sm leading-relaxed"
-                                    />
+                                    <MarkdownEditor
+                                    id="fb-correct"
+                                    rows={3}
+                                    placeholder="Explique o padrão oficial, como o colaborador deve agir em situações semelhantes e a conduta esperada..."
+                                    value={improvementCorrect}
+                                    onChange={setImprovementCorrect}
+                                />
                                 </div>
 
                                 {/* Campo 3: Prazo para aplicação da solução (texto simples) */}
@@ -437,6 +450,24 @@ export const FeedbackModal = ({ colab, onClose }) => {
                                 </div>
                             </div>
                         )}
+                    </div>
+
+                    {/* FOTOS E PRINTS */}
+                    <div>
+                        <div className="flex items-center justify-between mb-2">
+                            <label className="text-xs font-bold text-primary-hub uppercase tracking-wider flex items-center gap-1.5">
+                                <ImagePlus className="w-3.5 h-3.5 text-red-600" />
+                                Fotos e Prints
+                            </label>
+                            <span className="text-[11px] text-muted-hub">Opcional, o colaborador também vê</span>
+                        </div>
+                        <AttachmentField
+                            attachments={attachments}
+                            onAdd={(att) => setAttachments((prev) => [...prev, att])}
+                            onRemove={removeAttachment}
+                            uploader={uploader}
+                            disabled={loading}
+                        />
                     </div>
 
                     {/* 5. TAGS DO FEEDBACK */}

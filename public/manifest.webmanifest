@@ -1,0 +1,31 @@
+{
+  "name": "Hubdesk · Central de Operações",
+  "short_name": "Hubdesk",
+  "description": "Painel de suporte técnico: KPIs, escalas, avaliações e comunicação da equipe.",
+  "id": "/",
+  "start_url": "/home?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "lang": "pt-BR",
+  "background_color": "#0d0f15",
+  "theme_color": "#e4002b",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

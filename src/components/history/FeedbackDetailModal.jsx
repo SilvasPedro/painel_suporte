@@ -5,7 +5,8 @@ import {
     Tag, CheckCheck, Hash, Monitor, Phone, MessageCircle, 
     Building2, Compass, ShieldAlert, Sparkles, AlertOctagon
 } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
+import SafeMarkdown from '../reports/SafeMarkdown';
+import AttachmentGallery from '../reports/attachments/AttachmentGallery';
 import { resolveUserName } from '../../utils/userResolvers';
 import { BorderBeam } from '../magicui';
 
@@ -234,9 +235,7 @@ export default function FeedbackDetailModal({
                             </div>
 
                             <div className="bg-emerald-500/5 p-4 rounded-xl border border-emerald-500/20 text-sm text-primary-hub leading-relaxed font-medium">
-                                <ReactMarkdown>
-                                    {feedback.praiseReason || feedback.comment || '*Sem descrição fornecida.*'}
-                                </ReactMarkdown>
+                                <SafeMarkdown content={feedback.praiseReason || feedback.comment || '*Sem descrição fornecida.*'} />
                             </div>
                         </div>
                     )}
@@ -252,9 +251,7 @@ export default function FeedbackDetailModal({
                             </div>
 
                             <div className="bg-blue-500/5 p-4 rounded-xl border border-blue-500/20 text-sm text-primary-hub leading-relaxed font-medium">
-                                <ReactMarkdown>
-                                    {feedback.guidanceText || feedback.comment || '*Sem descrição fornecida.*'}
-                                </ReactMarkdown>
+                                <SafeMarkdown content={feedback.guidanceText || feedback.comment || '*Sem descrição fornecida.*'} />
                             </div>
                         </div>
                     )}
@@ -271,9 +268,7 @@ export default function FeedbackDetailModal({
                                     <span>Qual foi o erro / oportunidade identificada?</span>
                                 </div>
                                 <div className="bg-amber-500/5 p-4 rounded-xl border border-amber-500/20 text-sm text-primary-hub leading-relaxed font-medium">
-                                    <ReactMarkdown>
-                                        {feedback.improvementError || feedback.comment || '*Sem descrição informada.*'}
-                                    </ReactMarkdown>
+                                    <SafeMarkdown content={feedback.improvementError || feedback.comment || '*Sem descrição informada.*'} />
                                 </div>
                             </div>
 
@@ -287,9 +282,7 @@ export default function FeedbackDetailModal({
                                         <span>Conduta e Forma Correta de Proceder</span>
                                     </div>
                                     <div className="bg-emerald-500/5 p-4 rounded-xl border border-emerald-500/20 text-sm text-primary-hub leading-relaxed font-medium">
-                                        <ReactMarkdown>
-                                            {feedback.improvementCorrect}
-                                        </ReactMarkdown>
+                                        <SafeMarkdown content={feedback.improvementCorrect} />
                                     </div>
                                 </div>
                             )}
@@ -324,10 +317,15 @@ export default function FeedbackDetailModal({
                             </span>
 
                             <div className="bg-subtle p-4 sm:p-5 rounded-xl border border-subtle text-sm text-primary-hub leading-relaxed prose prose-sm dark:prose-invert max-w-none">
-                                <ReactMarkdown>
-                                    {feedback.comment}
-                                </ReactMarkdown>
+                                <SafeMarkdown content={feedback.comment} />
                             </div>
+                        </div>
+                    )}
+
+                    {/* Fotos e prints anexados ao feedback */}
+                    {Array.isArray(feedback.attachments) && feedback.attachments.length > 0 && (
+                        <div className="bg-surface rounded-2xl p-5 border border-subtle shadow-2xs">
+                            <AttachmentGallery attachments={feedback.attachments} title="Fotos e Prints" />
                         </div>
                     )}
 

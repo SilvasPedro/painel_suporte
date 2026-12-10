@@ -108,7 +108,7 @@ const formatFirstAndLastName = (fullName) => {
 export const DayOffSchedule = ({ readOnly = false }) => {
     const { showToast } = useNotification();
     const [currentDate, setCurrentDate] = useState(new Date());
-    const [viewMode, setViewMode] = useState('calendar'); // 'calendar' | 'cards'
+    const [viewMode, setViewMode] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 768 ? 'cards' : 'calendar')); // 'calendar' | 'cards' (no celular começa em cartões)
     const [sidebarOpen, setSidebarOpen] = useState(false); // lista de colaboradores recolhida por padrão
     const [cardsGroupBy, setCardsGroupBy] = useState('days'); // 'days' | 'collaborators'
     
@@ -429,7 +429,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
     <Coffee className="w-3.5 h-3.5" />
     <span>Escalas &amp; Folgas</span>
 </div>
-<div className="flex items-center gap-2">
+<div className="flex flex-wrap items-center gap-2">
                             <h1 className="font-brand text-2xl sm:text-3xl font-bold text-primary-hub tracking-tight">
                                 Escala de Folgas
                             </h1>

@@ -6,6 +6,7 @@ import { resolveUserName } from '../utils/userResolvers';
 import { ACCESS_LEVEL_IDS, DEFAULT_ACCESS_LEVEL } from './rbac';
 import { buildNotification, addNotificationToBatch, dispatchTeamWebhook } from './notificationEvents';
 import { sendDiscordDms } from './discordDm';
+import { pickCommentAttachments } from '../utils/reportTimeline';
 
 // Instância para criar a conta sem deslogar o Admin
 const adminApp = initializeApp(firebaseConfig, "AdminWorker");
@@ -77,6 +78,7 @@ export const registerFeedback = async (collaboratorId, feedbackData, loggedUser 
     improvementDeadline: feedbackData.improvementDeadline || "",
     tags: Array.isArray(feedbackData.tags) ? feedbackData.tags : [],
     comment: feedbackData.comment || "",
+    attachments: pickCommentAttachments(feedbackData.attachments),
     createdBy: authorName, // Nome legível do usuário (ex: "Pedro Silva")
     createdByName: authorName,
     createdByEmail: authorEmail,

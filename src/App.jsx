@@ -6,6 +6,7 @@ import { NotificationProvider } from './context/NotificationContext';
 import { ThemeProvider } from './context/ThemeContext';
 import FloatingHub from './components/floating/FloatingHub';
 import ScheduleChat from './components/floating/ScheduleChat';
+import InstallPrompt from './components/InstallPrompt';
 import ChristmasTheme from './components/christmas/ChristmasTheme';
 
 // Importação das páginas
@@ -157,6 +158,7 @@ function App() {
                                 </ErrorBoundary>
                                 <FloatingHub />
                                 <ScheduleChat />
+                                <InstallPrompt />
                                 <ChristmasTheme />
                             </BrowserRouter>
                         </PermissionsProvider>

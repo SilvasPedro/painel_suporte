@@ -28,6 +28,47 @@ import { Button, Input, Badge } from '../components/ui';
 import { BorderBeam } from '../components/magicui';
 import { cn } from '../utils/cn';
 import ChristmasToggle from '../components/christmas/ChristmasToggle';
+import { ClaudeLogo } from '../components/floating/ClaudeBadge';
+
+/** Estrela de quatro pontas do Gemini, em SVG (degradê azul-roxo da marca). */
+function GeminiLogo({ className = 'w-5 h-5' }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="gemini-grad" x1="4" y1="20" x2="20" y2="4" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#4285F4" />
+          <stop offset="0.55" stopColor="#9B72CB" />
+          <stop offset="1" stopColor="#D96570" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#gemini-grad)" d="M12 0C12.6 6.6 17.4 11.4 24 12C17.4 12.6 12.6 17.4 12 24C11.4 17.4 6.6 12.6 0 12C6.6 11.4 11.4 6.6 12 0Z" />
+    </svg>
+  );
+}
+
+// Leve relevo: realce fino no topo e sombra projetada embaixo
+const EMBOSS_LOGO = { filter: 'drop-shadow(0 -1px 0 rgba(255,255,255,0.28)) drop-shadow(0 2px 1px rgba(0,0,0,0.75)) drop-shadow(0 6px 10px rgba(0,0,0,0.55))' };
+const EMBOSS_SEAL = { filter: 'drop-shadow(0 -1px 0 rgba(255,255,255,0.22)) drop-shadow(0 3px 2px rgba(0,0,0,0.6)) drop-shadow(0 10px 14px rgba(0,0,0,0.55))' };
+
+/** Marcas da tela de entrada: ETECC e selo ISO 9001 lado a lado, e abaixo as IAs usadas no sistema. */
+function LoginBrands() {
+  return (
+    <div className="mt-6 pt-5 border-t border-white/10 space-y-5" aria-label="Marcas e tecnologias">
+      <div className="flex items-center justify-center gap-6 sm:gap-8">
+        <img src="/LOGO ETECC TELECOM BRANCO.svg" alt="ETECC Telecom" style={EMBOSS_LOGO} className="h-8 w-auto" />
+        <img src="/logos/iso9001.png" alt="ISO 9001, qualidade certificada desde 2025" style={EMBOSS_SEAL} className="h-16 w-16 object-contain" loading="lazy" />
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-zinc-400">
+        <span className="inline-flex items-center gap-1.5" title="Formatação de textos com Claude, da Anthropic">
+          <span>Powered by</span> <ClaudeLogo className="w-4 h-4" /> <strong className="font-semibold text-zinc-200">Claude</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5" title="Gemini, do Google">
+          <span>Powered by</span> <GeminiLogo className="w-4 h-4" /> <strong className="font-semibold text-zinc-200">Gemini</strong>
+        </span>
+      </div>
+    </div>
+  );
+}
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -88,7 +129,7 @@ const Login = () => {
         <div className="xmas-cap" aria-hidden="true" />
         
         {/* Painel Esquerdo: Vitrine Executiva & Métricas da Operação */}
-        <div className="lg:w-7/12 p-6 sm:p-8 lg:p-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10 bg-gradient-to-br from-black/40 via-zinc-950/20 to-black/30 relative">
+        <div className="hidden lg:flex lg:w-7/12 p-6 sm:p-8 lg:p-12 flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10 bg-gradient-to-br from-black/40 via-zinc-950/20 to-black/30 relative">
           <div>
             {/* Topo: Logo & Versão Ativa */}
             <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
@@ -213,6 +254,19 @@ const Login = () => {
           
           <div className="max-w-md w-full mx-auto relative z-10">
             
+            {/* Logo do HubDesk no topo do formulário (só no celular; no desktop ela fica no painel ao lado) */}
+            <div className="lg:hidden flex items-center justify-center gap-3 mb-6">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500/20 via-zinc-900 to-zinc-950 border border-rose-500/30 flex items-center justify-center shrink-0 p-2 shadow-lg shadow-rose-950/40">
+                <img src={logo} alt="HubDesk" className="w-full h-full object-contain" />
+              </div>
+              <div>
+                <span className="font-brand text-2xl font-black tracking-tight text-white flex items-center select-none">
+                  HUB<span className="text-rose-500 ml-0.5">DESK</span>
+                </span>
+                <p className="text-[10px] uppercase font-bold tracking-widest text-zinc-500 -mt-0.5">Central de Operações</p>
+              </div>
+            </div>
+
             <div className="mb-6 sm:mb-8 text-left">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-[10px] font-bold text-rose-400 tracking-wider uppercase mb-3">
                 <Lock className="w-3 h-3 text-rose-400" />
@@ -299,6 +353,8 @@ const Login = () => {
               </p>
             </div>
 
+            <LoginBrands />
+
           </div>
         </div>
 
@@ -310,10 +366,12 @@ const Login = () => {
       </div>
 
       {/* Modal Completo de Changelog */}
-      <VersionChangelogModal
-        isOpen={isChangelogModalOpen}
-        onClose={() => setIsChangelogModalOpen(false)}
-      />
+      {isChangelogModalOpen && (
+        <VersionChangelogModal
+          isOpen={isChangelogModalOpen}
+          onClose={() => setIsChangelogModalOpen(false)}
+        />
+      )}
     </div>
   );
 };

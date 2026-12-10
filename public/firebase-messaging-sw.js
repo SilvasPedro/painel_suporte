@@ -64,3 +64,52 @@ self.addEventListener('notificationclick', (event) => {
         })
     );
 });
+
+// ==========================================================================
+// PWA (v5.0.0): instalação no celular, arquivos estáticos em cache e página offline.
+// Nunca guarda dados: API, Firestore e Storage sempre vão direto para a rede.
+// ==========================================================================
+const PWA_CACHE = 'hubdesk-pwa-v5.0.0';
+const PRECACHE = ['/offline.html', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
+const STATIC_PATH = /^\/(assets|fonts|icons|logos)\/|\.(?:svg|png|woff2?|otf)$/i;
+
+self.addEventListener('install', (event) => {
+    event.waitUntil(caches.open(PWA_CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(
+        caches.keys()
+            .then((keys) => Promise.all(keys.filter((k) => k.startsWith('hubdesk-pwa-') && k !== PWA_CACHE).map((k) => caches.delete(k))))
+            .then(() => self.clients.claim())
+    );
+});
+
+self.addEventListener('fetch', (event) => {
+    const { request } = event;
+    if (request.method !== 'GET') return;
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin) return;
+    if (url.pathname.startsWith('/api/')) return;
+    // Em desenvolvimento (localhost) o navegador sempre busca na rede
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return;
+
+    // Telas: rede primeiro; sem internet, mostra a página offline
+    if (request.mode === 'navigate') {
+        event.respondWith(fetch(request).catch(() => caches.match('/offline.html')));
+        return;
+    }
+
+    // Arquivos estáticos: responde do cache e atualiza em segundo plano
+    if (STATIC_PATH.test(url.pathname)) {
+        event.respondWith(
+            caches.open(PWA_CACHE).then((cache) => cache.match(request).then((cached) => {
+                const fresh = fetch(request).then((response) => {
+                    if (response && response.ok) cache.put(request, response.clone());
+                    return response;
+                }).catch(() => cached);
+                return cached || fresh;
+            }))
+        );
+    }
+});

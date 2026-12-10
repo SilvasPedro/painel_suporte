@@ -1,13 +1,57 @@
-import { HelpCircle, Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange } from 'lucide-react';
+import { HelpCircle, Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange, Smartphone, Download, Palette as PaletteIcon, Image as ImageIcon } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v4.41.0';
+export const CURRENT_VERSION = 'v5.0.0';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v4.41.0',
+    version: 'v5.0.0',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v5.0.0: o Hubdesk vira aplicativo instalável (PWA), com telas ajustadas para o celular, escala 5x2 em rodízio de 3 semanas, novo visual e feedback com fotos e Markdown.',
+    items: [
+      {
+        icon: Download,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Instale o Hubdesk no celular (PWA)',
+        category: 'Aplicativo',
+        description: 'Agora dá para instalar o Hubdesk na tela inicial do celular e abri-lo em tela cheia, como um aplicativo. No Android aparece o botão "Instalar"; no iPhone, use Compartilhar > Adicionar à Tela de Início. Sem internet, o app mostra uma tela de aviso em vez de erro.'
+      },
+      {
+        icon: Smartphone,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Telas ajustadas para o celular',
+        category: 'Interface',
+        description: 'Revisão de todas as telas em tamanho de celular: sem rolagem lateral, campos que não dão zoom ao digitar, botões fáceis de tocar e Escala de Folgas abrindo em cartões. A tela de login no celular mostra só o acesso, com a logo do Hubdesk.'
+      },
+      {
+        icon: CalendarRange,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Escala 5x2 em rodízio de 3 semanas',
+        category: 'Escalas',
+        description: 'A escala 5x2 de 16/12 em diante é importada por CSV com a Semana 1, 2 e 3 repetidas. A Escala de Folgas antiga vale até 15/12, e o botão de dúvidas virou um botão flutuante ao lado de Ramais e Atlas Bot.'
+      },
+      {
+        icon: PaletteIcon,
+        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        title: 'Novo visual da marca',
+        category: 'Interface',
+        description: 'Fontes New Science, vermelho #E4002B e off-white do Design System do Suporte Interno, além das logos da ETECC, ISO 9001, Claude e Gemini na tela de entrada.'
+      },
+      {
+        icon: ImageIcon,
+        iconColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+        title: 'Feedback com fotos, Markdown e IA',
+        category: 'Feedbacks',
+        description: 'O lançamento de feedback aceita fotos e prints, escrita em Markdown e o botão "Formatar com IA". O colaborador vê o texto formatado e as imagens no Meu Histórico.'
+      }
+    ]
+  },
+  {
+    version: 'v4.41.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v4.41.0: consulte a sua escala 5x2, veja a próxima folga na nova escala a partir de 16/12 e tire dúvidas no chat do botão "?".',
     items: [
       {

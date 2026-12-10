@@ -11,7 +11,7 @@ import {
 import { resolveAuthorPhoto } from '../../utils/reportTimeline';
 import {
     SCHEDULE_CHAT_COLLECTION, SCHEDULE_CHAT_OPEN_EVENT, SCHEDULE_CHAT_SEEN_EVENT, SCHEDULE_CHAT_MAX_LENGTH,
-    buildChatMessage, sortChatMessages, previewText, formatChatTime, loadChatSeen, saveChatSeen
+    openScheduleChat, countUnreadChat, buildChatMessage, sortChatMessages, previewText, formatChatTime, loadChatSeen, saveChatSeen
 } from '../../utils/scheduleChat';
 import CommentMarkdown from '../reports/detail/CommentMarkdown';
 import AttachmentGallery from '../reports/attachments/AttachmentGallery';
@@ -139,6 +139,7 @@ function MessageItem({ message, mine, photo, canDelete, canReply, onReply, onDel
 export default function ScheduleChat() {
     const { currentUser } = useAuth();
     const [open, setOpen] = useState(false);
+    const [seen, setSeen] = useState(loadChatSeen); // última mensagem vista (zera a bolinha do botão flutuante)
     const [messages, setMessages] = useState([]);
     const [collaborators, setCollaborators] = useState([]);
     const [loadError, setLoadError] = useState('');
@@ -204,6 +205,12 @@ export default function ScheduleChat() {
         const onOpen = () => setOpen(true);
         window.addEventListener(SCHEDULE_CHAT_OPEN_EVENT, onOpen);
         return () => window.removeEventListener(SCHEDULE_CHAT_OPEN_EVENT, onOpen);
+    }, []);
+
+    useEffect(() => {
+        const onSeen = () => setSeen(loadChatSeen());
+        window.addEventListener(SCHEDULE_CHAT_SEEN_EVENT, onSeen);
+        return () => window.removeEventListener(SCHEDULE_CHAT_SEEN_EVENT, onSeen);
     }, []);
 
     useEffect(() => {
@@ -337,6 +344,7 @@ export default function ScheduleChat() {
 
     if (!active) return null;
 
+    const unread = countUnreadChat(messages, seen, myId);
     const full = attachments.length + uploads >= ATTACHMENT_LIMITS.maxFiles;
 
     // Ampliado: ocupa a maior área livre; senão usa o tamanho arrastado (sempre limitado à tela)
@@ -346,7 +354,27 @@ export default function ScheduleChat() {
             ? { width: `min(${Math.round(size.w)}px, calc(100vw - 2rem))`, height: `min(${Math.round(size.h)}px, calc(100dvh - 7rem))` }
             : undefined;
 
+    const launcher = !open && (
+        <button
+            type="button"
+            data-no-gloss
+            onClick={openScheduleChat}
+            aria-label={unread > 0 ? `Tirar dúvidas sobre a escala 5x2 (${unread} mensagem(ns) nova(s))` : 'Tirar dúvidas sobre a escala 5x2'}
+            title="Dúvidas sobre a escala 5x2"
+            className="fixed bottom-7 right-21 sm:right-23 z-50 w-12 h-12 rounded-full flex items-center justify-center text-white bg-linear-to-br from-emerald-400 to-emerald-600 border border-emerald-300/60 shadow-lg shadow-emerald-600/30 opacity-50 hover:opacity-100 focus-visible:opacity-100 hover:shadow-emerald-500/50 hover:scale-105 active:scale-95 transition-[opacity,box-shadow,transform] duration-200 cursor-pointer"
+        >
+            <HelpCircle className="w-6 h-6" aria-hidden="true" />
+            {unread > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center border-2 border-surface">
+                    {unread > 9 ? '9+' : unread}
+                </span>
+            )}
+        </button>
+    );
+
     return (
+        <>
+        {launcher}
         <section
             ref={boxRef}
             aria-label="Chat de dúvidas da Escala 5x2"
@@ -506,5 +534,6 @@ export default function ScheduleChat() {
                 </div>
             )}
         </section>
+        </>
     );
 }
