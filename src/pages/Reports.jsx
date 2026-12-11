@@ -16,7 +16,6 @@ import { useAuth } from '../context/AuthContext';
 import { usePermissions } from '../context/PermissionsContext';
 import { resolveUserName } from '../utils/userResolvers';
 import TicketDrawer from '../components/reports/TicketDrawer';
-import MassiveOutageBanner from '../components/reports/MassiveOutageBanner';
 import NewRequestModal from '../components/reports/NewRequestModal';
 import ReportDetailModal from '../components/reports/ReportDetailModal';
 import SafeMarkdown from '../components/reports/SafeMarkdown';
@@ -1536,13 +1535,6 @@ ${report.description || 'Sem descrição'}`;
             {/* CONTAINER DEDICADO AO HISTÓRICO DE TICKETS (FOCO TOTAL NA VISUALIZAÇÃO)     */}
             {/* ========================================================================= */}
             <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
-
-            {/* BANNER DE DETECÇÃO DE FALHAS MASSIVAS POR REGIÃO (ISP ENTERPRISE) */}
-            <MassiveOutageBanner 
-                reports={reports} 
-                onFilterByRegion={setRegionFilter} 
-                activeRegionFilter={regionFilter} 
-            />
 
             {/* ========================================== */}
             {/* CONTEÚDO PRINCIPAL (BASEADO NO VIEW MODE)  */}
