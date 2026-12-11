@@ -47,6 +47,14 @@ import {
 
 const TABLE_PAGE_SIZE = 50;
 
+const ShowMoreButton = ({ remaining, onClick, className = '' }) => (
+    <div className={`flex justify-center p-2.5 ${className}`}>
+        <button type="button" onClick={onClick} className="px-4 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-bold text-gray-700 hover:bg-gray-50 cursor-pointer">
+            Mostrar mais ({remaining} restantes)
+        </button>
+    </div>
+);
+
 const getDisplayTitle = (r) => {
     if (r.title && r.title.trim()) return r.title;
     if (r.description) return `[Sem título] ${r.description.substring(0, 45)}...`;
@@ -126,7 +134,7 @@ const getPriorityBadge = (priority) => {
         case 'Alta': 
             return (
                 <span className="text-[11px] font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-md border border-red-200 inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-600"></span>
                     Alta
                 </span>
             );
@@ -1683,11 +1691,11 @@ ${report.description || 'Sem descrição'}`;
                                                     Nenhum chamado nesta fase
                                                 </div>
                                             ) : (
-                                                colReports.map(report => (
-                                                    <div 
+                                                colReports.slice(0, visibleCount).map(report => (
+                                                    <div
                                                         key={report.id}
                                                         onClick={() => handleOpenViewModal(report)}
-                                                        className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs hover:shadow-md hover:border-gray-300 transition-all cursor-pointer space-y-2.5"
+                                                        className="cv-auto bg-white p-4 rounded-xl border border-gray-200 shadow-2xs hover:shadow-md hover:border-gray-300 transition-all cursor-pointer space-y-2.5"
                                                     >
                                                         <div className="flex items-start justify-between gap-1.5 flex-wrap">
                                                             {getTypeBadge(report.category || report.type)}
@@ -1737,6 +1745,9 @@ ${report.description || 'Sem descrição'}`;
                                                     </div>
                                                 ))
                                             )}
+                                            {colReports.length > visibleCount && (
+                                                <ShowMoreButton remaining={colReports.length - visibleCount} onClick={() => setVisibleCount(n => n + TABLE_PAGE_SIZE)} />
+                                            )}
                                         </div>
                                     </div>
                                 );
@@ -1749,10 +1760,10 @@ ${report.description || 'Sem descrição'}`;
                     {/* -------------------------------------- */}
                     {viewMode === 'cards' && (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 flex-1 min-h-0 overflow-y-auto pr-1">
-                            {filteredReports.map((report) => (
-                                <div 
+                            {visibleRows.map((report) => (
+                                <div
                                     key={report.id}
-                                    className="bg-white rounded-xl border border-gray-200 p-5 shadow-2xs hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between space-y-4"
+                                    className="cv-auto bg-white rounded-xl border border-gray-200 p-5 shadow-2xs hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between space-y-4"
                                 >
                                     <div className="space-y-3">
                                         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1820,6 +1831,9 @@ ${report.description || 'Sem descrição'}`;
                                     </div>
                                 </div>
                             ))}
+                            {filteredReports.length > visibleRows.length && (
+                                <ShowMoreButton className="col-span-full" remaining={filteredReports.length - visibleRows.length} onClick={() => setVisibleCount(n => n + TABLE_PAGE_SIZE)} />
+                            )}
                         </div>
                     )}
 
@@ -1829,11 +1843,11 @@ ${report.description || 'Sem descrição'}`;
                     {viewMode === 'compact' && (
                         <div className="bg-white rounded-xl border border-gray-200 shadow-2xs overflow-hidden flex-1 min-h-0 flex flex-col">
                             <div className="divide-y divide-gray-200 overflow-y-auto flex-1">
-                                {filteredReports.map((report) => (
-                                    <div 
+                                {visibleRows.map((report) => (
+                                    <div
                                         key={report.id}
                                         onClick={() => handleOpenViewModal(report)}
-                                        className="p-3 hover:bg-gray-50 transition-colors flex items-center justify-between gap-4 cursor-pointer text-xs"
+                                        className="cv-auto p-3 hover:bg-gray-50 transition-colors flex items-center justify-between gap-4 cursor-pointer text-xs"
                                     >
                                         <div className="flex items-center gap-3 min-w-0 flex-1">
                                             <span className="font-mono text-gray-400 font-bold w-16 shrink-0">
@@ -1882,6 +1896,9 @@ ${report.description || 'Sem descrição'}`;
                                         </div>
                                     </div>
                                 ))}
+                                {filteredReports.length > visibleRows.length && (
+                                    <ShowMoreButton remaining={filteredReports.length - visibleRows.length} onClick={() => setVisibleCount(n => n + TABLE_PAGE_SIZE)} />
+                                )}
                             </div>
                         </div>
                     )}

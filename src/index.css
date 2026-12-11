@@ -152,77 +152,53 @@ table th {
 }
 
 /* ========================================================================== */
-/* MOVIMENTO ESTILO iOS: curvas, entradas, toque e transições de página        */
-/* Regras: só anima transform e opacity (compositor/GPU), nunca layout;        */
-/* a mola (linear()) vai só no movimento, nunca na opacidade (evita flicker);  */
-/* tudo respeita prefers-reduced-motion.                                       */
+/* MOVIMENTO LEVE ESTILO iOS (v5.0.3)                                          */
+/* Só opacity/transform, durações curtas e sem mola: o objetivo é parecer      */
+/* fluido sem pesar em GPUs integradas. `html[data-perf="lite"]` (ativado      */
+/* automaticamente quando o aparelho não acompanha) desliga tudo isso.         */
 /* ========================================================================== */
 :root {
-  /* Curva das sheets do iOS: arranque rápido e parada suave */
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-ios-out: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Mola com leve overshoot (~4%), gerada com linear(); navegadores sem suporte usam a curva iOS */
-  --ease-spring: var(--ease-ios);
-}
-@supports (transition-timing-function: linear(0, 1)) {
-  :root {
-    --ease-spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.092 24.3%, 1.09, 1.07 30%, 1.03 36%, 1.005 42%, 0.994 50%, 0.997 62%, 1.001 76%, 1);
-  }
 }
 
 html { -webkit-tap-highlight-color: transparent; }
 body { overscroll-behavior-y: contain; }
 
 @layer base {
-  /* Toque sem atraso de duplo-toque e feedback de pressão com mola ao soltar */
   button, [role="button"], summary, a[href], select, label[for], input[type="checkbox"], input[type="radio"] {
     touch-action: manipulation;
   }
-  button, [role="button"] {
-    transition: scale 0.45s var(--ease-spring);
-  }
-  button:active:not(:disabled), [role="button"]:active {
-    scale: 0.97;
-    transition-duration: 0.1s;
-    transition-timing-function: ease-out;
-  }
+  /* Pressão instantânea, sem transição (barata: não cria camada nem anima) */
+  button:active:not(:disabled), [role="button"]:active { scale: 0.98; }
 }
 
 @layer components {
-  /* Entradas (animate-in): opacidade e movimento em animações separadas */
+  /* Entradas (animate-in): fade curto; zoom/slide só em janelas e painéis, também curtos */
   .animate-in {
     --ios-o: 1; --ios-x: 0px; --ios-y: 0px; --ios-s: 1;
-    animation-name: ios-fade;
-    animation-duration: var(--tw-duration, 300ms);
-    animation-timing-function: var(--ease-ios-out);
-    animation-fill-mode: both;
+    animation: ios-fade 160ms ease-out both;
   }
   .animate-in.zoom-in-95,
   .animate-in[class*="slide-in-from"] {
-    animation-name: ios-fade, ios-move;
-    animation-duration: var(--tw-duration, 300ms), calc(var(--tw-duration, 300ms) * 1.6);
-    animation-timing-function: var(--ease-ios-out), var(--ease-spring);
+    animation: ios-fade 160ms ease-out both, ios-move 220ms var(--ease-ios-out) both;
+  }
+  .animate-in.slide-in-from-left,
+  .animate-in.slide-in-from-right-full {
+    animation: ios-fade 160ms ease-out both, ios-move 280ms var(--ease-ios) both;
   }
   .fade-in { --ios-o: 0; }
   .fade-in-50 { --ios-o: 0.5; }
-  .zoom-in-95 { --ios-s: 0.95; }
+  .zoom-in-95 { --ios-s: 0.97; }
   .slide-in-from-top-1 { --ios-y: -4px; }
   .slide-in-from-top-2 { --ios-y: -8px; }
-  .slide-in-from-top-4 { --ios-y: -16px; }
-  .slide-in-from-bottom-4 { --ios-y: 16px; }
-  /* Deslocamentos de largura inteira usam a curva iOS (sem overshoot, para não passar da borda) */
+  .slide-in-from-top-4 { --ios-y: -12px; }
+  .slide-in-from-bottom-4 { --ios-y: 12px; }
   .slide-in-from-left { --ios-x: -100%; }
   .slide-in-from-right-full { --ios-x: 100%; }
-  .animate-in.slide-in-from-left,
-  .animate-in.slide-in-from-right-full {
-    animation-timing-function: var(--ease-ios-out), var(--ease-ios);
-    animation-duration: var(--tw-duration, 300ms), 420ms;
-  }
 
-  /* Troca de página: fade curto + subida de 8px */
-  .page-enter {
-    animation: ios-page-in 360ms var(--ease-ios-out) both;
-  }
+  /* Troca de página: só opacidade (a página inteira não vira camada em movimento) */
+  .page-enter { --ios-o: 0; animation: ios-fade 140ms ease-out both; }
 }
 
 @keyframes ios-fade { from { opacity: var(--ios-o, 0); } to { opacity: 1; } }
@@ -230,16 +206,26 @@ body { overscroll-behavior-y: contain; }
   from { transform: translate3d(var(--ios-x, 0px), var(--ios-y, 0px), 0) scale(var(--ios-s, 1)); }
   to { transform: none; }
 }
-@keyframes ios-page-in {
-  from { opacity: 0; transform: translate3d(0, 8px, 0); }
-  to { opacity: 1; transform: none; }
-}
+
+/* Itens fora da tela não são pintados nem medidos (listas longas de cartões e linhas) */
+.cv-auto { content-visibility: auto; contain-intrinsic-size: auto 160px; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-in, .page-enter { animation: none !important; }
-  button, [role="button"] { transition: none; }
   button:active:not(:disabled), [role="button"]:active { scale: 1; }
 }
+
+/* Modo leve (automático em aparelhos que não acompanham o monitor): sem animações nem transições */
+html[data-perf="lite"] *,
+html[data-perf="lite"] *::before,
+html[data-perf="lite"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+html[data-perf="lite"] .animate-spin { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
+html[data-perf="lite"] canvas[data-christmas-snow] { display: none; }
+html[data-perf="lite"] button:active:not(:disabled) { scale: 1; }
 
 /* DESEMPENHO: desfoque de fundo (backdrop-filter) em camadas que cobrem a tela toda ou em cabeçalhos
    de tabela com rolagem obriga o navegador a refazer o blur a cada frame (rolagem, neve, animações).

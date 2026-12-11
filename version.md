@@ -4,6 +4,16 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v5.0.3] - 2026-12-11
+
+### ⚡ Desempenho (Performance)
+- **Movimento simplificado** (`index.css`): removida a mola `linear()` e o transform da troca de página (a v5.0.2 pesava em GPU integrada). `animate-in` virou fade de 160ms; zoom/slide só em janelas e painéis (220-280ms); `page-enter` só opacidade (140ms); pressão do botão sem transição (`scale: 0.98` no `:active`). `Modal.jsx` volta a tween curto.
+- **Modo leve** (`utils/perfMonitor.js`, `main.jsx`, `index.css`): mede frames durante rolagem/cliques (após 8s de aquecimento); 3 janelas ruins (<~36fps) ligam `html[data-perf="lite"]`, que zera animações/transições e esconde a neve. Preferência em `localStorage` (`hubdesk_perf`); override por URL `?perf=lite|full|auto`. Teste em `perfMonitor.test.js`.
+- **Neve** (`ChristmasTheme.jsx`): canvas em meia resolução (1/4 dos pixels), flocos em 4 traçados por faixa de alpha, qualidade adaptativa (menos flocos e depois desligada se o frame médio passa de 24ms) e desligada no modo leve.
+- **Tarefas & Relatórios** (`Reports.jsx`): Quadro, Cartões e Lista compacta paginados (`visibleCount` + "Mostrar mais"), classe `cv-auto` (`content-visibility`) nos itens e `animate-pulse` infinito removido do selo de prioridade Alta (mantinha a GPU ocupada em repouso).
+
+---
+
 ## [v5.0.2] - 2026-12-11
 
 ### ✨ Interface (Motion estilo iOS)

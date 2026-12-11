@@ -1,13 +1,50 @@
 import { HelpCircle, Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange, Smartphone, Download, Palette as PaletteIcon, Image as ImageIcon } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v5.0.2';
+export const CURRENT_VERSION = 'v5.0.3';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v5.0.2',
+    version: 'v5.0.3',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v5.0.3: transições leves e correção geral de desempenho. Pensada para computadores com vídeo integrado, com modo leve automático quando o aparelho não acompanha o monitor.',
+    items: [
+      {
+        icon: Zap,
+        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        title: 'Transições mais leves',
+        category: 'Desempenho',
+        description: 'As animações da v5.0.2 foram simplificadas: sem efeito de mola, mais curtas e usando só transparência e movimento. A troca de página agora é apenas um fade rápido, e o botão afunda ao clique sem animação.'
+      },
+      {
+        icon: Layout,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Tarefas & Relatórios com muitos chamados',
+        category: 'Desempenho',
+        description: 'Os modos Quadro, Cartões e Lista agora mostram os chamados aos poucos, com "Mostrar mais", como a Tabela. Itens fora da tela deixam de ser desenhados e o ponto piscante da prioridade Alta virou fixo, o que tirava o processador do descanso o tempo todo.'
+      },
+      {
+        icon: Snowflake,
+        iconColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+        title: 'Neve que se adapta ao computador',
+        category: 'Desempenho',
+        description: 'A neve de Natal agora usa um quarto dos pixels, desenha tudo em poucos traços e reduz os flocos (ou se desliga) sozinha se o computador não acompanhar o monitor.'
+      },
+      {
+        icon: Activity,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Modo leve automático',
+        category: 'Desempenho',
+        description: 'Se a rolagem ficar abaixo de cerca de 36 quadros por segundo de forma repetida, o sistema liga sozinho o modo leve, sem animações e sem neve. Para forçar: adicione ?perf=lite (sempre leve) ou ?perf=full (nunca leve) no endereço.'
+      }
+    ]
+  },
+  {
+    version: 'v5.0.2',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v5.0.2: movimento estilo iOS. Janelas, menus e trocas de página ganharam animações fluidas com mola, feitas para rodar na taxa de atualização do seu monitor.',
     items: [
       {

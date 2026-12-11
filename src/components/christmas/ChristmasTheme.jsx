@@ -80,10 +80,13 @@ export default function ChristmasTheme() {
         if (reduceMotion) return undefined;
 
         const ctx = canvas.getContext('2d');
-        // Resolução do canvas limitada por orçamento de pixels: em telas grandes/4K a neve não precisa de dpr alto
-        const baseDpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        let dpr = baseDpr;
-        const PIXEL_BUDGET = 2_400_000;
+        // Neve é feita de formas suaves: o canvas roda em meia resolução e o navegador estica (4x menos pixels
+        // para enviar à GPU a cada frame, o que pesa muito em placas de vídeo integradas).
+        let dpr = 0.5;
+        // Qualidade adaptativa: 0 = normal, 1 = menos flocos, 2 = neve desligada (se o aparelho não acompanha)
+        let quality = 0;
+        let emaMs = 16.7;
+        let lastNow = 0;
         let width = 0;
         let height = 0;
         let flakes = [];
@@ -102,11 +105,10 @@ export default function ChristmasTheme() {
             const old = pile;
             width = w;
             height = h;
-            dpr = Math.max(1, Math.min(baseDpr, Math.sqrt(PIXEL_BUDGET / Math.max(1, w * h))));
             canvas.width = Math.round(w * dpr);
             canvas.height = Math.round(h * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            const count = Math.round(Math.min(70, Math.max(28, (w * h) / 24000)));
+            const count = Math.round(Math.min(70, Math.max(28, (w * h) / 24000)) * (quality === 1 ? 0.4 : 1));
             flakes = Array.from({ length: count }, () => makeFlake(w, h, true));
             pile = createPile(w);
             // Preserva o acúmulo existente ao redimensionar.
@@ -165,17 +167,37 @@ export default function ChristmasTheme() {
             raf = requestAnimationFrame(step);
             if (document.hidden) {
                 last = now;
+                lastNow = 0;
                 return;
             }
             if (window.innerWidth !== width || window.innerHeight !== height) resize();
             if (!width || !height) return;
+
+            // Mede o tempo real dos frames; se o aparelho não acompanha, reduz a neve e, em último caso, desliga
+            if (lastNow) {
+                emaMs = emaMs * 0.95 + Math.min(100, now - lastNow) * 0.05;
+                if (frame > 0 && frame % 120 === 0 && emaMs > 24) {
+                    quality += 1;
+                    emaMs = 16.7;
+                    if (quality >= 2) {
+                        ctx.clearRect(0, 0, width, height);
+                        cancelAnimationFrame(raf);
+                        return;
+                    }
+                    flakes = flakes.slice(0, Math.ceil(flakes.length * 0.4));
+                }
+            }
+            lastNow = now;
             const dt = Math.min(0.05, (now - (last || now)) / 1000);
             last = now;
             frame++;
 
             // Com um diálogo aberto a neve fica escondida atrás do fundo escuro: não gasta GPU/CPU animando por baixo
-            if (frame % 15 === 1) modalOpen = !!document.querySelector('[aria-modal="true"]');
+            if (frame % 15 === 1) {
+                modalOpen = !!document.querySelector('[aria-modal="true"]') || document.documentElement.dataset.perf === 'lite';
+            }
             if (modalOpen) {
+                lastNow = 0;
                 if (!cleared) { ctx.clearRect(0, 0, width, height); cleared = true; }
                 return;
             }
@@ -186,6 +208,7 @@ export default function ChristmasTheme() {
 
             // Cor dos flocos: branco no escuro; azul-gelo nos temas claros para não sumir no fundo.
             const rgb = dark ? '255,255,255' : '120,165,225';
+            const buckets = [[], [], [], []];
             for (const f of flakes) {
                 f.phase += dt * f.speed;
                 f.y += f.vy * dt;
@@ -201,9 +224,17 @@ export default function ChristmasTheme() {
                     Object.assign(f, makeFlake(width, height, false));
                     continue;
                 }
-                ctx.fillStyle = `rgba(${rgb},${f.alpha})`;
+                buckets[Math.min(3, Math.floor(f.alpha * 4))].push(f);
+            }
+            // Um único traçado por faixa de transparência (em vez de um por floco)
+            for (let b = 0; b < 4; b++) {
+                if (!buckets[b].length) continue;
+                ctx.fillStyle = `rgba(${rgb},${(b + 0.5) / 4.4})`;
                 ctx.beginPath();
-                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                for (const f of buckets[b]) {
+                    ctx.moveTo(f.x + f.r, f.y);
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                }
                 ctx.fill();
             }
             if (frame % 6 === 0) {
