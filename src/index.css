@@ -207,6 +207,11 @@ body { overscroll-behavior-y: contain; }
   to { transform: none; }
 }
 
+/* Fonte escolhida em Personalizar (html[data-font]); New Science é o padrão da marca */
+html[data-font="montserrat"] { --font-sans: 'Montserrat Variable', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; --font-brand-family: 'Montserrat Variable', system-ui, sans-serif; }
+html[data-font="inter"] { --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; --font-brand-family: 'Inter Variable', system-ui, sans-serif; }
+html[data-font="nunito"] { --font-sans: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; --font-brand-family: 'Nunito Variable', system-ui, sans-serif; }
+
 /* Itens fora da tela não são pintados nem medidos (listas longas de cartões e linhas) */
 .cv-auto { content-visibility: auto; contain-intrinsic-size: auto 160px; }
 
@@ -255,7 +260,7 @@ thead[class*="backdrop-blur"],
 }
 
 .font-brand {
-    font-family: 'New Science Bold Extended', 'New Science', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: var(--font-brand-family, 'New Science Bold Extended', 'New Science', system-ui, -apple-system, BlinkMacSystemFont, sans-serif);
     letter-spacing: -0.02em;
 }
 

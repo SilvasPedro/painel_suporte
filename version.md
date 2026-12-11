@@ -4,6 +4,19 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v5.0.4] - 2026-12-11
+
+### 🎨 Interface
+- **Menu "Personalizar"** (`components/PersonalizeMenu.jsx`): um único botão no topo substitui `ThemeSelector`, `DepthSelector` e `ChristmasToggle` (AdminDashboard e CollaboratorDashboard). O menu suspenso reúne tema, estilo dos ícones, fonte e estilo sazonal; tudo salvo em `localStorage` (`hubdesk_theme`, `hubdesk_depth`, `hubdesk_font`, `hubdesk_season`).
+- **Fonte do sistema** (`utils/fontMode.js`, `index.css`): New Science (padrão), Montserrat, Inter e Nunito, via `@fontsource-variable/*` (arquivos próprios, baixados só quando a fonte é usada). `html[data-font]` troca `--font-sans` e `--font-brand-family`; aplicada antes do React montar.
+- **Estilo sazonal** (`utils/seasonMode.js`, `christmas/NewYearTheme.jsx`): Automático (Natal até 26/12, Ano Novo de 27/12 a 6/01), Nenhum, Natal ou Ano Novo, sem nunca ligar os dois. `christmasMode` agora deriva de `seasonMode` e migra a chave antiga `hubdesk_christmas`. O Ano Novo desenha confete e faíscas em canvas de meia resolução, com a mesma pausa em modal, modo leve e qualidade adaptativa da neve.
+- **Busca central** (`AdminDashboard.jsx`): barra do topo em grade de 3 colunas, com a busca (Ctrl K) centralizada e ampliada (até 38rem, 40px de altura).
+
+### 🧹 Limpeza
+- Removido `components/reports/MassiveOutageBanner.jsx` (sem uso desde a remoção do aviso de falha massiva).
+
+---
+
 ## [v5.0.3] - 2026-12-11
 
 ### ⚡ Desempenho (Performance)

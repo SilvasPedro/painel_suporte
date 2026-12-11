@@ -1,6 +1,8 @@
 // Tema de Natal: neve caindo, acúmulo leve no rodapé e flocos nos efeitos de hover.
 // É independente do tema claro/morno/escuro. A escolha fica no localStorage; sem escolha,
 // o tema liga sozinho só na temporada (1º de dezembro a 6 de janeiro).
+import { getActiveSeason, subscribeSeason, setSeason } from './seasonMode';
+
 export const CHRISTMAS_STORAGE_KEY = 'hubdesk_christmas';
 
 export function isChristmasSeason(date = new Date()) {
@@ -8,26 +10,9 @@ export function isChristmasSeason(date = new Date()) {
     return month === 11 || (month === 0 && date.getDate() <= 6);
 }
 
-export function readSavedChristmas(date = new Date()) {
-    try {
-        const saved = localStorage.getItem(CHRISTMAS_STORAGE_KEY);
-        if (saved === 'on') return true;
-        if (saved === 'off') return false;
-    } catch {
-        // localStorage indisponível: cai na regra da temporada
-    }
-    return isChristmasSeason(date);
-}
-
-// Mini store (useSyncExternalStore): o canvas, o botão e o <html> compartilham o mesmo estado.
-let enabled = typeof window === 'undefined' ? false : readSavedChristmas();
-const listeners = new Set();
-
-export const getChristmas = () => enabled;
-export const subscribeChristmas = (fn) => {
-    listeners.add(fn);
-    return () => listeners.delete(fn);
-};
+// O estado (Natal / Ano Novo / automático / nenhum) vive em seasonMode.js; aqui o Natal é só uma visão booleana dele.
+export const getChristmas = () => getActiveSeason() === 'christmas';
+export const subscribeChristmas = subscribeSeason;
 
 export function applyChristmas(value, root = typeof document !== 'undefined' ? document.documentElement : null) {
     if (!root) return;
@@ -36,14 +21,7 @@ export function applyChristmas(value, root = typeof document !== 'undefined' ? d
 }
 
 export function setChristmas(value) {
-    enabled = !!value;
-    applyChristmas(enabled);
-    try {
-        localStorage.setItem(CHRISTMAS_STORAGE_KEY, enabled ? 'on' : 'off');
-    } catch {
-        // Ignora erro ao salvar
-    }
-    listeners.forEach((fn) => fn());
+    setSeason(value ? 'christmas' : 'none');
 }
 
 // ---------------------------------------------------------------------------

@@ -1,13 +1,50 @@
 import { HelpCircle, Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange, Smartphone, Download, Palette as PaletteIcon, Image as ImageIcon } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v5.0.3';
+export const CURRENT_VERSION = 'v5.0.4';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v5.0.3',
+    version: 'v5.0.4',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v5.0.4: menu único de personalização na barra do topo (tema, ícones, fonte e estilo sazonal), novo tema de Ano Novo e busca ampliada e centralizada.',
+    items: [
+      {
+        icon: Palette,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Botão Personalizar',
+        category: 'Interface',
+        description: 'Tema, estilo dos ícones, fonte e decoração sazonal agora ficam num único botão "Personalizar" no topo, com menu suspenso. Suas escolhas ficam salvas neste navegador e voltam quando você abrir o sistema de novo.'
+      },
+      {
+        icon: Sparkles,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Escolha a fonte do sistema',
+        category: 'Interface',
+        description: 'Além da New Science (padrão da marca), você pode usar Montserrat, Inter (ótima para tabelas e dados) ou Nunito (arredondada e amigável).'
+      },
+      {
+        icon: Snowflake,
+        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        title: 'Estilo sazonal: Natal e Ano Novo',
+        category: 'Interface',
+        description: 'Novo tema de Ano Novo, com confete dourado e faíscas nos botões. Escolha Automático (Natal até 26/12 e Ano Novo de 27/12 a 6/01), Nenhum, Natal ou Ano Novo. Os efeitos se ajustam sozinhos se o computador não acompanhar.'
+      },
+      {
+        icon: Compass,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Busca centralizada e maior',
+        category: 'Interface',
+        description: 'A busca rápida (Ctrl K) ganhou destaque no centro da barra do topo, com mais espaço para digitar.'
+      }
+    ]
+  },
+  {
+    version: 'v5.0.3',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v5.0.3: transições leves e correção geral de desempenho. Pensada para computadores com vídeo integrado, com modo leve automático quando o aparelho não acompanha o monitor.',
     items: [
       {

@@ -8,6 +8,7 @@ import FloatingHub from './components/floating/FloatingHub';
 import ScheduleChat from './components/floating/ScheduleChat';
 import InstallPrompt from './components/InstallPrompt';
 import ChristmasTheme from './components/christmas/ChristmasTheme';
+import NewYearTheme from './components/christmas/NewYearTheme';
 
 // Importação das páginas
 import Login from './pages/Login';
@@ -160,6 +161,7 @@ function App() {
                                 <ScheduleChat />
                                 <InstallPrompt />
                                 <ChristmasTheme />
+                                <NewYearTheme />
                             </BrowserRouter>
                         </PermissionsProvider>
                     </NotificationProvider>

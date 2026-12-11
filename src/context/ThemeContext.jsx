@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { THEMES } from '../constants/themeConstants';
 import { DEPTH_STORAGE_KEY, normalizeDepth, readSavedDepth, applyDepth } from '../utils/depthMode';
+import { FONT_STORAGE_KEY, normalizeFont, readSavedFont, applyFont } from '../utils/fontMode';
 
 export { THEMES };
 
@@ -64,6 +65,20 @@ export const ThemeProvider = ({ children }) => {
 
   const setDepth = (value) => setDepthState(normalizeDepth(value));
 
+  // Fonte do sistema (New Science, Montserrat, Inter, Nunito)
+  const [font, setFontState] = useState(readSavedFont);
+
+  useEffect(() => {
+    applyFont(font);
+    try {
+      localStorage.setItem(FONT_STORAGE_KEY, font);
+    } catch {
+      // Ignora erro ao salvar no localStorage
+    }
+  }, [font]);
+
+  const setFont = (value) => setFontState(normalizeFont(value));
+
   const setTheme = (newTheme) => {
     if (newTheme === 'light' || newTheme === 'warm' || newTheme === 'dark') {
       setThemeState(newTheme);
@@ -86,6 +101,8 @@ export const ThemeProvider = ({ children }) => {
         toggleTheme,
         depth,
         setDepth,
+        font,
+        setFont,
         isFlat: depth === 'flat',
         isDark: theme === 'dark',
         isWarm: theme === 'warm',

@@ -47,9 +47,7 @@ const Home = lazy(() => import('./Home'));
 import ChangePasswordModal from '../components/ChangePasswordModal';
 import LogoutConfirmModal from '../components/LogoutConfirmModal';
 import VersionChangelogModal from '../components/VersionChangelogModal';
-import ThemeSelector from '../components/ThemeSelector';
-import DepthSelector from '../components/DepthSelector';
-import ChristmasToggle from '../components/christmas/ChristmasToggle';
+import PersonalizeMenu from '../components/PersonalizeMenu';
 import NotificationBell from '../components/NotificationBell';
 import { CommandPalette } from '../components/ui';
 import { CURRENT_VERSION } from '../data/changelogData';
@@ -973,40 +971,41 @@ const AdminDashboard = () => {
 
             <main className="flex-1 flex flex-col overflow-hidden bg-canvas relative">
                 {/* Barra de Topo Unificada com Seletor Rápido de Tema (z-50 para sobrepor cabeçalhos sticky de tabelas) */}
-                <header className="h-14 border-b border-subtle bg-surface px-4 sm:px-6 flex items-center justify-between shrink-0 z-50 relative shadow-2xs">
+                <header className="h-14 border-b border-subtle bg-surface px-4 sm:px-6 flex items-center justify-between sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,38rem)_minmax(0,1fr)] sm:gap-4 shrink-0 z-50 relative shadow-2xs">
                     <div className="flex items-center gap-3 min-w-0">
-                        <button 
+                        <button
                             type="button"
-                            data-tour="mobile-menu" onClick={() => setIsMobileMenuOpen(true)} 
-                            className="p-2 rounded-lg text-secondary-hub hover:text-primary-hub hover:bg-subtle md:hidden transition-colors cursor-pointer shrink-0" 
+                            data-tour="mobile-menu" onClick={() => setIsMobileMenuOpen(true)}
+                            className="p-2 rounded-lg text-secondary-hub hover:text-primary-hub hover:bg-subtle md:hidden transition-colors cursor-pointer shrink-0"
                             title="Abrir Menu de Navegação"
                         >
                             <Menu className="w-5 h-5" />
                         </button>
                         <div className="flex items-center gap-2 text-xs font-semibold text-secondary-hub min-w-0">
-                            <span className="text-muted-hub hidden sm:inline">HubDesk</span>
-                            <span className="text-muted-hub hidden sm:inline">/</span>
+                            <span className="text-muted-hub hidden lg:inline">HubDesk</span>
+                            <span className="text-muted-hub hidden lg:inline">/</span>
                             <span className="text-primary-hub font-bold truncate">
                                 {currentMenuLabel}
                             </span>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                        {/* Botão de Busca Rápida / Command Palette (Ctrl+K) */}
-                        <button
-                            type="button"
-                            data-tour="search"
-                            onClick={() => setIsCommandPaletteOpen(true)}
-                            className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-subtle hover:bg-surface border border-subtle text-xs text-secondary-hub hover:text-primary-hub transition-all cursor-pointer shadow-2xs"
-                            title="Buscar ou navegar (Ctrl + K)"
-                        >
-                            <Search className="w-3.5 h-3.5 text-muted-hub" />
-                            <span>Buscar...</span>
-                            <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface border border-subtle text-muted-hub ml-1">
-                                Ctrl K
-                            </kbd>
-                        </button>
+                    {/* Busca rápida / Command Palette (Ctrl+K), centralizada e ampliada */}
+                    <button
+                        type="button"
+                        data-tour="search"
+                        onClick={() => setIsCommandPaletteOpen(true)}
+                        className="hidden sm:flex w-full items-center gap-3 h-10 px-4 rounded-xl bg-subtle hover:bg-surface border border-subtle hover:border-red-500/40 text-sm text-secondary-hub hover:text-primary-hub transition-colors cursor-pointer shadow-2xs"
+                        title="Buscar ou navegar (Ctrl + K)"
+                    >
+                        <Search className="w-4 h-4 text-muted-hub shrink-0" />
+                        <span className="flex-1 text-left truncate">Buscar telas, módulos e ações...</span>
+                        <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface border border-subtle text-muted-hub">
+                            Ctrl K
+                        </kbd>
+                    </button>
+
+                    <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0">
                         <button
                             type="button"
                             onClick={() => setIsCommandPaletteOpen(true)}
@@ -1020,13 +1019,7 @@ const AdminDashboard = () => {
                             <NotificationBell />
                         </div>
                         <div data-tour="theme" className="flex items-center">
-                            <ThemeSelector variant="compact" />
-                        </div>
-                        <div className="hidden md:flex items-center">
-                            <DepthSelector />
-                        </div>
-                        <div className="hidden md:flex items-center">
-                            <ChristmasToggle />
+                            <PersonalizeMenu />
                         </div>
                     </div>
                 </header>

@@ -60,8 +60,8 @@ const NOTIFICATIONS = {
 const THEME = {
     id: 'theme',
     target: '[data-tour="theme"]',
-    title: 'Tema da tela',
-    body: 'Escolha entre os modos claro, morno (sépia) e escuro, o que for mais confortável para o seu turno.'
+    title: 'Personalizar',
+    body: 'Escolha o tema (claro, morno ou escuro), o estilo dos ícones, a fonte do sistema e a decoração sazonal, como Natal e Ano Novo. Suas escolhas ficam salvas neste navegador.'
 };
 
 const REPLAY = {

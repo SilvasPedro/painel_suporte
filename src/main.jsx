@@ -5,11 +5,16 @@ import App from './App.jsx'
 import { initButtonGloss } from './utils/buttonGloss.js'
 import { initPerfMonitor } from './utils/perfMonitor.js'
 import { applyDepth, readSavedDepth } from './utils/depthMode.js'
-import { applyChristmas, getChristmas } from './utils/christmasMode.js'
+import { applySeason } from './utils/seasonMode.js'
+import { applyFont, readSavedFont } from './utils/fontMode.js'
+import '@fontsource-variable/montserrat'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/nunito'
 import { registerMessagingServiceWorker } from './services/browserNotifications.js'
 
 applyDepth(readSavedDepth()) // evita piscar em 3D antes do React montar
-applyChristmas(getChristmas())
+applySeason()
+applyFont(readSavedFont()) // evita piscar na fonte padrão antes do React montar
 initButtonGloss()
 initPerfMonitor()
 
