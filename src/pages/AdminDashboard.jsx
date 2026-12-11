@@ -403,7 +403,7 @@ const AdminDashboard = () => {
         <div className="h-screen bg-gray-50 flex overflow-hidden">
             {/* BARRA LATERAL ULTRA-MODERNA (MAGIC DESIGN SYSTEM) */}
             <aside data-tour="sidebar" className={cn(
-                "app-sidebar bg-zinc-950/95 text-white flex flex-col hidden md:flex shrink-0 border-r border-zinc-800/80 transition-[width] duration-300 relative z-20 select-none overflow-hidden",
+                "app-sidebar bg-zinc-950/95 text-white flex flex-col hidden md:flex shrink-0 border-r border-zinc-800/80 transition-[width] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] relative z-20 select-none overflow-hidden",
                 isSidebarCollapsed ? "w-20" : "w-64"
             )}>
                 {/* Iluminação Ambiente Volumétrica Carmesim */}
@@ -1032,9 +1032,12 @@ const AdminDashboard = () => {
                 </header>
 
                 <div className="flex-1 overflow-hidden flex flex-col">
-                    <Suspense fallback={<PageLoader />}>
-                        {renderContent()}
-                    </Suspense>
+                    {/* key = aba ativa: cada troca de página remonta o wrapper e toca a transição page-enter */}
+                    <div key={effectiveActiveTab} className="page-enter flex-1 min-h-0 flex flex-col overflow-hidden">
+                        <Suspense fallback={<PageLoader />}>
+                            {renderContent()}
+                        </Suspense>
+                    </div>
                 </div>
             </main>
 

@@ -4,6 +4,18 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v5.0.2] - 2026-12-11
+
+### ✨ Interface (Motion estilo iOS)
+- **Entradas animadas de verdade** (`index.css`): as classes `animate-in`, `fade-in`, `zoom-in-95` e `slide-in-from-*` (80+ usos) nunca tiveram CSS definido, então modais e painéis apareciam sem animação. Agora são implementadas com opacidade e movimento em animações separadas (a mola `linear()` só no movimento, nunca na opacidade), curva iOS `cubic-bezier(0.32, 0.72, 0, 1)` e fallback automático sem `linear()`.
+- **Troca de página** (`AdminDashboard.jsx`): wrapper com `key` da aba e classe `page-enter` (fade + 8px de subida, 360ms).
+- **Feedback de toque** (`index.css`): botões afundam (`scale: 0.97`) e voltam com mola; `touch-action: manipulation` remove o atraso de duplo toque e `-webkit-tap-highlight-color` o brilho do toque. Regras em `@layer base`, então utilitários Tailwind continuam vencendo.
+- **Modal** (`ui/Modal.jsx`): entrada com mola (framer-motion) e opacidade em curva própria; saída curta.
+- **Sidebar**: transição de largura em 500ms com curva iOS.
+- Tudo desliga com `prefers-reduced-motion`. `overscroll-behavior-y: contain` no body evita puxar-para-atualizar acidental.
+
+---
+
 ## [v5.0.1] - 2026-12-11
 
 ### ⚡ Desempenho (Performance)

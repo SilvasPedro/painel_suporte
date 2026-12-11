@@ -66,10 +66,10 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 // ==========================================================================
-// PWA (v5.0.1): instalação no celular, arquivos estáticos em cache e página offline.
+// PWA (v5.0.2): instalação no celular, arquivos estáticos em cache e página offline.
 // Nunca guarda dados: API, Firestore e Storage sempre vão direto para a rede.
 // ==========================================================================
-const PWA_CACHE = 'hubdesk-pwa-v5.0.1';
+const PWA_CACHE = 'hubdesk-pwa-v5.0.2';
 const PRECACHE = ['/offline.html', '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest'];
 const STATIC_PATH = /^\/(assets|fonts|icons|logos)\/|\.(?:svg|png|woff2?|otf)$/i;
 

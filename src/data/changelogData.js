@@ -1,13 +1,36 @@
 import { HelpCircle, Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange, Smartphone, Download, Palette as PaletteIcon, Image as ImageIcon } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v5.0.1';
+export const CURRENT_VERSION = 'v5.0.2';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v5.0.1',
+    version: 'v5.0.2',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v5.0.2: movimento estilo iOS. Janelas, menus e trocas de página ganharam animações fluidas com mola, feitas para rodar na taxa de atualização do seu monitor.',
+    items: [
+      {
+        icon: Sparkles,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Animações fluidas em janelas e páginas',
+        category: 'Interface',
+        description: 'Janelas e menus agora entram com a curva das sheets do iOS e uma leve mola, e a troca de página tem um fade suave com subida discreta. As animações usam só movimento e transparência, que rodam na placa de vídeo, e respeitam a opção "reduzir movimento" do sistema.'
+      },
+      {
+        icon: Zap,
+        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        title: 'Botões com resposta ao toque',
+        category: 'Interface',
+        description: 'Ao clicar ou tocar, o botão afunda levemente e volta com um efeito de mola. Também removemos o atraso de duplo toque no celular e o brilho cinza ao tocar.'
+      }
+    ]
+  },
+  {
+    version: 'v5.0.1',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v5.0.1: correção de desempenho. O sistema fica mais fluido, principalmente na leitura de chamados e relatórios, acompanhando a taxa de atualização do seu monitor.',
     items: [
       {
