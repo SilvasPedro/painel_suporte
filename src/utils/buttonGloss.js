@@ -15,17 +15,16 @@ function parseAlpha(color) {
     return 1;
 }
 
-function evaluate(btn) {
+// Fase de leitura: só consulta estilo/medidas (sem escrever no DOM), devolvendo se o botão deve ter brilho.
+// Devolve null quando o botão deve ser ignorado.
+function measure(btn) {
     // data-no-gloss: botão com visual próprio (degradê + transição), o brilho automático o sobrescreveria e ele piscaria
-    if (btn.hasAttribute('data-no-gloss')) {
-        if (btn.classList.contains('btn-gloss')) btn.classList.remove('btn-gloss');
-        return;
-    }
-    if (btn.classList.contains('btn-3d') || btn.classList.contains('btn-excel')) return;
+    if (btn.hasAttribute('data-no-gloss')) return false;
+    if (btn.classList.contains('btn-3d') || btn.classList.contains('btn-excel')) return null;
     const cs = getComputedStyle(btn);
     const solid = parseAlpha(cs.backgroundColor) >= 0.6 || cs.backgroundImage.includes('gradient');
     const small = btn.offsetHeight > 0 && btn.offsetHeight <= MAX_HEIGHT;
-    btn.classList.toggle('btn-gloss', solid && small);
+    return solid && small;
 }
 
 export function initButtonGloss() {
@@ -35,8 +34,15 @@ export function initButtonGloss() {
 
     const flush = () => {
         scheduled = false;
-        pending.forEach(b => { if (b.isConnected) evaluate(b); });
+        // Lê tudo primeiro e só depois escreve: intercalar leitura (getComputedStyle/offsetHeight) e escrita
+        // (classList) forçava um recálculo de layout por botão, o que travava telas com muitos botões.
+        const results = [];
+        pending.forEach(b => { if (b.isConnected) results.push([b, measure(b)]); });
         pending.clear();
+        for (const [b, gloss] of results) {
+            if (gloss === null) continue;
+            if (b.classList.contains('btn-gloss') !== gloss) b.classList.toggle('btn-gloss', gloss);
+        }
     };
     const queue = (btn) => {
         pending.add(btn);

@@ -20,9 +20,10 @@ export function getFrameShape({ width, height, radius }) {
     return null;
 }
 
-function markFrame(img) {
+// Fase de leitura: mede a moldura sem escrever no DOM. Devolve { frame, shape, needsRelative } ou null.
+function measureFrame(img) {
     const frame = img.parentElement;
-    if (!frame || frame.hasAttribute(FRAME_ATTR)) return;
+    if (!frame || frame.hasAttribute(FRAME_ATTR)) return null;
     const cs = getComputedStyle(frame);
     const rect = frame.getBoundingClientRect();
     const shape = getFrameShape({
@@ -30,10 +31,15 @@ function markFrame(img) {
         height: rect.height,
         radius: parseFloat(cs.borderTopLeftRadius) || 0
     });
-    if (!shape) return;
+    if (!shape) return null;
+    return { frame, shape, needsRelative: cs.position === 'static' };
+}
+
+// Fase de escrita.
+function applyFrame({ frame, shape, needsRelative }) {
     frame.setAttribute(FRAME_ATTR, shape);
     // A guirlanda é absoluta: a moldura precisa ser o ponto de referência (sem mexer em quem já é posicionada).
-    if (cs.position === 'static') {
+    if (needsRelative) {
         frame.style.position = 'relative';
         frame.setAttribute(POS_ATTR, '');
     }
@@ -41,22 +47,29 @@ function markFrame(img) {
 
 const AVATAR_IMG = 'img.object-cover';
 
-function scan(root) {
-    if (root.nodeType !== 1) return;
-    if (root.matches?.(AVATAR_IMG)) markFrame(root);
-    root.querySelectorAll?.(AVATAR_IMG).forEach(markFrame);
+// Lê todas as molduras candidatas e só depois escreve (evita recálculo de layout a cada imagem).
+function scanMany(roots) {
+    const imgs = new Set();
+    roots.forEach((root) => {
+        if (root.nodeType !== 1) return;
+        if (root.matches?.(AVATAR_IMG)) imgs.add(root);
+        root.querySelectorAll?.(AVATAR_IMG).forEach((i) => imgs.add(i));
+    });
+    const found = [];
+    imgs.forEach((img) => { const m = measureFrame(img); if (m) found.push(m); });
+    found.forEach(applyFrame);
 }
 
 // Liga o observador; devolve a função que desliga e limpa as marcas.
 export function startChristmasFrames(root = document.body) {
     if (typeof MutationObserver === 'undefined' || !root) return () => {};
-    scan(root);
+    scanMany([root]);
 
     const pending = new Set();
     let scheduled = false;
     const flush = () => {
         scheduled = false;
-        pending.forEach((n) => { if (n.isConnected) scan(n); });
+        scanMany([...pending].filter((n) => n.isConnected));
         pending.clear();
     };
     const observer = new MutationObserver((muts) => {

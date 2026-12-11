@@ -1,13 +1,36 @@
 import { HelpCircle, Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange, Smartphone, Download, Palette as PaletteIcon, Image as ImageIcon } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v5.0.0';
+export const CURRENT_VERSION = 'v5.0.1';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v5.0.0',
+    version: 'v5.0.1',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v5.0.1: correção de desempenho. O sistema fica mais fluido, principalmente na leitura de chamados e relatórios, acompanhando a taxa de atualização do seu monitor.',
+    items: [
+      {
+        icon: Zap,
+        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        title: 'Leitura de relatórios sem travamentos',
+        category: 'Desempenho',
+        description: 'Os modais de leitura e a tabela de Tarefas & Relatórios não aplicam mais desfoque no fundo, que era refeito a cada quadro. A tabela só redesenha as linhas que mudaram, a busca digita sem engasgar e textos longos em Markdown não são reprocessados à toa.'
+      },
+      {
+        icon: Snowflake,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Neve de Natal mais leve',
+        category: 'Desempenho',
+        description: 'A neve gasta bem menos processamento e pausa sozinha enquanto uma janela está aberta. O visual continua o mesmo.'
+      }
+    ]
+  },
+  {
+    version: 'v5.0.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v5.0.0: o Hubdesk vira aplicativo instalável (PWA), com telas ajustadas para o celular, escala 5x2 em rodízio de 3 semanas, novo visual e feedback com fotos e Markdown.',
     items: [
       {

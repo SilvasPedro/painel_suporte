@@ -80,7 +80,10 @@ export default function ChristmasTheme() {
         if (reduceMotion) return undefined;
 
         const ctx = canvas.getContext('2d');
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        // Resolução do canvas limitada por orçamento de pixels: em telas grandes/4K a neve não precisa de dpr alto
+        const baseDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        let dpr = baseDpr;
+        const PIXEL_BUDGET = 2_400_000;
         let width = 0;
         let height = 0;
         let flakes = [];
@@ -89,6 +92,8 @@ export default function ChristmasTheme() {
         let raf = 0;
         let last = 0;
         let frame = 0;
+        let modalOpen = false;
+        let cleared = false;
 
         const resize = () => {
             const w = window.innerWidth;
@@ -97,6 +102,7 @@ export default function ChristmasTheme() {
             const old = pile;
             width = w;
             height = h;
+            dpr = Math.max(1, Math.min(baseDpr, Math.sqrt(PIXEL_BUDGET / Math.max(1, w * h))));
             canvas.width = Math.round(w * dpr);
             canvas.height = Math.round(h * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -113,26 +119,46 @@ export default function ChristmasTheme() {
         const isDarkScene = () =>
             forceDarkRef.current || document.documentElement.getAttribute('data-theme') === 'dark';
 
-        const drawPile = (dark) => {
+        // O monte de neve (com sombra suave) é desenhado num canvas pequeno e só refeito quando muda;
+        // a cada frame o canvas principal apenas copia essa faixa (shadowBlur por frame era o item mais caro).
+        const pileCanvas = document.createElement('canvas');
+        const pileCtx = pileCanvas.getContext('2d');
+        const PILE_H = PILE_MAX + 10;
+        let pileVisible = false;
+        let pileDark = null;
+
+        const renderPile = (dark) => {
             let peak = 0;
             for (let i = 0; i < pile.length; i++) if (pile[i] > peak) peak = pile[i];
-            if (peak < 0.4) return;
-            ctx.beginPath();
-            ctx.moveTo(0, height);
-            for (let i = 0; i < pile.length; i++) ctx.lineTo(i * PILE_STEP, height - pile[i]);
-            ctx.lineTo(width, height);
-            ctx.closePath();
-            const grad = ctx.createLinearGradient(0, height - PILE_MAX, 0, height);
+            pileVisible = peak >= 0.4;
+            if (!pileVisible) return;
+            if (pileCanvas.width !== Math.round(width * dpr) || pileCanvas.height !== Math.round(PILE_H * dpr)) {
+                pileCanvas.width = Math.round(width * dpr);
+                pileCanvas.height = Math.round(PILE_H * dpr);
+            }
+            pileCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            pileCtx.clearRect(0, 0, width, PILE_H);
+            pileCtx.beginPath();
+            pileCtx.moveTo(0, PILE_H);
+            for (let i = 0; i < pile.length; i++) pileCtx.lineTo(i * PILE_STEP, PILE_H - pile[i]);
+            pileCtx.lineTo(width, PILE_H);
+            pileCtx.closePath();
+            const grad = pileCtx.createLinearGradient(0, PILE_H - PILE_MAX, 0, PILE_H);
             grad.addColorStop(0, dark ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.98)');
             grad.addColorStop(1, dark ? 'rgba(214,228,246,0.9)' : 'rgba(221,234,250,0.95)');
-            ctx.fillStyle = grad;
-            ctx.shadowColor = dark ? 'rgba(186,214,255,0.35)' : 'rgba(96,140,200,0.35)';
-            ctx.shadowBlur = 6;
-            ctx.shadowOffsetY = -1;
-            ctx.fill();
-            ctx.shadowColor = 'transparent';
-            ctx.shadowBlur = 0;
-            ctx.shadowOffsetY = 0;
+            pileCtx.fillStyle = grad;
+            pileCtx.shadowColor = dark ? 'rgba(186,214,255,0.35)' : 'rgba(96,140,200,0.35)';
+            pileCtx.shadowBlur = 6;
+            pileCtx.shadowOffsetY = -1;
+            pileCtx.fill();
+            pileCtx.shadowColor = 'transparent';
+            pileCtx.shadowBlur = 0;
+            pileCtx.shadowOffsetY = 0;
+        };
+
+        const drawPile = () => {
+            if (!pileVisible) return;
+            ctx.drawImage(pileCanvas, 0, 0, pileCanvas.width, pileCanvas.height, 0, height - PILE_H, width, PILE_H);
         };
 
         const step = (now) => {
@@ -146,6 +172,14 @@ export default function ChristmasTheme() {
             const dt = Math.min(0.05, (now - (last || now)) / 1000);
             last = now;
             frame++;
+
+            // Com um diálogo aberto a neve fica escondida atrás do fundo escuro: não gasta GPU/CPU animando por baixo
+            if (frame % 15 === 1) modalOpen = !!document.querySelector('[aria-modal="true"]');
+            if (modalOpen) {
+                if (!cleared) { ctx.clearRect(0, 0, width, height); cleared = true; }
+                return;
+            }
+            cleared = false;
 
             const dark = isDarkScene();
             ctx.clearRect(0, 0, width, height);
@@ -172,8 +206,15 @@ export default function ChristmasTheme() {
                 ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
                 ctx.fill();
             }
-            if (frame % 6 === 0) smoothPile(pile);
-            drawPile(dark);
+            if (frame % 6 === 0) {
+                smoothPile(pile);
+                renderPile(dark);
+                pileDark = dark;
+            } else if (pileDark !== null && pileDark !== dark) {
+                renderPile(dark);
+                pileDark = dark;
+            }
+            drawPile();
 
             // Flocos de hover (cristais pequenos que descem e somem).
             if (bursts.length) {

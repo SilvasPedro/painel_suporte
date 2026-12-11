@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
@@ -67,7 +67,7 @@ const SAFE_MARKDOWN_SCHEMA = {
  * Suporta GFM (tabelas | col | col |, checklists, blocos de código, links e ênfase)
  * com sanitização anti-XSS via rehype-sanitize e estilização responsiva Tailwind.
  */
-export default function SafeMarkdown({
+function SafeMarkdown({
     content = '',
     className = '',
     variant = 'light'
@@ -285,3 +285,6 @@ export default function SafeMarkdown({
         </div>
     );
 }
+
+// Memoizado: reanalisar o Markdown (remark + sanitização) a cada render do pai travava a leitura de chamados longos
+export default memo(SafeMarkdown);

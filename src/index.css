@@ -151,6 +151,16 @@ table th {
   -webkit-backdrop-filter: blur(12px);
 }
 
+/* DESEMPENHO: desfoque de fundo (backdrop-filter) em camadas que cobrem a tela toda ou em cabeçalhos
+   de tabela com rolagem obriga o navegador a refazer o blur a cada frame (rolagem, neve, animações).
+   O fundo escuro desses overlays já é quase opaco, então o blur é removido sem perda visual relevante. */
+.fixed.inset-0[class*="backdrop-blur"],
+thead[class*="backdrop-blur"],
+.sticky[class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 /* Shimmer Animation */
 @keyframes shimmer {
   0% { transform: translateX(-100%); }

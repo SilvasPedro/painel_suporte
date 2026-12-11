@@ -337,7 +337,7 @@ export default function ReportDetailModal({
 
     return (
         <div
-            className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-2 sm:p-4 z-[85] backdrop-blur-md overflow-y-auto"
+            className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center p-2 sm:p-4 z-[85] overflow-y-auto"
             onMouseDown={handleBackdropMouseDown}
         >
             <div

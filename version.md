@@ -4,6 +4,16 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v5.0.1] - 2026-12-11
+
+### ⚡ Desempenho (Performance)
+- **Blur de fundo removido de overlays e cabeçalhos fixos** (`index.css`, `ReportDetailModal.jsx`, `Reports.jsx`, `AdminDashboard.jsx`): `backdrop-filter` em camadas de tela cheia era refeito a cada frame (rolagem e neve por baixo). Regra global desliga o blur em `.fixed.inset-0` e cabeçalhos `sticky`/`thead`; a sidebar também perdeu o blur e a transição agora é só de largura.
+- **Neve de Natal** (`ChristmasTheme.jsx`): o monte de neve com sombra vai para um canvas auxiliar redesenhado a cada 6 frames, a resolução do canvas respeita um orçamento de pixels e a animação pausa com `[aria-modal]` aberto.
+- **Observadores de DOM** (`buttonGloss.js`, `christmasFrames.js`): leituras de estilo e escritas no DOM separadas em duas fases, evitando recálculo de layout por elemento.
+- **Tela Tarefas & Relatórios** (`Reports.jsx`, `SafeMarkdown.jsx`): linhas da tabela memoizadas (`ReportRow`), busca com `useDeferredValue`, helpers visuais movidos para o escopo do módulo e `SafeMarkdown` com `memo`.
+
+---
+
 ## [v4.41.0] - 2026-12-09
 
 ### 🚀 Novas Funcionalidades (Added)

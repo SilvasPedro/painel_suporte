@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback, useDeferredValue, memo } from 'react';
 import { isViewerOnly } from '../services/rbac';
 import { 
     Plus, Search, Eye, Edit2, Trash2, X, Loader2, 
@@ -46,6 +46,256 @@ import {
 } from '../utils/reportTable';
 
 const TABLE_PAGE_SIZE = 50;
+
+const getDisplayTitle = (r) => {
+    if (r.title && r.title.trim()) return r.title;
+    if (r.description) return `[Sem título] ${r.description.substring(0, 45)}...`;
+    return 'Solicitação Sem Título';
+};
+
+
+// ==========================================
+// HELPERS VISUAIS (puros, fora do componente para não serem recriados a cada render)
+// ==========================================
+const getStatusBadge = (status) => {
+    switch (status) {
+        case 'Resolvido':
+        case 'Concluído':
+            return (
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs">
+                    <CheckCircle className="w-3.5 h-3.5 text-emerald-600"/> Resolvido
+                </span>
+            );
+        case 'Em Andamento':
+            return (
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200 inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs">
+                    <span className="w-4 h-4 rounded-full bg-blue-200/90 border border-blue-400 flex items-center justify-center shrink-0">
+                        <Clock className="w-2.5 h-2.5 text-blue-700" />
+                    </span>
+                    Em Andamento
+                </span>
+            );
+        case 'Suspenso':
+            return (
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/25 inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs">
+                    <Hourglass className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" /> Suspenso
+                </span>
+            );
+        case 'Recusado':
+        case 'Cancelado':
+            return (
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700 border border-gray-300 inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs">
+                    <X className="w-3.5 h-3.5 text-gray-500"/> Cancelado
+                </span>
+            );
+        default:
+            return (
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs">
+                    <Clock className="w-3.5 h-3.5 text-amber-600"/> Pendente
+                </span>
+            );
+    }
+};
+
+const getTypeIcon = (categoryOrType, className = "w-4 h-4") => {
+    const cat = normalizeCategory(categoryOrType);
+    if (cat === 'error_analysis') return <Bug className={`${className} text-rose-600`} />;
+    if (cat === 'task') return <CheckSquare className={`${className} text-sky-600`} />;
+    if (cat === 'system_improvement') return <Monitor className={`${className} text-indigo-600`} />;
+    if (cat === 'facility_improvement') return <Building className={`${className} text-emerald-600`} />;
+    return <Sparkles className={`${className} text-purple-600`} />;
+};
+
+const getTypeBadge = (categoryOrType) => {
+    const meta = getCategoryMetadata(categoryOrType);
+    const cat = normalizeCategory(categoryOrType);
+    return (
+        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${meta.theme.badgeClass}`}>
+            {cat === 'error_analysis' && <Bug className="w-3.5 h-3.5" />}
+            {cat === 'task' && <CheckSquare className="w-3.5 h-3.5" />}
+            {cat === 'system_improvement' && <Monitor className="w-3.5 h-3.5" />}
+            {cat === 'facility_improvement' && <Building className="w-3.5 h-3.5" />}
+            {cat === 'other' && <Sparkles className="w-3.5 h-3.5" />}
+            <span>{meta.label}</span>
+        </span>
+    );
+};
+
+const getPriorityBadge = (priority) => {
+    switch (priority) {
+        case 'Alta': 
+            return (
+                <span className="text-[11px] font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-md border border-red-200 inline-flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse"></span>
+                    Alta
+                </span>
+            );
+        case 'Baixa': 
+            return (
+                <span className="text-[11px] font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-md border border-gray-200">
+                    Baixa
+                </span>
+            );
+        case 'Normal': 
+        default:
+            return (
+                <span className="text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
+                    Normal
+                </span>
+            );
+    }
+};
+
+const formatDate = (dateStr) => {
+    if (!dateStr) return '--';
+    try {
+        return new Date(dateStr).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+    } catch {
+        return dateStr;
+    }
+};
+
+
+// Linha da tabela memoizada: só renderiza de novo quando o chamado, o "agora" ou a permissão mudam
+// (antes, digitar na busca ou abrir um modal re-renderizava as 50 linhas inteiras).
+const ReportRow = memo(function ReportRow({ report, nowMs, canModify, onOpen, onEdit, onDelete }) {
+    return (
+        <tr
+                                                className="hover:bg-gray-50/80 focus-visible:bg-gray-50 focus-visible:outline-2 focus-visible:outline-red-500 transition-colors group cursor-pointer"
+                                                onClick={() => onOpen(report)}
+                                                onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(report); }}
+                                                tabIndex={0}
+                                            >
+                                                <td className="px-4 py-3.5 whitespace-nowrap font-mono text-xs font-bold text-gray-500">
+                                                    #{report.id.slice(0, 6).toUpperCase()}
+                                                </td>
+                                                <td className="px-4 py-3.5 whitespace-nowrap">
+                                                    {(() => {
+                                                        const sla = calculateSlaStatus(report);
+                                                        return (
+                                                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-bold border ${sla.badgeClass}`}>
+                                                                <Clock className="w-3 h-3" />
+                                                                {sla.remainingText}
+                                                            </span>
+                                                        );
+                                                    })()}
+                                                </td>
+                                                <td className="px-4 py-3.5 whitespace-nowrap text-xs text-gray-600 font-medium">
+                                                    {formatDate(report.date)}
+                                                </td>
+                                                <td className="px-4 py-3.5 whitespace-nowrap">
+                                                    {(() => {
+                                                        const change = getLastChange(report);
+                                                        if (change.at === null) return <span className="text-xs text-gray-400">--</span>;
+                                                        const stale = isStale(report, nowMs);
+                                                        return (
+                                                            <div className="flex flex-col leading-tight" title={`${formatDateTime(change.at)}${change.by ? ` por ${change.by}` : ''}`}>
+                                                                <span className="text-xs font-medium text-gray-700">{formatDateTime(change.at, new Date(nowMs))}</span>
+                                                                <span className={`text-[11px] ${stale ? 'text-amber-600 font-semibold' : 'text-gray-400'}`}>
+                                                                    {formatRelativeTime(change.at, nowMs)}{change.by ? ` • ${change.by}` : ''}
+                                                                </span>
+                                                            </div>
+                                                        );
+                                                    })()}
+                                                </td>
+                                                <td className="px-4 py-3.5 whitespace-nowrap">
+                                                    {getStatusBadge(report.status)}
+                                                </td>
+                                                <td className="px-4 py-3.5 whitespace-nowrap">
+                                                    {getTypeBadge(report.category || report.type)}
+                                                </td>
+                                                <td className="px-5 py-4">
+                                                    <div className="flex flex-col gap-1 max-w-[320px]">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="font-bold text-gray-900 text-sm truncate" title={getDisplayTitle(report)}>
+                                                                {getDisplayTitle(report)}
+                                                            </span>
+                                                            {getPriorityBadge(report.priority)}
+                                                        </div>
+                                                        <div className="flex items-center gap-2">
+                                                            {report.protocol && (
+                                                                <span className="text-[11px] text-gray-400 font-mono">
+                                                                    Prot: {report.protocol}
+                                                                </span>
+                                                            )}
+                                                            {Array.isArray(report.comments) && report.comments.length > 0 && (
+                                                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200" title={`${report.comments.length} comentários registrados`}>
+                                                                    <MessageSquare className="w-2.5 h-2.5" />
+                                                                    {report.comments.length}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="px-5 py-4 whitespace-nowrap">
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="w-6 h-6 rounded-full bg-zinc-100 border border-zinc-200 flex items-center justify-center text-[10px] font-bold text-zinc-700">
+                                                            {(report.creatorName || 'U').charAt(0).toUpperCase()}
+                                                        </div>
+                                                        <span className="text-xs font-medium text-gray-700">
+                                                            {report.creatorName || 'Desconhecido'}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-5 py-4 whitespace-nowrap">
+                                                    {(() => {
+                                                        const name = getAssigneeName(report);
+                                                        return name ? (
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="w-6 h-6 rounded-full bg-sky-50 border border-sky-200 flex items-center justify-center text-[10px] font-bold text-sky-700">
+                                                                    {name.charAt(0).toUpperCase()}
+                                                                </div>
+                                                                <span className="text-xs font-medium text-gray-700 max-w-[140px] truncate" title={name}>{name}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-xs italic text-gray-400">Fila da liderança</span>
+                                                        );
+                                                    })()}
+                                                </td>
+                                                <td className="px-5 py-4 whitespace-nowrap text-center">
+                                                    {report.affectedClient === 'Sim' ? (
+                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-red-50 text-red-700 border border-red-200" title={report.howAffected}>
+                                                            <AlertTriangle className="w-3 h-3" /> Sim
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-xs text-gray-400">Não</span>
+                                                    )}
+                                                </td>
+                                                <td className="px-5 py-4 whitespace-nowrap text-right">
+                                                    <div className="flex items-center justify-end gap-1.5">
+                                                        <button
+                                                            onClick={(e) => { e.stopPropagation(); onOpen(report); }}
+                                                            className="p-1.5 text-blue-600 hover:bg-blue-50 hover:text-blue-700 rounded-lg transition-colors border border-transparent hover:border-blue-200 cursor-pointer"
+                                                            title="Ver Detalhes e Andamento"
+                                                            aria-label="Ver detalhes e andamento"
+                                                        >
+                                                            <Eye className="w-4 h-4" />
+                                                        </button>
+                                                        {canModify && (
+                                                            <>
+                                                                <button
+                                                                    onClick={(e) => { e.stopPropagation(); onEdit(report); }}
+                                                                    className="p-1.5 text-amber-600 hover:bg-amber-50 hover:text-amber-700 rounded-lg transition-colors border border-transparent hover:border-amber-200 cursor-pointer"
+                                                                    title="Editar Solicitação"
+                                                                    aria-label="Editar solicitação"
+                                                                >
+                                                                    <Edit2 className="w-4 h-4" />
+                                                                </button>
+                                                                <button
+                                                                    onClick={(e) => { e.stopPropagation(); onDelete(report); }}
+                                                                    className="p-1.5 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors border border-transparent hover:border-red-200 cursor-pointer"
+                                                                    title="Excluir"
+                                                                    aria-label="Excluir solicitação"
+                                                                >
+                                                                    <Trash2 className="w-4 h-4" />
+                                                                </button>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+    );
+});
 
 // Cabeçalho de coluna que ordena a tabela ao clicar (clicar de novo inverte)
 function SortHeader({ label, sortKey, sort, onSort, className = '' }) {
@@ -240,11 +490,6 @@ const Reports = () => {
     // ==========================================
     // HELPERS E FILTRAGEM
     // ==========================================
-    const getDisplayTitle = (r) => {
-        if (r.title && r.title.trim()) return r.title;
-        if (r.description) return `[Sem título] ${r.description.substring(0, 45)}...`;
-        return 'Solicitação Sem Título';
-    };
 
     // Extrai lista única de solicitantes (para filtro de Gestor/Supervisor)
     const uniqueCreators = useMemo(() => {
@@ -259,6 +504,8 @@ const Reports = () => {
     const assigneeOptions = useMemo(() => listAssignees(reports), [reports]);
 
     // Relatórios filtrados (e ordenados)
+    // A digitação na busca não bloqueia: a lista filtra com prioridade menor (useDeferredValue)
+    const deferredSearch = useDeferredValue(searchTerm);
     const filteredReports = useMemo(() => {
         const filtered = reports.filter(r => {
             const titleSafe = getDisplayTitle(r).toLowerCase();
@@ -270,9 +517,9 @@ const Reports = () => {
             const commentsSafe = Array.isArray(r.comments)
                 ? r.comments.map(c => `${c.content || ''} ${c.authorName || ''}`).join(' ').toLowerCase()
                 : '';
-            const searchLower = searchTerm.toLowerCase();
+            const searchLower = deferredSearch.toLowerCase();
 
-            const matchSearch = searchTerm === '' || 
+            const matchSearch = deferredSearch === '' || 
                 titleSafe.includes(searchLower) ||
                 descSafe.includes(searchLower) ||
                 protoSafe.includes(searchLower) ||
@@ -295,7 +542,7 @@ const Reports = () => {
             return matchSearch && matchStatus && matchCategory && matchDepartment && matchSla && matchType && matchPriority && matchClient && matchCreator && matchAssignee && matchRegion;
         });
         return sortReports(filtered, sort.key, sort.dir);
-    }, [reports, searchTerm, statusFilter, categoryFilter, departmentFilter, slaFilter, typeFilter, priorityFilter, clientImpactFilter, creatorFilter, assigneeFilter, regionFilter, myIds, sort]);
+    }, [reports, deferredSearch, statusFilter, categoryFilter, departmentFilter, slaFilter, typeFilter, priorityFilter, clientImpactFilter, creatorFilter, assigneeFilter, regionFilter, myIds, sort]);
 
     // Métricas para o Ribbon de Resumo
     const metricsSummary = useMemo(() => {
@@ -836,104 +1083,6 @@ ${report.description || 'Sem descrição'}`;
     // ==========================================
     // HELPERS VISUAIS
     // ==========================================
-    const getStatusBadge = (status) => {
-        switch (status) {
-            case 'Resolvido':
-            case 'Concluído':
-                return (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs">
-                        <CheckCircle className="w-3.5 h-3.5 text-emerald-600"/> Resolvido
-                    </span>
-                );
-            case 'Em Andamento':
-                return (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200 inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs">
-                        <span className="w-4 h-4 rounded-full bg-blue-200/90 border border-blue-400 flex items-center justify-center shrink-0">
-                            <Clock className="w-2.5 h-2.5 text-blue-700" />
-                        </span>
-                        Em Andamento
-                    </span>
-                );
-            case 'Suspenso':
-                return (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/25 inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs">
-                        <Hourglass className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" /> Suspenso
-                    </span>
-                );
-            case 'Recusado':
-            case 'Cancelado':
-                return (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700 border border-gray-300 inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs">
-                        <X className="w-3.5 h-3.5 text-gray-500"/> Cancelado
-                    </span>
-                );
-            default:
-                return (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs">
-                        <Clock className="w-3.5 h-3.5 text-amber-600"/> Pendente
-                    </span>
-                );
-        }
-    };
-
-    const getTypeIcon = (categoryOrType, className = "w-4 h-4") => {
-        const cat = normalizeCategory(categoryOrType);
-        if (cat === 'error_analysis') return <Bug className={`${className} text-rose-600`} />;
-        if (cat === 'task') return <CheckSquare className={`${className} text-sky-600`} />;
-        if (cat === 'system_improvement') return <Monitor className={`${className} text-indigo-600`} />;
-        if (cat === 'facility_improvement') return <Building className={`${className} text-emerald-600`} />;
-        return <Sparkles className={`${className} text-purple-600`} />;
-    };
-
-    const getTypeBadge = (categoryOrType) => {
-        const meta = getCategoryMetadata(categoryOrType);
-        const cat = normalizeCategory(categoryOrType);
-        return (
-            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${meta.theme.badgeClass}`}>
-                {cat === 'error_analysis' && <Bug className="w-3.5 h-3.5" />}
-                {cat === 'task' && <CheckSquare className="w-3.5 h-3.5" />}
-                {cat === 'system_improvement' && <Monitor className="w-3.5 h-3.5" />}
-                {cat === 'facility_improvement' && <Building className="w-3.5 h-3.5" />}
-                {cat === 'other' && <Sparkles className="w-3.5 h-3.5" />}
-                <span>{meta.label}</span>
-            </span>
-        );
-    };
-
-    const getPriorityBadge = (priority) => {
-        switch (priority) {
-            case 'Alta': 
-                return (
-                    <span className="text-[11px] font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-md border border-red-200 inline-flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse"></span>
-                        Alta
-                    </span>
-                );
-            case 'Baixa': 
-                return (
-                    <span className="text-[11px] font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-md border border-gray-200">
-                        Baixa
-                    </span>
-                );
-            case 'Normal': 
-            default:
-                return (
-                    <span className="text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
-                        Normal
-                    </span>
-                );
-        }
-    };
-
-    const formatDate = (dateStr) => {
-        if (!dateStr) return '--';
-        try {
-            return new Date(dateStr).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
-        } catch {
-            return dateStr;
-        }
-    };
-
     // Indicador deslizante entre os cartões de status (anima a troca de seleção)
     const SUMMARY_COLORS = { all: '#f43f5e', 'Pendente': '#f59e0b', 'Em Andamento': '#3b82f6', 'Suspenso': '#a855f7', 'Resolvido': '#10b981', impact: '#f43f5e' };
     const summaryKey = clientImpactFilter === 'Sim' ? 'impact' : (statusFilter || 'all');
@@ -953,6 +1102,15 @@ ${report.description || 'Sem descrição'}`;
         ro.observe(grid);
         return () => ro.disconnect();
     }, [summaryKey, showSummary, loading]);
+
+    // Callbacks estáveis para as linhas memoizadas (sempre chamam a versão mais recente dos handlers)
+    const rowActionsRef = useRef({});
+    useLayoutEffect(() => {
+        rowActionsRef.current = { open: handleOpenViewModal, edit: openEditModal, remove: setDeletingReport };
+    });
+    const onOpenRow = useCallback((r) => rowActionsRef.current.open(r), []);
+    const onEditRow = useCallback((r) => rowActionsRef.current.edit(r), []);
+    const onDeleteRow = useCallback((r) => rowActionsRef.current.remove(r), []);
 
     if (loading) {
         return (
@@ -1447,7 +1605,7 @@ ${report.description || 'Sem descrição'}`;
                         <div className="bg-white rounded-xl border border-gray-200 shadow-2xs overflow-hidden flex-1 min-h-0 flex flex-col">
                             <div className="overflow-x-auto overflow-y-auto flex-1">
                                 <table className="min-w-full divide-y divide-gray-200 text-sm">
-                                    <thead className="bg-subtle/90 text-muted-hub border-b border-subtle sticky top-0 z-10 backdrop-blur-xs">
+                                    <thead className="bg-subtle text-muted-hub border-b border-subtle sticky top-0 z-10">
                                         <tr>
                                             <th className="px-4 py-3.5 text-left font-bold text-xs uppercase tracking-wider">Ticket</th>
                                             <SortHeader label="SLA ISP" sortKey="sla" sort={sort} onSort={handleSort} />
@@ -1464,141 +1622,15 @@ ${report.description || 'Sem descrição'}`;
                                     </thead>
                                     <tbody className="divide-y divide-gray-200 bg-white">
                                         {visibleRows.map((report) => (
-                                            <tr
+                                            <ReportRow
                                                 key={report.id}
-                                                className="hover:bg-gray-50/80 focus-visible:bg-gray-50 focus-visible:outline-2 focus-visible:outline-red-500 transition-colors group cursor-pointer"
-                                                onClick={() => handleOpenViewModal(report)}
-                                                onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) handleOpenViewModal(report); }}
-                                                tabIndex={0}
-                                            >
-                                                <td className="px-4 py-3.5 whitespace-nowrap font-mono text-xs font-bold text-gray-500">
-                                                    #{report.id.slice(0, 6).toUpperCase()}
-                                                </td>
-                                                <td className="px-4 py-3.5 whitespace-nowrap">
-                                                    {(() => {
-                                                        const sla = calculateSlaStatus(report);
-                                                        return (
-                                                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10px] font-bold border ${sla.badgeClass}`}>
-                                                                <Clock className="w-3 h-3" />
-                                                                {sla.remainingText}
-                                                            </span>
-                                                        );
-                                                    })()}
-                                                </td>
-                                                <td className="px-4 py-3.5 whitespace-nowrap text-xs text-gray-600 font-medium">
-                                                    {formatDate(report.date)}
-                                                </td>
-                                                <td className="px-4 py-3.5 whitespace-nowrap">
-                                                    {(() => {
-                                                        const change = getLastChange(report);
-                                                        if (change.at === null) return <span className="text-xs text-gray-400">--</span>;
-                                                        const stale = isStale(report, nowMs);
-                                                        return (
-                                                            <div className="flex flex-col leading-tight" title={`${formatDateTime(change.at)}${change.by ? ` por ${change.by}` : ''}`}>
-                                                                <span className="text-xs font-medium text-gray-700">{formatDateTime(change.at, new Date(nowMs))}</span>
-                                                                <span className={`text-[11px] ${stale ? 'text-amber-600 font-semibold' : 'text-gray-400'}`}>
-                                                                    {formatRelativeTime(change.at, nowMs)}{change.by ? ` • ${change.by}` : ''}
-                                                                </span>
-                                                            </div>
-                                                        );
-                                                    })()}
-                                                </td>
-                                                <td className="px-4 py-3.5 whitespace-nowrap">
-                                                    {getStatusBadge(report.status)}
-                                                </td>
-                                                <td className="px-4 py-3.5 whitespace-nowrap">
-                                                    {getTypeBadge(report.category || report.type)}
-                                                </td>
-                                                <td className="px-5 py-4">
-                                                    <div className="flex flex-col gap-1 max-w-[320px]">
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="font-bold text-gray-900 text-sm truncate" title={getDisplayTitle(report)}>
-                                                                {getDisplayTitle(report)}
-                                                            </span>
-                                                            {getPriorityBadge(report.priority)}
-                                                        </div>
-                                                        <div className="flex items-center gap-2">
-                                                            {report.protocol && (
-                                                                <span className="text-[11px] text-gray-400 font-mono">
-                                                                    Prot: {report.protocol}
-                                                                </span>
-                                                            )}
-                                                            {Array.isArray(report.comments) && report.comments.length > 0 && (
-                                                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200" title={`${report.comments.length} comentários registrados`}>
-                                                                    <MessageSquare className="w-2.5 h-2.5" />
-                                                                    {report.comments.length}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                                <td className="px-5 py-4 whitespace-nowrap">
-                                                    <div className="flex items-center gap-2">
-                                                        <div className="w-6 h-6 rounded-full bg-zinc-100 border border-zinc-200 flex items-center justify-center text-[10px] font-bold text-zinc-700">
-                                                            {(report.creatorName || 'U').charAt(0).toUpperCase()}
-                                                        </div>
-                                                        <span className="text-xs font-medium text-gray-700">
-                                                            {report.creatorName || 'Desconhecido'}
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-5 py-4 whitespace-nowrap">
-                                                    {(() => {
-                                                        const name = getAssigneeName(report);
-                                                        return name ? (
-                                                            <div className="flex items-center gap-2">
-                                                                <div className="w-6 h-6 rounded-full bg-sky-50 border border-sky-200 flex items-center justify-center text-[10px] font-bold text-sky-700">
-                                                                    {name.charAt(0).toUpperCase()}
-                                                                </div>
-                                                                <span className="text-xs font-medium text-gray-700 max-w-[140px] truncate" title={name}>{name}</span>
-                                                            </div>
-                                                        ) : (
-                                                            <span className="text-xs italic text-gray-400">Fila da liderança</span>
-                                                        );
-                                                    })()}
-                                                </td>
-                                                <td className="px-5 py-4 whitespace-nowrap text-center">
-                                                    {report.affectedClient === 'Sim' ? (
-                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-red-50 text-red-700 border border-red-200" title={report.howAffected}>
-                                                            <AlertTriangle className="w-3 h-3" /> Sim
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-xs text-gray-400">Não</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-5 py-4 whitespace-nowrap text-right">
-                                                    <div className="flex items-center justify-end gap-1.5">
-                                                        <button
-                                                            onClick={(e) => { e.stopPropagation(); handleOpenViewModal(report); }}
-                                                            className="p-1.5 text-blue-600 hover:bg-blue-50 hover:text-blue-700 rounded-lg transition-colors border border-transparent hover:border-blue-200 cursor-pointer"
-                                                            title="Ver Detalhes e Andamento"
-                                                            aria-label="Ver detalhes e andamento"
-                                                        >
-                                                            <Eye className="w-4 h-4" />
-                                                        </button>
-                                                        {canEditOrDelete(report) && (
-                                                            <>
-                                                                <button
-                                                                    onClick={(e) => { e.stopPropagation(); openEditModal(report); }}
-                                                                    className="p-1.5 text-amber-600 hover:bg-amber-50 hover:text-amber-700 rounded-lg transition-colors border border-transparent hover:border-amber-200 cursor-pointer"
-                                                                    title="Editar Solicitação"
-                                                                    aria-label="Editar solicitação"
-                                                                >
-                                                                    <Edit2 className="w-4 h-4" />
-                                                                </button>
-                                                                <button
-                                                                    onClick={(e) => { e.stopPropagation(); setDeletingReport(report); }}
-                                                                    className="p-1.5 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors border border-transparent hover:border-red-200 cursor-pointer"
-                                                                    title="Excluir"
-                                                                    aria-label="Excluir solicitação"
-                                                                >
-                                                                    <Trash2 className="w-4 h-4" />
-                                                                </button>
-                                                            </>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
+                                                report={report}
+                                                nowMs={nowMs}
+                                                canModify={canEditOrDelete(report)}
+                                                onOpen={onOpenRow}
+                                                onEdit={onEditRow}
+                                                onDelete={onDeleteRow}
+                                            />
                                         ))}
                                     </tbody>
                                 </table>
