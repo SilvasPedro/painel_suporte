@@ -12,8 +12,9 @@ import { db } from '../services/firebase';
 import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
 import { useNotification } from '../context/NotificationContext';
 import { getHolidaysForYear, holidayTooltip } from '../utils/holidays';
+import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import { deriveSundayDayOffs, mergeAutoDayOffs } from '../utils/sundayDayOff';
-import { CYCLE_START, dropAssignmentsFrom } from '../utils/schedule5x2Cycle';
+import { CYCLE_START, SCHEDULE_5X2_CYCLE_DOC, dropAssignmentsFrom, deriveCycleDayOffs } from '../utils/schedule5x2Cycle';
 
 // Helper para obter dias do mês formatados em grade de calendário (com padding)
 const getCalendarMatrix = (year, month) => {
@@ -115,6 +116,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
     const [collaborators, setCollaborators] = useState([]);
     const [schedule, setSchedule] = useState({});
     const [sundayAssignments, setSundayAssignments] = useState({}); // plantão de domingo do mês (sunday_schedules)
+    const [cycle, setCycle] = useState(null); // Escala 5x2 (schedule_5x2/cycle): fonte das folgas de 16/12 em diante
     const [originalSchedule, setOriginalSchedule] = useState({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -215,11 +217,19 @@ export const DayOffSchedule = ({ readOnly = false }) => {
         return () => unsub();
     }, [documentId]);
 
+    // 2c. Ciclo 5x2: as folgas dele entram sozinhas a partir de 16/12
+    useEffect(() => {
+        const unsub = subscribeSharedDocument(SCHEDULE_5X2_COLLECTION, SCHEDULE_5X2_CYCLE_DOC, (docData) => setCycle(docData || null));
+        return () => unsub();
+    }, []);
+
     const effectiveSchedule = useMemo(() => {
         const auto = deriveSundayDayOffs({ year, month, sundayAssignments, collaborators });
-        // A partir de 16/12/2026 as folgas vêm da Escala 5x2 (aba Escalas Operacionais): aqui nada dessas datas aparece
-        return dropAssignmentsFrom(mergeAutoDayOffs(schedule, auto), CYCLE_START).kept;
-    }, [schedule, sundayAssignments, collaborators, year, month]);
+        // A partir de 16/12/2026 as folgas vêm da Escala 5x2 (ciclo de 3 semanas): lançamentos manuais e de domingo
+        // dessas datas não valem, e as folgas do ciclo entram automaticamente (só exibição, nada é gravado aqui)
+        const legacy = dropAssignmentsFrom(mergeAutoDayOffs(schedule, auto), CYCLE_START).kept;
+        return { ...legacy, ...deriveCycleDayOffs({ cycle, year, month, collaborators }) };
+    }, [schedule, sundayAssignments, collaborators, cycle, year, month]);
 
     // Navegação de Meses
     const handlePrevMonth = () => {
@@ -333,7 +343,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
         const { colab, sourceDate } = draggedItem;
 
         if (sourceDate === targetDate) return;
-        if (targetDate >= CYCLE_START) { showToast('A partir de 16/12 as folgas ficam na Escala 5x2.', 'info'); return; }
+        if (targetDate >= CYCLE_START) { showToast('A partir de 16/12 as folgas vêm da Escala 5x2 e entram automaticamente.', 'info'); return; }
 
         setSchedule(prev => {
             const next = { ...prev };
@@ -358,7 +368,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
     // Adição rápida via clique (modal/dropdown)
     const handleAddColabToDate = (colab, targetDate) => {
         if (readOnly || !targetDate || !colab) return;
-        if (targetDate >= CYCLE_START) { showToast('A partir de 16/12 as folgas ficam na Escala 5x2.', 'info'); setQuickAddDate(null); return; }
+        if (targetDate >= CYCLE_START) { showToast('A partir de 16/12 as folgas vêm da Escala 5x2 e entram automaticamente.', 'info'); setQuickAddDate(null); return; }
         setSchedule(prev => {
             const next = { ...prev };
             if (!next[targetDate]) next[targetDate] = [];
@@ -452,7 +462,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                             )}
                         </div>
                         <p className="text-xs text-secondary-hub hidden sm:block">
-                            Arraste os colaboradores ativos para os dias do mês ou clique em + para atribuir folgas. De 16/12 em diante vale a Escala 5x2 (Escalas Operacionais).
+                            Arraste os colaboradores ativos para os dias do mês ou clique em + para atribuir folgas. De 16/12 em diante as folgas entram sozinhas, vindas da Escala 5x2 (ciclo de 3 semanas).
                         </p>
                     </div>
                 </div>
@@ -824,7 +834,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                         </div>
 
                                                         {colab.auto && (
-                                                            <span className="text-[9px] font-black px-1 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0" title="Folga automática: não está no plantão deste domingo">Auto</span>
+                                                            <span className="text-[9px] font-black px-1 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0" title={colab.cycle ? (colab.holiday ? 'Feriado da Escala 5x2' : 'Folga fixa da Escala 5x2 (ciclo de 3 semanas)') : 'Folga automática: não está no plantão deste domingo'}>{colab.cycle ? '5x2' : 'Auto'}</span>
                                                         )}
 
                                                         {!readOnly && !colab.auto && (
@@ -981,7 +991,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                                     </div>
 
                                                                     {colab.auto && (
-                                                                        <span className="text-[9px] font-black px-1 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0" title="Folga automática: não está no plantão deste domingo">Auto</span>
+                                                                        <span className="text-[9px] font-black px-1 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0" title={colab.cycle ? (colab.holiday ? 'Feriado da Escala 5x2' : 'Folga fixa da Escala 5x2 (ciclo de 3 semanas)') : 'Folga automática: não está no plantão deste domingo'}>{colab.cycle ? '5x2' : 'Auto'}</span>
                                                                     )}
 
                                                                     {!readOnly && !colab.auto && (
@@ -1099,7 +1109,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                                                 </span>
                                                                             )}
                                                                             {(effectiveSchedule[dStr] || []).some(c => c.id === colab.id && c.auto) && (
-                                                                                <span className="text-[9px] font-black px-1 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0" title="Folga automática: não está no plantão deste domingo">Auto</span>
+                                                                                <span className="text-[9px] font-black px-1 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0" title={colab.cycle ? (colab.holiday ? 'Feriado da Escala 5x2' : 'Folga fixa da Escala 5x2 (ciclo de 3 semanas)') : 'Folga automática: não está no plantão deste domingo'}>{colab.cycle ? '5x2' : 'Auto'}</span>
                                                                             )}
                                                                             {!readOnly && !(effectiveSchedule[dStr] || []).some(c => c.id === colab.id && c.auto) && (
                                                                                 <button

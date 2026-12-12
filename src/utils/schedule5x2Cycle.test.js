@@ -4,7 +4,7 @@ import path from 'path';
 import {
     CYCLE_START, CYCLE_DAYS, CYCLE_WEEKS, buildCycleDates, groupWeeks, cycleWeekOf, normalizeName,
     parseCycleCsv, matchCollaborators, buildCycleDoc, getCycleDayStatus, countDays, weeksOutOfPattern, brToIso, weekRestCount, classifyRest, toggleDayCode,
-    isCycleActive, findCycleAssignment, upcomingRestDays, personWeeks, buildRotationTemplateCsv, dropAssignmentsFrom, visibleDayCount, rotationWeekOf
+    isCycleActive, findCycleAssignment, upcomingRestDays, personWeeks, buildRotationTemplateCsv, dropAssignmentsFrom, visibleDayCount, rotationWeekOf, deriveCycleDayOffs
 } from './schedule5x2Cycle';
 
 const CSV_FILE = path.resolve('extracao_relatorios/escala_5x2_ciclo_11_semanas.csv');
@@ -247,5 +247,24 @@ describe('semana atual do rodízio de 3 semanas', () => {
         expect(rotationWeekOf('2027-01-04').number).toBe(1);
         expect(rotationWeekOf('2027-01-12')).toMatchObject({ number: 2, restartsOn: '2027-01-25' });
         expect(rotationWeekOf('2027-02-28').number).toBe(2);
+    });
+});
+
+describe('folgas do ciclo na Escala de Folgas', () => {
+    // 16/12 qua T, 17 qui F, 18 sex H, 19 sáb F, 20 dom T ...
+    const cycle = { startDate: '2026-12-16', dayCount: 75, assignments: { a: { days: 'TFHFT'.padEnd(75, 'T') }, b: { days: 'FTTTT'.padEnd(75, 'T') } } };
+    const colabs = [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Bia' }, { id: 'c', name: 'Sem escala' }];
+
+    it('lista Folga e Feriado do ciclo por data, só para quem tem escala', () => {
+        const r = deriveCycleDayOffs({ cycle, year: 2026, month: 11, collaborators: colabs });
+        expect(Object.keys(r)).toEqual(['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19']);
+        expect(r['2026-12-16'].map((c) => c.id)).toEqual(['b']);
+        expect(r['2026-12-17']).toEqual([expect.objectContaining({ id: 'a', auto: true, cycle: true })]);
+        expect(r['2026-12-18'][0].holiday).toBe(true);
+    });
+
+    it('não gera nada antes do ciclo nem sem ciclo', () => {
+        expect(deriveCycleDayOffs({ cycle, year: 2026, month: 10, collaborators: colabs })).toEqual({});
+        expect(deriveCycleDayOffs({ cycle: null, year: 2026, month: 11, collaborators: colabs })).toEqual({});
     });
 });

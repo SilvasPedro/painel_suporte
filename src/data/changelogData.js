@@ -23,6 +23,13 @@ export const CHANGELOG_VERSIONS = [
         title: 'Escala atualizada com feriados',
         category: 'Escala 5x2',
         description: 'A escala do Suporte Interno foi revisada, com os plantões de Natal (25/12) e Ano Novo (01/01) e as folgas ajustadas. O modal mostra sempre as 3 semanas do ciclo em andamento, com as datas reais.'
+      },
+      {
+        icon: CalendarDays,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Folgas do ciclo na Escala de Folgas',
+        category: 'Escala 5x2',
+        description: 'De 16/12 em diante, a Escala de Folgas mostra sozinha as folgas e feriados do ciclo de 3 semanas de cada colaborador, sem precisar lançar nada à mão.'
       }
     ]
   },

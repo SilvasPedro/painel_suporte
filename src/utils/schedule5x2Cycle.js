@@ -473,3 +473,25 @@ export const personWeeks = (assignment, startDate = CYCLE_START, dayCount = CYCL
         rest: weekRestCount(days, w)
     }));
 };
+
+/**
+ * Folgas do mês vindas do ciclo 5x2 (para a Escala de Folgas): data -> colaboradores em Folga ou Feriado.
+ * Só vale de `cycle.startDate` em diante. Cada item leva `auto: true` (não se arrasta nem se remove) e
+ * `holiday: true` quando o descanso é feriado. `collaborators` são os ativos ({ id, name, ... }).
+ */
+export const deriveCycleDayOffs = ({ cycle, year, month, collaborators = [] }) => {
+    const result = {};
+    if (!cycle?.startDate || !cycle.assignments) return result;
+    const people = collaborators.filter((c) => c?.id && cycle.assignments[c.id]);
+    const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    for (let d = 1; d <= last; d += 1) {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const off = [];
+        people.forEach((c) => {
+            const code = getCycleDayStatus(cycle, c.id, iso);
+            if (code === 'F' || code === 'H') off.push({ ...c, auto: true, cycle: true, ...(code === 'H' ? { holiday: true } : {}) });
+        });
+        if (off.length) result[iso] = off;
+    }
+    return result;
+};
