@@ -79,6 +79,15 @@ describe('MyScale5x2Modal', () => {
         expect(html).not.toContain('28/12');
     });
 
+    it('mostra segunda 14/12 e terça 15/12 na primeira semana', () => {
+        const html = renderToString(
+            <MyScale5x2Modal isOpen onClose={() => {}} cycle={cycle} todayIso="2026-12-16" userName="Ana" assignment={{ days, shift: 'Abertura' }}
+                legacyDays={{ '2026-12-14': 'F', '2026-12-15': 'T' }} />
+        ).replace(/<!-- -->/g, '');
+        expect(html).toContain('Segunda, 14/12/2026: Folga');
+        expect(html).toContain('Terça, 15/12/2026: Trabalha');
+    });
+
     it('sem escala lançada avisa e aponta o chat', () => {
         const html = renderToString(<MyScale5x2Modal isOpen onClose={() => {}} cycle={null} assignment={null} todayIso="2026-12-10" />);
         expect(html).toContain('ainda não foi lançada');

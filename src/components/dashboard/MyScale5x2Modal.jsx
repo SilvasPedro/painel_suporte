@@ -22,7 +22,7 @@ const shortDate = (iso) => `${isoToBr(iso).slice(0, 5)} · ${WEEKDAYS[weekdayOfI
  * "Minha escala 5x2": o ciclo completo (16/12/2026 a 28/02/2027) só do colaborador, semana a semana,
  * com turno, horário e almoço. Somente leitura; vem do documento `schedule_5x2/cycle`.
  */
-export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, todayIso, userName }) {
+export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, todayIso, userName, legacyDays = {} }) {
     const startDate = cycle?.startDate || CYCLE_START;
     const dayCount = cycle?.dayCount || CYCLE_DAYS;
     const current = useMemo(() => rotationWeekOf(todayIso), [todayIso]);
@@ -32,10 +32,18 @@ export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, to
     const weeks = useMemo(() => (assignment
         ? personWeeks(assignment, startDate, dayCount)
             .filter((w) => w.dates[w.dates.length - 1] >= blockStart && w.dates[0] <= blockEnd)
-            .map((w) => ({ ...w, rotation: rotationWeekOf(w.dates[0])?.number || w.number }))
-        : []), [assignment, startDate, dayCount, blockStart, blockEnd]);
+            .map((w) => {
+                // A semana parcial (começa na quarta, 16/12) completa com segunda e terça, que vêm da escala antiga
+                const missing = (weekdayOfIso(w.dates[0]) + 6) % 7;
+                const before = Array.from({ length: missing }, (_, i) => {
+                    const iso = addDaysIso(w.dates[0], i - missing);
+                    return { iso, code: legacyDays[iso] || '?' };
+                });
+                return { ...w, before, rotation: rotationWeekOf(w.dates[0])?.number || w.number };
+            })
+        : []), [assignment, startDate, dayCount, blockStart, blockEnd, legacyDays]);
     const upcoming = useMemo(() => upcomingRestDays(assignment, startDate, todayIso, 4), [assignment, startDate, todayIso]);
-    const totals = useMemo(() => countDays(weeks.map((w) => w.codes.join('')).join('')), [weeks]);
+    const totals = useMemo(() => countDays(weeks.map((w) => w.before.map((b) => b.code).join('') + w.codes.join('')).join('')), [weeks]);
 
     return (
         <Modal
@@ -101,16 +109,14 @@ export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, to
                             </thead>
                             <tbody>
                                 {weeks.map((w) => {
-                                    const lead = (weekdayOfIso(w.dates[0]) + 6) % 7; // a semana parcial começa no meio (quarta)
                                     return (
                                         <tr key={w.number} className={cn(w.dates.includes(todayIso) && 'bg-sky-500/5')}>
                                             <th scope="row" className="text-left pl-1 align-middle">
                                                 <span className="block text-xs font-bold text-primary-hub">Semana {w.rotation}{w.dates.includes(todayIso) && <span className="ml-1 rounded bg-sky-600 text-white text-[9px] font-black px-1 py-0.5 align-middle">ATUAL</span>}</span>
                                                 <span className="block text-[10px] font-medium text-muted-hub">{isoToBr(w.dates[0]).slice(0, 5)} a {isoToBr(w.dates[w.dates.length - 1]).slice(0, 5)}</span>
                                             </th>
-                                            {Array.from({ length: lead }).map((_, i) => <td key={`lead-${i}`} />)}
-                                            {w.dates.map((iso, k) => {
-                                                const cell = CELL[w.codes[k]] || CELL['?'];
+                                            {[...w.before.map((b) => [b.iso, b.code]), ...w.dates.map((iso, k) => [iso, w.codes[k]])].map(([iso, code]) => {
+                                                const cell = CELL[code] || CELL['?'];
                                                 return (
                                                     <td
                                                         key={iso}

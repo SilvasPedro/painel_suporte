@@ -11,6 +11,7 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 - **Modal "Minha escala 5x2"**: exibe as 3 semanas do ciclo em andamento com as datas reais (inclui feriados e ajustes), em vez de ficar preso às 3 primeiras semanas.
 - **Escala atualizada** (`extracao_relatorios/escala_5x2_ciclo_11_semanas.csv`): dados da aba SUPORTE INTERNO da planilha NOVA ESCALA V2 e plantões de Natal (25/12) e Ano Novo (01/01) do comunicado do RH, com folga extra de Sarah Almeida em 29/12.
 - **Escala de Folgas** (`pages/DayOffSchedule.jsx`, `deriveCycleDayOffs`): de 16/12/2026 em diante as folgas e feriados do ciclo 5x2 (`schedule_5x2/cycle`) entram sozinhas no calendário, com o selo "5x2"; nada é gravado em `day_off_schedules` e o lançamento manual dessas datas continua bloqueado.
+- **Minha escala 5x2** (`MyScale5x2Modal`, `MyDashboard`): a primeira semana mostra também segunda 14/12 e terça 15/12, vindas da Escala de Folgas antiga (folga se lançada para o colaborador, senão trabalha).
 
 ## [v5.0.4] - 2026-12-11
 

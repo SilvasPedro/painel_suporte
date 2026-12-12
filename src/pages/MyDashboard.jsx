@@ -248,6 +248,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
 
     const [myTaskToday, setMyTaskToday] = useState(null);
     const [nextSundayShift, setNextSundayShift] = useState(null);
+    const [myManualOffs, setMyManualOffs] = useState([]); // todas as folgas lançadas à mão para mim (datas)
     const [manualNextDayOff, setManualNextDayOff] = useState(null); // próxima folga lançada na Escala de Folgas
     const [sundayAssignments, setSundayAssignments] = useState({}); // plantões de domingo de todos os meses
     const [cycle, setCycle] = useState(null);            // Escala 5x2 (schedule_5x2/cycle)
@@ -314,6 +315,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
 
         const unsubDayOff = subscribeSharedCollection("day_off_schedules", (items) => {
             let next = null;
+            const mine = [];
             const today = new Date();
             today.setHours(0, 0, 0, 0);
 
@@ -327,6 +329,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                         (currentUserName && c.name && c.name.trim().toLowerCase() === currentUserName.trim().toLowerCase()) ||
                         (currentUserEmail && c.email && c.email.trim().toLowerCase() === currentUserEmail.trim().toLowerCase())
                     )) {
+                        mine.push(dateStr);
                         const offDate = new Date(dateStr + 'T00:00:00');
                         if (offDate >= today) {
                             if (!next || offDate < new Date(next + 'T00:00:00')) {
@@ -337,6 +340,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                 }
             });
             setManualNextDayOff(next);
+            setMyManualOffs(mine);
         });
 
         const unsubCycle = subscribeSharedDocument(SCHEDULE_5X2_COLLECTION, SCHEDULE_5X2_CYCLE_DOC, (docData) => {
@@ -446,6 +450,10 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
         () => findCycleAssignment(cycle, [currentUserId, currentUser?.uid, currentUser?.firestoreId, currentUser?.id]),
         [cycle, currentUserId, currentUser]
     );
+    // Segunda 14/12 e terça 15/12 ainda são da escala antiga: folga se foi lançada para mim, senão trabalha
+    const legacyDays = useMemo(() => Object.fromEntries(
+        ['2026-12-14', '2026-12-15'].map((iso) => [iso, myManualOffs.includes(iso) ? 'F' : 'T'])
+    ), [myManualOffs]);
     const rotationNow = useMemo(() => rotationWeekOf(todayISO), [todayISO]);
     const cycleRest = useMemo(
         () => upcomingRestDays(myAssignment, cycle?.startDate, todayISO, 3),
@@ -872,6 +880,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                 assignment={myAssignment}
                 todayIso={todayISO}
                 userName={currentUser?.name}
+                legacyDays={legacyDays}
             />
 
             {/* FÉRIAS E AGENDA */}
