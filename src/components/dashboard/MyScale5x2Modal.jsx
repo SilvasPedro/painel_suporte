@@ -3,7 +3,7 @@ import { CalendarRange, Clock, Utensils, HelpCircle, Coffee } from 'lucide-react
 import { Modal } from '../ui';
 import { cn } from '../../utils/cn';
 import {
-    CYCLE_START, CYCLE_DAYS, VISIBLE_WEEKS, visibleDayCount, buildCycleDates, personWeeks, upcomingRestDays, countDays, isoToBr, weekdayOfIso
+    CYCLE_START, CYCLE_DAYS, ROTATION_ANCHOR, personWeeks, addDaysIso, upcomingRestDays, countDays, isoToBr, weekdayOfIso, rotationWeekOf, ROTATION_WEEKS
 } from '../../utils/schedule5x2Cycle';
 import { openScheduleChat } from '../../utils/scheduleChat';
 
@@ -25,11 +25,17 @@ const shortDate = (iso) => `${isoToBr(iso).slice(0, 5)} · ${WEEKDAYS[weekdayOfI
 export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, todayIso, userName }) {
     const startDate = cycle?.startDate || CYCLE_START;
     const dayCount = cycle?.dayCount || CYCLE_DAYS;
-    // Só as semanas 1 a 3 aparecem; o restante do ciclo fica oculto
-    const shownDays = useMemo(() => visibleDayCount(buildCycleDates(startDate, dayCount)), [startDate, dayCount]);
-    const weeks = useMemo(() => (assignment ? personWeeks(assignment, startDate, dayCount).slice(0, VISIBLE_WEEKS) : []), [assignment, startDate, dayCount]);
+    const current = useMemo(() => rotationWeekOf(todayIso), [todayIso]);
+    // Mostra as 3 semanas do ciclo em andamento (da Semana 1 em diante), com as datas reais, inclusive feriados
+    const blockStart = current ? addDaysIso(current.from, -(current.number - 1) * 7) : ROTATION_ANCHOR;
+    const blockEnd = addDaysIso(blockStart, ROTATION_WEEKS * 7 - 1);
+    const weeks = useMemo(() => (assignment
+        ? personWeeks(assignment, startDate, dayCount)
+            .filter((w) => w.dates[w.dates.length - 1] >= blockStart && w.dates[0] <= blockEnd)
+            .map((w) => ({ ...w, rotation: rotationWeekOf(w.dates[0])?.number || w.number }))
+        : []), [assignment, startDate, dayCount, blockStart, blockEnd]);
     const upcoming = useMemo(() => upcomingRestDays(assignment, startDate, todayIso, 4), [assignment, startDate, todayIso]);
-    const totals = useMemo(() => countDays(String(assignment?.days || '').slice(0, shownDays)), [assignment, shownDays]);
+    const totals = useMemo(() => countDays(weeks.map((w) => w.codes.join('')).join('')), [weeks]);
 
     return (
         <Modal
@@ -37,7 +43,7 @@ export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, to
             onClose={onClose}
             size="xl"
             title="Minha escala 5x2"
-            description={`${userName || 'Colaborador'} · semanas 1 a 3, a partir de ${isoToBr(startDate)}`}
+            description={`${userName || 'Colaborador'} · ciclo de ${ROTATION_WEEKS} semanas em andamento (${isoToBr(blockStart).slice(0, 5)} a ${isoToBr(blockEnd).slice(0, 5)})`}
             footer={(
                 <div className="flex items-center justify-between gap-3 w-full">
                     <button type="button" onClick={() => { onClose(); openScheduleChat(); }} className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
@@ -71,9 +77,17 @@ export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, to
                             {upcoming.length === 0
                                 ? <p className="text-sm font-bold text-primary-hub">Nenhuma até o fim do ciclo</p>
                                 : <p className="text-sm font-bold text-primary-hub">{upcoming.map((d) => shortDate(d.iso)).join(' · ')}</p>}
-                            <p className="text-xs text-secondary-hub">{totals.off} folga(s) e {totals.holiday} feriado(s) no ciclo</p>
+                            <p className="text-xs text-secondary-hub">{totals.off} folga(s) e {totals.holiday} feriado(s) neste ciclo de 3 semanas</p>
                         </div>
                     </div>
+
+                    {current && (
+                        <div className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1" role="status">
+                            <span className="inline-flex items-center rounded-lg bg-sky-600 text-white text-xs font-black px-2.5 py-1">Semana {current.number} de {ROTATION_WEEKS}</span>
+                            <span className="text-xs font-semibold text-primary-hub">Você está na {current.number}ª semana do ciclo ({isoToBr(current.from).slice(0, 5)} a {isoToBr(current.to).slice(0, 5)}).</span>
+                            <span className="text-[11px] text-secondary-hub">O ciclo de {ROTATION_WEEKS} semanas recomeça na Semana 1 em {isoToBr(current.restartsOn).slice(0, 5)}{current.number === ROTATION_WEEKS ? ' (semana que vem)' : ''}.</span>
+                        </div>
+                    )}
 
                     {assignment.note && <p className="text-xs text-secondary-hub rounded-xl border border-subtle bg-subtle/50 px-3 py-2">{assignment.note}</p>}
 
@@ -89,9 +103,9 @@ export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, to
                                 {weeks.map((w) => {
                                     const lead = (weekdayOfIso(w.dates[0]) + 6) % 7; // a semana parcial começa no meio (quarta)
                                     return (
-                                        <tr key={w.number}>
+                                        <tr key={w.number} className={cn(w.dates.includes(todayIso) && 'bg-sky-500/5')}>
                                             <th scope="row" className="text-left pl-1 align-middle">
-                                                <span className="block text-xs font-bold text-primary-hub">Semana {w.number}</span>
+                                                <span className="block text-xs font-bold text-primary-hub">Semana {w.rotation}{w.dates.includes(todayIso) && <span className="ml-1 rounded bg-sky-600 text-white text-[9px] font-black px-1 py-0.5 align-middle">ATUAL</span>}</span>
                                                 <span className="block text-[10px] font-medium text-muted-hub">{isoToBr(w.dates[0]).slice(0, 5)} a {isoToBr(w.dates[w.dates.length - 1]).slice(0, 5)}</span>
                                             </th>
                                             {Array.from({ length: lead }).map((_, i) => <td key={`lead-${i}`} />)}
@@ -114,7 +128,7 @@ export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, to
                             </tbody>
                         </table>
                     </div>
-                    <p className="text-[11px] text-muted-hub">O dia de hoje aparece com contorno vermelho.</p>
+                    <p className="text-[11px] text-muted-hub">O dia de hoje aparece com contorno vermelho. As 3 semanas se repetem em sequência e as datas já trazem feriados e ajustes.</p>
                 </div>
             )}
         </Modal>

@@ -1,13 +1,36 @@
 import { HelpCircle, Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange, Smartphone, Download, Palette as PaletteIcon, Image as ImageIcon } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v5.0.4';
+export const CURRENT_VERSION = 'v5.0.5';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v5.0.4',
+    version: 'v5.0.5',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v5.0.5: a Escala 5x2 agora mostra em qual semana do ciclo de 3 semanas você está e quando ele recomeça, com a escala atualizada do Suporte Interno.',
+    items: [
+      {
+        icon: CalendarRange,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Semana atual do ciclo',
+        category: 'Escala 5x2',
+        description: 'Em "Minha escala 5x2" e no cartão de folga você vê "Semana 1, 2 ou 3 de 3", o período da semana e a data em que o ciclo volta à Semana 1. A semana atual fica destacada.'
+      },
+      {
+        icon: Calendar,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Escala atualizada com feriados',
+        category: 'Escala 5x2',
+        description: 'A escala do Suporte Interno foi revisada, com os plantões de Natal (25/12) e Ano Novo (01/01) e as folgas ajustadas. O modal mostra sempre as 3 semanas do ciclo em andamento, com as datas reais.'
+      }
+    ]
+  },
+  {
+    version: 'v5.0.4',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v5.0.4: menu único de personalização na barra do topo (tema, ícones, fonte e estilo sazonal), novo tema de Ano Novo e busca ampliada e centralizada.',
     items: [
       {

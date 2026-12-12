@@ -148,6 +148,23 @@ export const rotationIndexOf = (iso, anchor = ROTATION_ANCHOR) => {
     return week * 7 + ROTATION_DAY_ORDER.indexOf(weekdayOfIso(iso));
 };
 
+/**
+ * Semana do rodízio em que uma data cai: 1, 2 ou 3 (volta à 1 a cada 3 semanas, sempre de segunda a domingo).
+ * Devolve { number, from, to, restartsOn }: `restartsOn` é a segunda em que o rodízio volta à Semana 1.
+ * Antes da âncora (14/12/2026) devolve null.
+ */
+export const rotationWeekOf = (iso, anchor = ROTATION_ANCHOR) => {
+    if (!iso || iso < anchor) return null;
+    const monday = addDaysIso(iso, -((weekdayOfIso(iso) + 6) % 7));
+    const number = (Math.floor(daysBetween(anchor, monday) / 7) % ROTATION_WEEKS) + 1;
+    return {
+        number,
+        from: monday,
+        to: addDaysIso(monday, 6),
+        restartsOn: addDaysIso(monday, (ROTATION_WEEKS - number + 1) * 7)
+    };
+};
+
 /** Repete o padrão de 21 letras (T/F) pelas datas do ciclo e devolve a matriz "TFFTT...". */
 export const expandRotation = (pattern, dates, anchor = ROTATION_ANCHOR) =>
     dates.map((iso) => pattern[rotationIndexOf(iso, anchor)] || '?').join('');

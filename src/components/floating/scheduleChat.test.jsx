@@ -61,6 +61,24 @@ describe('MyScale5x2Modal', () => {
         expect(buildCycleDates()).toHaveLength(75);
     });
 
+    it('informa a semana atual do ciclo de 3 semanas e quando ele recomeça', () => {
+        const html = renderToString(
+            <MyScale5x2Modal isOpen onClose={() => {}} cycle={cycle} todayIso="2026-12-23" userName="Ana" assignment={{ days, shift: 'Abertura' }} />
+        ).replace(/<!-- -->/g, '');
+        expect(html).toContain('Semana 2 de 3');
+        expect(html).toContain('recomeça na Semana 1 em 04/01');
+        expect(html).toContain('ATUAL');
+    });
+
+    it('depois que o ciclo recomeça, mostra as datas do novo ciclo', () => {
+        const html = renderToString(
+            <MyScale5x2Modal isOpen onClose={() => {}} cycle={cycle} todayIso="2027-01-12" userName="Ana" assignment={{ days, shift: 'Abertura' }} />
+        ).replace(/<!-- -->/g, '');
+        expect(html).toContain('Semana 2 de 3');
+        expect(html).toContain('04/01 a 24/01');
+        expect(html).not.toContain('28/12');
+    });
+
     it('sem escala lançada avisa e aponta o chat', () => {
         const html = renderToString(<MyScale5x2Modal isOpen onClose={() => {}} cycle={null} assignment={null} todayIso="2026-12-10" />);
         expect(html).toContain('ainda não foi lançada');

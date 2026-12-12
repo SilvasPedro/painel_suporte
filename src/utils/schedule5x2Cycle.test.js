@@ -4,7 +4,7 @@ import path from 'path';
 import {
     CYCLE_START, CYCLE_DAYS, CYCLE_WEEKS, buildCycleDates, groupWeeks, cycleWeekOf, normalizeName,
     parseCycleCsv, matchCollaborators, buildCycleDoc, getCycleDayStatus, countDays, weeksOutOfPattern, brToIso, weekRestCount, classifyRest, toggleDayCode,
-    isCycleActive, findCycleAssignment, upcomingRestDays, personWeeks, buildRotationTemplateCsv, dropAssignmentsFrom, visibleDayCount
+    isCycleActive, findCycleAssignment, upcomingRestDays, personWeeks, buildRotationTemplateCsv, dropAssignmentsFrom, visibleDayCount, rotationWeekOf
 } from './schedule5x2Cycle';
 
 const CSV_FILE = path.resolve('extracao_relatorios/escala_5x2_ciclo_11_semanas.csv');
@@ -234,5 +234,18 @@ describe('semanas visíveis', () => {
         expect(weeks).toHaveLength(3);
         expect(weeks[0].dates).toHaveLength(5);
         expect(weeks[2].dates[weeks[2].dates.length - 1]).toBe('2027-01-03');
+    });
+});
+
+describe('semana atual do rodízio de 3 semanas', () => {
+    it('conta 1, 2 e 3 e volta à 1, sempre de segunda a domingo', () => {
+        expect(rotationWeekOf('2026-12-13')).toBeNull();
+        expect(rotationWeekOf('2026-12-14')).toMatchObject({ number: 1, from: '2026-12-14', to: '2026-12-20', restartsOn: '2027-01-04' });
+        expect(rotationWeekOf('2026-12-20').number).toBe(1);
+        expect(rotationWeekOf('2026-12-21').number).toBe(2);
+        expect(rotationWeekOf('2027-01-03')).toMatchObject({ number: 3, restartsOn: '2027-01-04' });
+        expect(rotationWeekOf('2027-01-04').number).toBe(1);
+        expect(rotationWeekOf('2027-01-12')).toMatchObject({ number: 2, restartsOn: '2027-01-25' });
+        expect(rotationWeekOf('2027-02-28').number).toBe(2);
     });
 });

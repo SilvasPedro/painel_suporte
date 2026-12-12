@@ -4,6 +4,13 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v5.0.5] - 2026-12-12
+
+### 📅 Escala 5x2 (Suporte Interno)
+- **Semana atual do ciclo** (`utils/schedule5x2Cycle.js` → `rotationWeekOf`): o rodízio de 3 semanas (Semana 1 a partir de 14/12/2026, segunda a domingo) volta à Semana 1 a cada 3 semanas. "Minha escala 5x2" mostra "Semana X de 3", o selo ATUAL e quando o ciclo recomeça; o cartão do painel traz o mesmo resumo.
+- **Modal "Minha escala 5x2"**: exibe as 3 semanas do ciclo em andamento com as datas reais (inclui feriados e ajustes), em vez de ficar preso às 3 primeiras semanas.
+- **Escala atualizada** (`extracao_relatorios/escala_5x2_ciclo_11_semanas.csv`): dados da aba SUPORTE INTERNO da planilha NOVA ESCALA V2 e plantões de Natal (25/12) e Ano Novo (01/01) do comunicado do RH, com folga extra de Sarah Almeida em 29/12.
+
 ## [v5.0.4] - 2026-12-11
 
 ### 🎨 Interface

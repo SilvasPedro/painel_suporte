@@ -21,7 +21,7 @@ import { BorderBeam } from '../components/magicui';
 import { nextAutoSundayOff } from '../utils/sundayDayOff';
 import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import {
-    SCHEDULE_5X2_CYCLE_DOC, CYCLE_START, isCycleActive, findCycleAssignment, upcomingRestDays, isoToBr
+    SCHEDULE_5X2_CYCLE_DOC, CYCLE_START, isCycleActive, findCycleAssignment, upcomingRestDays, isoToBr, rotationWeekOf, ROTATION_WEEKS
 } from '../utils/schedule5x2Cycle';
 import MyScale5x2Modal from '../components/dashboard/MyScale5x2Modal';
 import { cn } from '../utils/cn';
@@ -446,6 +446,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
         () => findCycleAssignment(cycle, [currentUserId, currentUser?.uid, currentUser?.firestoreId, currentUser?.id]),
         [cycle, currentUserId, currentUser]
     );
+    const rotationNow = useMemo(() => rotationWeekOf(todayISO), [todayISO]);
     const cycleRest = useMemo(
         () => upcomingRestDays(myAssignment, cycle?.startDate, todayISO, 3),
         [myAssignment, cycle?.startDate, todayISO]
@@ -820,6 +821,12 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                                 <Badge variant={cycleActive ? 'success' : 'info'} size="sm" className="mt-1">
                                     {cycleActive ? 'Em vigor' : `Começa dia ${isoToBr(cycle?.startDate || CYCLE_START).slice(0, 5)}`}
                                 </Badge>
+                                {cycleActive && rotationNow && (
+                                    <p className="mt-2 text-xs font-bold text-sky-600 dark:text-sky-400">
+                                        Semana {rotationNow.number} de {ROTATION_WEEKS} · {isoToBr(rotationNow.from).slice(0, 5)} a {isoToBr(rotationNow.to).slice(0, 5)}
+                                        <span className="block font-medium text-muted-hub">Recomeça na Semana 1 em {isoToBr(rotationNow.restartsOn).slice(0, 5)}</span>
+                                    </p>
+                                )}
                                 {cycleActive && cycleRest.length > 0 ? (
                                     <ul className="mt-3 space-y-1">
                                         {cycleRest.map(({ iso, code }) => {
