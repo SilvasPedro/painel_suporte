@@ -14,6 +14,7 @@ import { subscribeSharedCollection, subscribeSharedDocument } from '../services/
 import { useAuth } from '../context/AuthContext';
 import { usePermissions } from '../context/PermissionsContext';
 import { useNotification } from '../context/NotificationContext';
+import { SHIFT_IDS, normalizeShift, isShift } from '../utils/shifts';
 
 // Definição das 4 Camadas (Tiers) do Organograma com cores e identidades visuais
 const TIERS_CONFIG = [
@@ -140,7 +141,7 @@ const OrgChart = ({ readOnly }) => {
 
     // Estados de Filtro do Painel Lateral
     const [searchTerm, setSearchTerm] = useState('');
-    const [shiftFilter, setShiftFilter] = useState('all'); // all | Manhã | Tarde | Noite
+    const [shiftFilter, setShiftFilter] = useState('all'); // all | Abertura | Intermediário | Encerramento
 
     // Menu rápido de movimentação por clique (sem arrastar)
     const [activeActionMenu, setActiveActionMenu] = useState(null); // { colabId, sourceLevel }
@@ -210,24 +211,9 @@ const OrgChart = ({ readOnly }) => {
                 (c.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                 (c.role || '').toLowerCase().includes(searchTerm.toLowerCase());
             
-            const matchesShift = (() => {
-                if (shiftFilter === 'all') return true;
-                const s = String(c.shift || '').trim();
-                const sLower = s.toLowerCase();
-                if (shiftFilter === 'Manhã I') {
-                    return s === 'Manhã I' || (sLower.includes('manh') && (sLower.includes('i') || sLower.includes('1')) && !sLower.includes('ii') && !sLower.includes('2')) || s === 'Manhã';
-                }
-                if (shiftFilter === 'Manhã II') {
-                    return s === 'Manhã II' || (sLower.includes('manh') && (sLower.includes('ii') || sLower.includes('2')));
-                }
-                if (shiftFilter === 'Tarde') {
-                    return s === 'Tarde' || sLower.includes('tard');
-                }
-                if (shiftFilter === 'Noturno') {
-                    return s === 'Noturno' || s === 'Noite' || sLower.includes('noturn') || sLower.includes('noit');
-                }
-                return s === shiftFilter;
-            })();
+            const matchesShift = shiftFilter === 'all' || (SHIFT_IDS.includes(shiftFilter)
+                ? isShift(c.shift, shiftFilter)
+                : String(c.shift || '').trim() === shiftFilter);
             return matchesSearch && matchesShift;
         });
     }, [unassignedCollaborators, searchTerm, shiftFilter]);
@@ -270,7 +256,7 @@ const OrgChart = ({ readOnly }) => {
                 next[targetLevel].push({
                     id: colab.id,
                     name: colab.name,
-                    shift: colab.shift || 'Não informado',
+                    shift: colab.shift ? normalizeShift(colab.shift) : 'Não informado',
                     role: colab.role || '',
                     email: colab.email || '',
                     photoUrl: colab.photoUrl || null
@@ -328,7 +314,7 @@ const OrgChart = ({ readOnly }) => {
                     next[target].push({
                         id: colab.id,
                         name: colab.name,
-                        shift: colab.shift || 'Não informado',
+                        shift: colab.shift ? normalizeShift(colab.shift) : 'Não informado',
                         role: colab.role || '',
                         email: colab.email || '',
                         photoUrl: colab.photoUrl || null
@@ -440,34 +426,19 @@ const OrgChart = ({ readOnly }) => {
     };
 
     // Helper de Ícone de Turno
+    const SHIFT_BADGE_UI = {
+        'Abertura': { Icon: Sun, box: 'bg-amber-50 text-amber-800 border-amber-300', icon: 'text-amber-500' },
+        'Intermediário': { Icon: Sunset, box: 'bg-sky-50 text-sky-900 border-sky-300', icon: 'text-sky-600' },
+        'Encerramento': { Icon: Moon, box: 'bg-indigo-50 text-indigo-900 border-indigo-300', icon: 'text-indigo-600' }
+    };
     const renderShiftBadge = (shift) => {
-        const s = String(shift || '').trim();
-        const sLower = s.toLowerCase();
-        if (s === 'Manhã I' || (sLower.includes('manh') && (sLower.includes('i') || sLower.includes('1')) && !sLower.includes('ii') && !sLower.includes('2')) || s === 'Manhã') {
+        const id = normalizeShift(shift, '');
+        const ui = SHIFT_BADGE_UI[id];
+        if (ui) {
+            const { Icon } = ui;
             return (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300">
-                    <Sun className="w-2.5 h-2.5 text-amber-500" /> Manhã I
-                </span>
-            );
-        }
-        if (s === 'Manhã II' || (sLower.includes('manh') && (sLower.includes('ii') || sLower.includes('2')))) {
-            return (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-yellow-50 text-yellow-900 border border-yellow-300">
-                    <Sun className="w-2.5 h-2.5 text-yellow-600" /> Manhã II
-                </span>
-            );
-        }
-        if (s === 'Tarde' || sLower.includes('tard')) {
-            return (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-50 text-orange-800 border border-orange-300">
-                    <Sunset className="w-2.5 h-2.5 text-orange-500" /> Tarde
-                </span>
-            );
-        }
-        if (s === 'Noturno' || s === 'Noite' || sLower.includes('noturn') || sLower.includes('noit')) {
-            return (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-900 border border-indigo-300">
-                    <Moon className="w-2.5 h-2.5 text-indigo-600" /> Noturno
+                <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border ${ui.box}`}>
+                    <Icon className={`w-2.5 h-2.5 ${ui.icon}`} /> {id}
                 </span>
             );
         }
@@ -733,7 +704,7 @@ const OrgChart = ({ readOnly }) => {
 
                                 {/* Filtro Rápido de Turno */}
                                 <div className="flex items-center gap-1 flex-wrap">
-                                    {['all', 'Manhã I', 'Manhã II', 'Tarde', 'Noturno'].map((shift) => (
+                                    {['all', ...SHIFT_IDS].map((shift) => (
                                         <button
                                             key={shift}
                                             type="button"

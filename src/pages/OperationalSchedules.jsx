@@ -4,12 +4,22 @@ import {
     CalendarDays, Calendar, Save, Loader2, Users, GripVertical, 
     X, Phone, MessageCircle, LifeBuoy, Search, ChevronLeft, 
     ChevronRight, ChevronDown, ChevronsUpDown, Minimize2, Plus, 
-    AlertCircle, CheckCircle2, Sparkles, Filter, Upload, Download, FileSpreadsheet, CalendarRange
+    AlertCircle, CheckCircle2, Sparkles, Filter, Upload, Download, FileSpreadsheet, CalendarRange, CalendarClock
 } from 'lucide-react';
 import Schedule5x2 from './Schedule5x2';
-import { CYCLE_START } from '../utils/schedule5x2Cycle';
+import { CYCLE_START, SCHEDULE_5X2_CYCLE_DOC, isoToBr, normalizeName } from '../utils/schedule5x2Cycle';
+import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
+import {
+    DAILY_SCHEDULE_COLLECTION, DAILY_FIXED_DOC, DAILY_SCHEDULED_DOC, DAY_KEYS, ROLE_KEYS, DAY_LABELS, ROLE_LABELS, formatCountdown,
+    slimAssignments, resolveDailySchedule, effectiveAtMs, defaultProgramDate, countAllocations, hasAllocations,
+    parseDailyScheduleCsv, buildDailyCsv, diffDailySchedules
+} from '../utils/dailyScheduleProgram';
+import { SHIFTS, SHIFTS_MAP, normalizeShift } from '../utils/shifts';
+import { sundaysOfMonthIso, isDateInCycle, deriveCyclePlantao, mergePlantao } from '../utils/sundayPlantao';
+import DailyProgramBar from '../components/schedules/DailyProgramBar';
+import ProgramScheduleModal from '../components/schedules/ProgramScheduleModal';
 import { formatBR } from '../utils/vacationSchedule';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
 import { useNotification } from '../context/NotificationContext';
@@ -55,12 +65,9 @@ const ROLES = [
 ];
 
 const SHIFT_BADGES = {
-    'Manhã I': 'bg-blue-50 text-blue-700 border-blue-200',
-    'Manhã II': 'bg-sky-50 text-sky-700 border-sky-200',
-    'Tarde I': 'bg-purple-50 text-purple-700 border-purple-200',
-    'Tarde II': 'bg-violet-50 text-violet-700 border-violet-200',
-    'Noturno': 'bg-amber-50 text-amber-800 border-amber-200',
-    'Madrugada': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    'Abertura': SHIFTS_MAP['Abertura'].badge,
+    'Intermediário': SHIFTS_MAP['Intermediário'].badge,
+    'Encerramento': SHIFTS_MAP['Encerramento'].badge,
     'default': 'bg-subtle text-secondary-hub border-subtle'
 };
 
@@ -75,26 +82,6 @@ const getSundaysInMonth = (year, month) => {
         date.setDate(date.getDate() + 7);
     }
     return sundays;
-};
-
-// Reduz cada colaborador alocado aos campos essenciais (sem foto/base64),
-// evitando estourar o limite de 1 MB por documento do Firestore.
-const slimColab = (c) => ({
-    id: c.id,
-    name: c.name,
-    shift: c.shift || 'Manhã I',
-    role: c.role || 'Colaborador'
-});
-
-const slimAssignments = (assignments) => {
-    const walk = (value) => {
-        if (Array.isArray(value)) return value.map(slimColab);
-        if (value && typeof value === 'object') {
-            return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v)]));
-        }
-        return value;
-    };
-    return walk(assignments || {});
 };
 
 const formatDateString = (date) => {
@@ -128,12 +115,26 @@ export const OperationalSchedules = ({
     const [searchColab, setSearchColab] = useState('');
     const [shiftFilter, setShiftFilter] = useState('all');
 
-    // Estado da Escala Diária (Documento fixo: "fixed_schedule")
-    const [dailySchedule, setDailySchedule] = useState({});
+    // Escala Diária: vigente ("fixed_schedule") e programada ("scheduled", começa às 00:00 do dia escolhido)
+    const [fixedDoc, setFixedDoc] = useState(null);
+    const [scheduledDoc, setScheduledDoc] = useState(null);
+    const [now, setNow] = useState(() => new Date());
+    const [dailySchedule, setDailySchedule] = useState({});          // buffer de edição da escala vigente
     const [originalDailySchedule, setOriginalDailySchedule] = useState({});
+    const [syncedResolvedKey, setSyncedResolvedKey] = useState(null);
     const [loadingDaily, setLoadingDaily] = useState(true);
     const [savingDaily, setSavingDaily] = useState(false);
+    const [programMode, setProgramMode] = useState(false);           // true: vendo/editando a escala programada
+    const [programDraft, setProgramDraft] = useState(null);          // rascunho da escala programada (null = ainda não aberto)
+    const [programDate, setProgramDate] = useState('');
+    const [programModalOpen, setProgramModalOpen] = useState(false);
+    const [savingProgram, setSavingProgram] = useState(false);
+    const [importReport, setImportReport] = useState(null);
+    const [nameFilter, setNameFilter] = useState('');                  // filtro por nome na Escala Diária
     const csvFileInputRef = useRef(null);
+
+    // Escala 5x2 (schedule_5x2/cycle): de onde vêm os plantonistas automáticos de domingo
+    const [cycle, setCycle] = useState(null);
 
     // Estado da Escala de Plantão (Documento mensal: "YYYY-MM")
     const [currentSundayDate, setCurrentSundayDate] = useState(new Date());
@@ -193,6 +194,7 @@ export const OperationalSchedules = ({
     const sundayMonth = currentSundayDate.getMonth();
     const sundayDocumentId = `${sundayYear}-${String(sundayMonth + 1).padStart(2, '0')}`;
     const sundays = useMemo(() => getSundaysInMonth(sundayYear, sundayMonth), [sundayYear, sundayMonth]);
+    const sundayIsos = useMemo(() => sundaysOfMonthIso(sundayYear, sundayMonth), [sundayYear, sundayMonth]);
 
     // 1. Carrega Colaboradores Ativos
     useEffect(() => {
@@ -202,7 +204,7 @@ export const OperationalSchedules = ({
                 .map(c => ({
                     id: c.id || c.firestoreId || c.uid,
                     name: c.name || c.email?.split('@')[0] || 'Colaborador',
-                    shift: c.shift || 'Manhã I',
+                    shift: normalizeShift(c.shift),
                     role: c.role || 'Operador',
                     photoURL: c.photoURL || c.photoUrl || null
                 }))
@@ -212,20 +214,17 @@ export const OperationalSchedules = ({
         return () => unsub();
     }, []);
 
-    // 2. Carrega Escala Diária
+    // 2. Carrega a Escala Diária vigente e a programada
     useEffect(() => {
         let isMounted = true;
-        const unsub = subscribeSharedDocument("daily_schedules", "fixed_schedule", (docData) => {
+        const unsubFixed = subscribeSharedDocument(DAILY_SCHEDULE_COLLECTION, DAILY_FIXED_DOC, (docData) => {
             if (!isMounted) return;
-            if (docData && docData.assignments) {
-                const slim = slimAssignments(docData.assignments);
-                setDailySchedule(slim);
-                setOriginalDailySchedule(slim);
-            } else {
-                setDailySchedule({});
-                setOriginalDailySchedule({});
-            }
+            setFixedDoc(docData || null);
             setLoadingDaily(false);
+        });
+        const unsubScheduled = subscribeSharedDocument(DAILY_SCHEDULE_COLLECTION, DAILY_SCHEDULED_DOC, (docData) => {
+            if (!isMounted) return;
+            setScheduledDoc(docData || null);
         });
 
         const timer = setTimeout(() => {
@@ -235,9 +234,40 @@ export const OperationalSchedules = ({
         return () => {
             isMounted = false;
             clearTimeout(timer);
-            unsub();
+            unsubFixed();
+            unsubScheduled();
         };
     }, []);
+
+    // Relógio: a escala programada passa a valer sozinha às 00:00, mesmo com a tela aberta
+    useEffect(() => {
+        const interval = setInterval(() => setNow(new Date()), 30000);
+        return () => clearInterval(interval);
+    }, []);
+
+    const pendingStartDate = scheduledDoc?.effectiveDate || null;
+    useEffect(() => {
+        if (!pendingStartDate) return undefined;
+        const delay = effectiveAtMs(pendingStartDate) - Date.now();
+        if (delay <= 0 || delay > 2147483000) return undefined;
+        const timer = setTimeout(() => setNow(new Date()), delay + 300);
+        return () => clearTimeout(timer);
+    }, [pendingStartDate]);
+
+    // Escala em vigor agora: a vigente até 00:00 do dia programado e a programada depois
+    const resolved = useMemo(
+        () => resolveDailySchedule({ fixed: fixedDoc, scheduled: scheduledDoc, now }),
+        [fixedDoc, scheduledDoc, now]
+    );
+    const pending = resolved.pending;
+    const pendingSlim = useMemo(() => (pending ? slimAssignments(pending.assignments) : {}), [pending]);
+    const resolvedKey = useMemo(() => JSON.stringify(resolved.assignments), [resolved.assignments]);
+    if (syncedResolvedKey !== resolvedKey) {
+        const slim = slimAssignments(resolved.assignments);
+        setSyncedResolvedKey(resolvedKey);
+        setDailySchedule(slim);
+        setOriginalDailySchedule(slim);
+    }
 
     // 3. Carrega Escala de Plantão
     useEffect(() => {
@@ -265,6 +295,41 @@ export const OperationalSchedules = ({
         };
     }, [sundayDocumentId]);
 
+    // 4. Carrega a Escala 5x2 (plantonistas de domingo automáticos)
+    useEffect(() => {
+        const unsub = subscribeSharedDocument(SCHEDULE_5X2_COLLECTION, SCHEDULE_5X2_CYCLE_DOC, (docData) => {
+            setCycle(docData || null);
+        });
+        return () => unsub();
+    }, []);
+
+    // Plantonistas do mês vindos da Escala 5x2 (quem trabalha no domingo); não são gravados, só calculados
+    const cyclePlantao = useMemo(
+        () => deriveCyclePlantao({ cycle, sundays: sundayIsos, collaborators }),
+        [cycle, sundayIsos, collaborators]
+    );
+
+    // Escala Diária mostrada e editada: a programada (modo programação) ou a vigente
+    const showingProgram = programMode && (!readOnly || Boolean(pending));
+    const activeDaily = useMemo(
+        () => (showingProgram ? (readOnly ? pendingSlim : (programDraft || {})) : dailySchedule),
+        [showingProgram, readOnly, pendingSlim, programDraft, dailySchedule]
+    );
+    const setActiveDaily = showingProgram && !readOnly ? setProgramDraft : setDailySchedule;
+
+    // Filtro por nome: cada pessoa que bate com a busca e o posto dela em cada dia
+    const nameQuery = normalizeName(nameFilter);
+    const personSummaries = useMemo(() => {
+        if (!nameQuery) return [];
+        const byPerson = new Map();
+        DAY_KEYS.forEach((day) => ROLE_KEYS.forEach((role) => (activeDaily[day]?.[role] || []).forEach((c) => {
+            if (!normalizeName(c.name).includes(nameQuery)) return;
+            if (!byPerson.has(c.id)) byPerson.set(c.id, { id: c.id, name: c.name, shift: normalizeShift(c.shift), days: {} });
+            byPerson.get(c.id).days[day] = role;
+        })));
+        return [...byPerson.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    }, [nameQuery, activeDaily]);
+
     // Filtro de Colaboradores na Barra Lateral
     const filteredColabs = useMemo(() => {
         return collaborators.filter(c => {
@@ -283,18 +348,22 @@ export const OperationalSchedules = ({
         return JSON.stringify(sundaySchedule) !== JSON.stringify(originalSundaySchedule);
     }, [sundaySchedule, originalSundaySchedule]);
 
-    // --- SALVAR ESCALA DIÁRIA ---
+    // --- SALVAR ESCALA DIÁRIA (VIGENTE) ---
     const handleSaveDaily = async () => {
         if (readOnly) return;
         setSavingDaily(true);
         try {
             const slim = slimAssignments(dailySchedule);
+            const batch = writeBatch(db);
             // Sem merge: substitui o documento inteiro (o merge manteria o conteúdo pesado antigo)
-            await setDoc(doc(db, "daily_schedules", "fixed_schedule"), {
+            batch.set(doc(db, DAILY_SCHEDULE_COLLECTION, DAILY_FIXED_DOC), {
                 type: "fixed",
                 assignments: slim,
                 updatedAt: new Date()
             });
+            // Se a escala programada já entrou em vigor, esta gravação a consolida na vigente
+            if (scheduledDoc && resolved.promoted) batch.delete(doc(db, DAILY_SCHEDULE_COLLECTION, DAILY_SCHEDULED_DOC));
+            await batch.commit();
             setDailySchedule(slim);
             setOriginalDailySchedule(slim);
             showToast("Escala diária salva com sucesso!", "success");
@@ -306,12 +375,94 @@ export const OperationalSchedules = ({
         }
     };
 
-    // --- SALVAR ESCALA DE PLANTÃO ---
-    
-    // --- IMPORTAR ESCALA DIARIA VIA CSV ---
+    // --- ESCALA PROGRAMADA ---
+    const minProgramDate = defaultProgramDate(now);
+
+    const openProgramMode = () => {
+        if (programDraft === null || (readOnly && pending)) {
+            // Começa da escala já programada; sem programação, de uma cópia da vigente
+            setProgramDraft(pending ? pendingSlim : JSON.parse(JSON.stringify(originalDailySchedule)));
+        }
+        setImportReport(null);
+        setProgramMode(true);
+    };
+
+    // Do aviso da aba Plantão: abre a Escala Diária já na escala programada
+    const viewProgramFromPlantao = () => {
+        setActiveTab('diaria');
+        openProgramMode();
+    };
+
+    const closeProgramMode = () => {
+        setImportReport(null);
+        setProgramMode(false);
+    };
+
+    const openProgramModal = () => {
+        setProgramDate(pending?.effectiveDate || minProgramDate);
+        setProgramModalOpen(true);
+    };
+
+    const handleConfirmProgram = async () => {
+        if (readOnly || !programDraft) return;
+        setSavingProgram(true);
+        try {
+            const batch = writeBatch(db);
+            // Se a programada anterior já virou a vigente, guarda-a em fixed_schedule antes de sobrescrever
+            if (resolved.promoted) {
+                batch.set(doc(db, DAILY_SCHEDULE_COLLECTION, DAILY_FIXED_DOC), {
+                    type: "fixed",
+                    assignments: slimAssignments(resolved.assignments),
+                    updatedAt: new Date()
+                });
+            }
+            batch.set(doc(db, DAILY_SCHEDULE_COLLECTION, DAILY_SCHEDULED_DOC), {
+                type: "scheduled",
+                assignments: slimAssignments(programDraft),
+                effectiveDate: programDate,
+                effectiveAt: new Date(effectiveAtMs(programDate)),
+                updatedAt: new Date()
+            });
+            await batch.commit();
+            setProgramModalOpen(false);
+            setProgramDraft(null);
+            setProgramMode(false);
+            setImportReport(null);
+            showToast(`Escala programada para ${isoToBr(programDate)} às 00:00.`, "success");
+        } catch (err) {
+            console.error("Erro ao programar escala diária:", err);
+            showToast("Erro ao programar a escala diária.", "error");
+        } finally {
+            setSavingProgram(false);
+        }
+    };
+
+    const handleCancelProgram = async () => {
+        if (readOnly || !pending) return;
+        if (!window.confirm(`Cancelar a escala programada para ${isoToBr(pending.effectiveDate)}? A escala vigente continua valendo.`)) return;
+        try {
+            const batch = writeBatch(db);
+            batch.delete(doc(db, DAILY_SCHEDULE_COLLECTION, DAILY_SCHEDULED_DOC));
+            await batch.commit();
+            setProgramDraft(null);
+            setProgramMode(false);
+            showToast("Programação cancelada. A escala vigente foi mantida.", "success");
+        } catch (err) {
+            console.error("Erro ao cancelar programação:", err);
+            showToast("Erro ao cancelar a programação.", "error");
+        }
+    };
+
+    const programDiff = useMemo(
+        () => diffDailySchedules(slimAssignments(resolved.assignments), slimAssignments(programDraft || {})),
+        [resolved.assignments, programDraft]
+    );
+
+    // --- IMPORTAR ESCALA DIARIA VIA CSV (Dia;Canal;Colaborador;Turno) ---
     const handleImportCsv = (e) => {
         if (readOnly) return;
-        const file = e.target.files?.[0];
+        const input = e.target;
+        const file = input.files?.[0];
         if (!file) return;
 
         const reader = new FileReader();
@@ -323,180 +474,41 @@ export const OperationalSchedules = ({
                     return;
                 }
 
-                const lines = csvText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
-                if (lines.length < 2) {
-                    showToast("Arquivo CSV não contém dados suficientes.", "warning");
+                const result = parseDailyScheduleCsv(csvText, collaborators);
+                const report = { fileName: file.name, total: result.total, unmatched: result.unmatched, fuzzy: result.fuzzy, duplicates: result.duplicates };
+                if (result.total === 0) {
+                    if (result.unmatched.length > 0) setImportReport(report);
+                    showToast(result.errors[0] || "Nenhum nome do arquivo corresponde a um colaborador ativo.", "warning");
                     return;
                 }
 
-                const delimiter = lines[0].includes(";") ? ";" : ",";
-                const splitRow = (row) => {
-                    const regex = new RegExp(`(?:^|${delimiter})(?:"([^"]*)"|([^${delimiter}"]*))`, "g");
-                    const result = [];
-                    let match;
-                    while ((match = regex.exec(row)) !== null) {
-                        const val = match[1] !== undefined ? match[1] : match[2];
-                        result.push(val !== undefined ? val.trim() : "");
-                        if (regex.lastIndex === row.length) break;
-                    }
-                    return result;
-                };
-
-                const normalize = (s) => s?.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim() || "";
-                const headers = splitRow(lines[0]).map(h => normalize(h));
-
-                const validDays = {
-                    segunda: "segunda", seg: "segunda",
-                    terca: "terca", tercafeira: "terca", ter: "terca",
-                    quarta: "quarta", quartafeira: "quarta", qua: "quarta",
-                    quinta: "quinta", quintafeira: "quinta", qui: "quinta",
-                    sexta: "sexta", sextafeira: "sexta", sex: "sexta",
-                    sabado: "sabado", sab: "sabado"
-                };
-
-                const validRoles = {
-                    telefonia: "telefonia", telefone: "telefonia", voz: "telefonia", tel: "telefonia",
-                    huggy: "huggy", chat: "huggy",
-                    apoio: "apoio", suporte: "apoio", apoiooperacional: "apoio"
-                };
-
-                const newSchedule = {
-                    segunda: { telefonia: [], huggy: [], apoio: [] },
-                    terca: { telefonia: [], huggy: [], apoio: [] },
-                    quarta: { telefonia: [], huggy: [], apoio: [] },
-                    quinta: { telefonia: [], huggy: [], apoio: [] },
-                    sexta: { telefonia: [], huggy: [], apoio: [] },
-                    sabado: { telefonia: [], huggy: [], apoio: [] }
-                };
-
-                let totalAllocations = 0;
-                const isColumnFormat = headers.some(h => h.includes("dia")) && headers.some(h => h.includes("canal") || h.includes("posto") || h.includes("funcao"));
-
-                if (isColumnFormat) {
-                    const diaIdx = headers.findIndex(h => h.includes("dia"));
-                    const canalIdx = headers.findIndex(h => h.includes("canal") || h.includes("posto") || h.includes("funcao"));
-                    const colabIdx = headers.findIndex(h => h.includes("colaborador") || h.includes("nome") || h.includes("operador"));
-                    const turnoIdx = headers.findIndex(h => h.includes("turno") || h.includes("horario"));
-
-                    for (let i = 1; i < lines.length; i++) {
-                        const cols = splitRow(lines[i]);
-                        if (cols.length <= Math.max(diaIdx, canalIdx, colabIdx)) continue;
-
-                        const rawDia = normalize(cols[diaIdx]);
-                        const rawCanal = normalize(cols[canalIdx]);
-                        const rawColab = cols[colabIdx]?.trim();
-                        const rawTurno = turnoIdx >= 0 ? cols[turnoIdx]?.trim() : "";
-
-                        if (!rawDia || !rawCanal || !rawColab) continue;
-
-                        const targetDay = validDays[rawDia];
-                        const targetRole = validRoles[rawCanal];
-                        if (!targetDay || !targetRole) continue;
-
-                        const normName = normalize(rawColab);
-                        const matched = collaborators.find(c => {
-                            const cn = normalize(c.name || c.colabName);
-                            return cn === normName || cn.includes(normName) || normName.includes(cn);
-                        });
-
-                        const colabObj = matched
-                            ? { ...matched }
-                            : {
-                                id: `imported_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-                                name: rawColab,
-                                shift: rawTurno || "Manhã I",
-                                role: "Colaborador",
-                                active: true
-                            };
-
-                        if (!newSchedule[targetDay][targetRole].some(c => c.name === colabObj.name)) {
-                            newSchedule[targetDay][targetRole].push(colabObj);
-                            totalAllocations++;
-                        }
-                    }
-                } else {
-                    const colabIdx = headers.findIndex(h => h.includes("colaborador") || h.includes("nome") || h.includes("operador"));
-                    const dayIndices = {};
-                    headers.forEach((h, idx) => {
-                        if (validDays[h]) dayIndices[validDays[h]] = idx;
-                    });
-
-                    if (colabIdx >= 0 && Object.keys(dayIndices).length > 0) {
-                        for (let i = 1; i < lines.length; i++) {
-                            const cols = splitRow(lines[i]);
-                            const rawColab = cols[colabIdx]?.trim();
-                            if (!rawColab) continue;
-
-                            const normName = normalize(rawColab);
-                            const matched = collaborators.find(c => {
-                                const cn = normalize(c.name || c.colabName);
-                                return cn === normName || cn.includes(normName) || normName.includes(cn);
-                            });
-
-                            const colabObj = matched
-                                ? { ...matched }
-                                : {
-                                    id: `imported_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-                                    name: rawColab,
-                                    shift: "Manhã I",
-                                    role: "Colaborador",
-                                    active: true
-                                };
-
-                            for (const [dayKey, colIdx] of Object.entries(dayIndices)) {
-                                const roleRaw = normalize(cols[colIdx]);
-                                const roleTarget = validRoles[roleRaw];
-                                if (roleTarget) {
-                                    if (!newSchedule[dayKey][roleTarget].some(c => c.name === colabObj.name)) {
-                                        newSchedule[dayKey][roleTarget].push(colabObj);
-                                        totalAllocations++;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (totalAllocations === 0) {
-                    showToast("Nenhuma alocação válida encontrada no CSV. Verifique as colunas (Dia;Canal;Colaborador;Turno).", "warning");
-                    return;
-                }
-
-                // Substitui a escala atual pela nova importada
-                setDailySchedule(newSchedule);
-                showToast(`Escala importada com sucesso (${totalAllocations} alocações)! Clique em "Salvar Escala Diária" para confirmar.`, "success");
+                // Substitui a escala em edição (programada ou vigente) pela importada
+                setActiveDaily(result.schedule);
+                setImportReport(report);
+                showToast(
+                    showingProgram
+                        ? `Escala importada (${result.total} alocações). Clique em "Programar escala" para definir o início.`
+                        : `Escala importada (${result.total} alocações)! Clique em "Salvar Escala Diária" para confirmar.`,
+                    "success"
+                );
             } catch (err) {
                 console.error("Erro ao importar CSV:", err);
                 showToast("Falha ao processar o arquivo CSV: " + err.message, "error");
             } finally {
-                if (e.target) e.target.value = "";
+                input.value = "";
             }
         };
         reader.readAsText(file, "UTF-8");
     };
 
-    // --- EXPORTAR ESCALA DIARIA ATUAL EM CSV ---
+    // --- EXPORTAR A ESCALA DIÁRIA EM TELA EM CSV ---
     const handleExportCsv = () => {
         try {
-            const rows = ["Dia;Canal;Colaborador;Turno"];
-            DAYS_OF_WEEK.forEach(day => {
-                const dayData = dailySchedule[day.id] || { telefonia: [], huggy: [], apoio: [] };
-                ROLES.forEach(role => {
-                    const list = dayData[role.key] || [];
-                    list.forEach(c => {
-                        const dName = day.label.replace("-feira", "");
-                        const rName = role.label.replace(" / Chat", "").replace(" Operacional", "");
-                        rows.push(`"${dName}";"${rName}";"${c.name || 'Operador'}";"${c.shift || 'Manhã I'}"`);
-                    });
-                });
-            });
-
-            const csvContent = "\uFEFF" + rows.join("\r\n");
-            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const blob = new Blob([buildDailyCsv(activeDaily)], { type: "text/csv;charset=utf-8;" });
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;
-            link.setAttribute("download", `escala_diaria_hubdesk_${new Date().toISOString().split("T")[0]}.csv`);
+            link.setAttribute("download", `escala_diaria_hubdesk${showingProgram ? '_programada' : ''}_${new Date().toISOString().split("T")[0]}.csv`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -564,7 +576,7 @@ export const OperationalSchedules = ({
         setDropHighlight(null);
         if (!draggedColab) return;
 
-        setDailySchedule(prev => {
+        setActiveDaily(prev => {
             const next = JSON.parse(JSON.stringify(prev));
 
             // Se arrastado de outra função ou outro dia, remove da origem
@@ -598,6 +610,10 @@ export const OperationalSchedules = ({
         e.preventDefault();
         setDropHighlight(null);
         if (!draggedColab) return;
+        if (targetDate && (cyclePlantao[targetDate] || []).some(c => c.id === draggedColab.id)) {
+            showToast(`${draggedColab.name} já está neste plantão pela Escala 5x2.`, "warning");
+            return;
+        }
 
         setSundaySchedule(prev => {
             const next = { ...prev };
@@ -624,7 +640,7 @@ export const OperationalSchedules = ({
     // Remoção rápida de colaborador
     const handleRemoveDaily = (dayId, roleKey, colabId) => {
         if (readOnly) return;
-        setDailySchedule(prev => {
+        setActiveDaily(prev => {
             const next = JSON.parse(JSON.stringify(prev));
             if (next[dayId] && next[dayId][roleKey]) {
                 next[dayId][roleKey] = next[dayId][roleKey].filter(c => c.id !== colabId);
@@ -659,7 +675,7 @@ export const OperationalSchedules = ({
                                 {activeTab === 'diaria' ? 'Escala Diária Operacional' : activeTab === '5x2' ? 'Escala 5x2' : 'Escala de Plantão (Domingos)'}
                             </h1>
                             <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-subtle text-secondary-hub border border-subtle">
-                                {activeTab === 'diaria' ? 'Horários Fixos Semanais' : activeTab === '5x2' ? `A partir de ${formatBR(CYCLE_START)}` : `${MONTH_NAMES[sundayMonth]} ${sundayYear}`}
+                                {activeTab === 'diaria' ? (showingProgram ? 'Escala programada' : 'Horários Fixos Semanais') : activeTab === '5x2' ? `A partir de ${formatBR(CYCLE_START)}` : `${MONTH_NAMES[sundayMonth]} ${sundayYear}`}
                             </span>
                         </div>
                         <p className="text-xs text-secondary-hub hidden sm:block">
@@ -667,7 +683,7 @@ export const OperationalSchedules = ({
                                 ? 'Distribuição semanal dos postos de atendimento: Telefonia, Huggy e Apoio'
                                 : activeTab === '5x2'
                                     ? 'Rodízio de 3 semanas: 5 dias de trabalho e 2 de folga por semana'
-                                    : 'Escalação dos plantonistas para os finais de semana e feriados'}
+                                    : 'Quem trabalha no domingo na Escala 5x2 entra sozinho no plantão; lance manualmente só os extras'}
                         </p>
                     </div>
                 </div>
@@ -804,7 +820,7 @@ export const OperationalSchedules = ({
                                     type="button"
                                     onClick={() => csvFileInputRef.current?.click()}
                                     className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 bg-surface hover:bg-subtle text-secondary-hub border border-subtle hover:border-strong shadow-2xs transition-all cursor-pointer active:scale-95"
-                                    title="Importar escala diária a partir de um arquivo .csv (substitui a escala atual)"
+                                    title={showingProgram ? 'Importar a escala programada a partir de um arquivo .csv (substitui o rascunho)' : 'Importar um arquivo .csv na escala VIGENTE (substitui a escala atual). Para uma escala futura, use Programar nova escala'}
                                 >
                                     <Upload className="w-3.5 h-3.5 text-blue-600" />
                                     <span>Importar Escala (.csv)</span>
@@ -818,7 +834,23 @@ export const OperationalSchedules = ({
                                     <Download className="w-3.5 h-3.5 text-secondary-hub" />
                                     <span>Exportar</span>
                                 </button>
-                                <button
+                                {showingProgram ? (
+                                    <button
+                                        type="button"
+                                        onClick={openProgramModal}
+                                        disabled={!hasAllocations(programDraft)}
+                                        className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs transition-all ${
+                                            hasAllocations(programDraft)
+                                                ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
+                                                : 'bg-subtle text-muted-hub cursor-not-allowed border border-subtle'
+                                        }`}
+                                        title="Escolher o dia de início (00:00) e confirmar a programação"
+                                    >
+                                        <CalendarClock className="w-3.5 h-3.5" />
+                                        <span>{pending ? 'Atualizar programação' : 'Programar escala'}</span>
+                                    </button>
+                                ) : (
+                                    <button
                                     type="button"
                                     onClick={handleSaveDaily}
                                     disabled={savingDaily || !isDailyDirty}
@@ -831,6 +863,7 @@ export const OperationalSchedules = ({
                                     {savingDaily ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                                     <span>{savingDaily ? 'Salvando...' : isDailyDirty ? 'Salvar Escala Diária' : 'Salvo'}</span>
                                 </button>
+                                )}
                             </div>
                         ) : (
                             <button
@@ -893,12 +926,9 @@ export const OperationalSchedules = ({
                                 className="w-full py-1 px-2 text-xs bg-surface border border-subtle rounded-lg text-secondary-hub font-semibold focus:outline-none focus:ring-1 focus:ring-red-500 cursor-pointer"
                             >
                                 <option value="all">Todos os Turnos</option>
-                                <option value="Manhã I">Manhã I</option>
-                                <option value="Manhã II">Manhã II</option>
-                                <option value="Tarde I">Tarde I</option>
-                                <option value="Tarde II">Tarde II</option>
-                                <option value="Noturno">Noturno</option>
-                                <option value="Madrugada">Madrugada</option>
+                                {SHIFTS.map((sh) => (
+                                    <option key={sh.id} value={sh.id}>{sh.label} ({sh.hours})</option>
+                                ))}
                             </select>
                         </div>
 
@@ -930,8 +960,8 @@ export const OperationalSchedules = ({
                                                 <p className="text-xs font-bold text-primary-hub truncate leading-tight group-hover:text-red-700">
                                                     {colab.name}
                                                 </p>
-                                                <span className={`shift-tag inline-block text-[10px] font-semibold px-1.5 py-0.2 rounded border ${SHIFT_BADGES[colab.shift] || SHIFT_BADGES.default}`}>
-                                                    {colab.shift}
+                                                <span className={`shift-tag inline-block text-[10px] font-semibold px-1.5 py-0.2 rounded border ${SHIFT_BADGES[normalizeShift(colab.shift)] || SHIFT_BADGES.default}`}>
+                                                    {normalizeShift(colab.shift)}
                                                 </span>
                                             </div>
                                         </div>
@@ -959,6 +989,67 @@ export const OperationalSchedules = ({
                             </div>
                         ) : (
                             <div className="flex flex-col">
+                                <DailyProgramBar
+                                    now={now}
+                                    pending={pending}
+                                    promotedSince={resolved.promoted ? scheduledDoc?.effectiveDate : null}
+                                    programMode={showingProgram}
+                                    readOnly={readOnly}
+                                    importReport={importReport}
+                                    onOpenProgram={openProgramMode}
+                                    onBackToCurrent={closeProgramMode}
+                                    onCancelProgram={handleCancelProgram}
+                                    onDismissReport={() => setImportReport(null)}
+                                />
+
+                                {/* FILTRO POR NOME: cada colaborador confere o próprio posto em cada dia */}
+                                <div className="mb-4 bg-surface p-3 rounded-2xl border border-subtle shadow-2xs space-y-3">
+                                    <div className="relative">
+                                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-hub" />
+                                        <input
+                                            type="text"
+                                            value={nameFilter}
+                                            onChange={(e) => setNameFilter(e.target.value)}
+                                            placeholder="Digite seu nome para ver como ficou a sua escala..."
+                                            aria-label="Filtrar a escala por nome do colaborador"
+                                            className="w-full pl-9 pr-9 py-2 text-sm bg-subtle/60 border border-subtle rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-primary-hub"
+                                        />
+                                        {nameFilter && (
+                                            <button type="button" onClick={() => setNameFilter('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-hub hover:text-primary-hub cursor-pointer" aria-label="Limpar filtro" title="Limpar filtro">
+                                                <X className="w-3.5 h-3.5" />
+                                            </button>
+                                        )}
+                                    </div>
+                                    {nameQuery && (
+                                        personSummaries.length === 0 ? (
+                                            <p className="text-xs text-secondary-hub px-1">Nenhum colaborador com esse nome nesta escala.</p>
+                                        ) : (
+                                            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                                                {personSummaries.slice(0, 6).map((p) => (
+                                                    <div key={p.id} className="rounded-xl border border-subtle bg-subtle/40 p-2.5">
+                                                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                                                            <span className="text-xs font-black text-primary-hub truncate">{p.name}</span>
+                                                            <span className={`text-[10px] font-semibold px-1.5 rounded border shrink-0 ${SHIFT_BADGES[p.shift] || SHIFT_BADGES.default}`}>{p.shift}</span>
+                                                        </div>
+                                                        <div className="grid grid-cols-3 gap-1">
+                                                            {DAY_KEYS.map((day) => {
+                                                                const role = ROLES.find((r) => r.key === p.days[day]);
+                                                                return (
+                                                                    <div key={day} className={`rounded-lg px-1.5 py-1 text-center border ${role ? `${role.bg} ${role.border}` : 'bg-surface border-subtle'}`}>
+                                                                        <div className="text-[9px] font-bold uppercase text-muted-hub">{DAY_LABELS[day].slice(0, 3)}</div>
+                                                                        <div className={`text-[11px] font-black ${role ? role.text : 'text-muted-hub'}`}>{role ? ROLE_LABELS[role.key] : '—'}</div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                                {personSummaries.length > 6 && <p className="text-[11px] text-muted-hub self-center">+ {personSummaries.length - 6} pessoas: refine o nome.</p>}
+                                            </div>
+                                        )
+                                    )}
+                                </div>
+
                                 {/* BARRA DE ATALHOS: EXPANDIR TUDO / RECOLHER TUDO */}
                                 <div className="flex items-center justify-between flex-wrap gap-2.5 mb-4 bg-surface p-3 rounded-2xl border border-subtle shadow-2xs">
                                     <div className="flex items-center gap-2">
@@ -996,13 +1087,14 @@ export const OperationalSchedules = ({
 
                                 <div className="flex gap-4 pb-4 items-start min-w-max">
                                     {DAYS_OF_WEEK.map((day) => {
-                                        const dayData = dailySchedule[day.id] || { telefonia: [], huggy: [], apoio: [] };
-                                        const totalOperatorsInDay = (dayData.telefonia?.length || 0) + (dayData.huggy?.length || 0) + (dayData.apoio?.length || 0);
+                                        const dayData = activeDaily[day.id] || { telefonia: [], huggy: [], apoio: [] };
+                                        const matchesName = (c) => !nameQuery || normalizeName(c.name).includes(nameQuery);
+                                        const totalOperatorsInDay = ROLE_KEYS.reduce((sum, rk) => sum + (dayData[rk] || []).filter(matchesName).length, 0);
 
                                         return (
                                             <div
                                                 key={day.id}
-                                                className="w-72 sm:w-80 bg-surface rounded-2xl border border-subtle shadow-sm flex flex-col shrink-0 overflow-hidden"
+                                                className={`w-72 sm:w-80 bg-surface rounded-2xl border shadow-sm flex flex-col shrink-0 overflow-hidden ${showingProgram ? 'border-blue-300' : 'border-subtle'}`}
                                             >
                                                 {/* Cabeçalho do Dia */}
                                                 <div className="p-3.5 bg-subtle border-b border-subtle flex items-center justify-between">
@@ -1015,17 +1107,18 @@ export const OperationalSchedules = ({
                                                         </span>
                                                     </div>
                                                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
-                                                        {totalOperatorsInDay} {totalOperatorsInDay === 1 ? 'operador' : 'operadores'}
+                                                        {nameQuery && totalOperatorsInDay === 0 ? 'sem posto' : `${totalOperatorsInDay} ${totalOperatorsInDay === 1 ? 'operador' : 'operadores'}`}
                                                     </span>
                                                 </div>
 
                                                 {/* Postos de Atendimento (Telefonia, Huggy, Apoio) */}
                                                 <div className="p-3 space-y-3">
                                                     {ROLES.map(role => {
-                                                        const assigned = dayData[role.key] || [];
+                                                        const assigned = (dayData[role.key] || []).filter(matchesName);
+                                                        if (nameQuery && assigned.length === 0) return null;
                                                         const targetKey = `${day.id}-${role.key}`;
                                                         const isHighlighted = dropHighlight === targetKey;
-                                                        const isCollapsed = collapsedRoles[targetKey] !== false;
+                                                        const isCollapsed = !nameQuery && collapsedRoles[targetKey] !== false;
 
                                                         return (
                                                             <div
@@ -1141,7 +1234,7 @@ export const OperationalSchedules = ({
                                                                                                 {colab.name}
                                                                                             </p>
                                                                                             <span className="text-[10px] text-muted-hub">
-                                                                                                {colab.shift}
+                                                                                                {normalizeShift(colab.shift)}
                                                                                             </span>
                                                                                         </div>
                                                                                     </div>
@@ -1184,10 +1277,31 @@ export const OperationalSchedules = ({
                                 <span className="text-xs font-bold text-secondary-hub">Carregando escala de plantão...</span>
                             </div>
                         ) : (
+                            <div className="flex flex-col">
+                                {pending && (
+                                    <div className="mb-4 flex items-center justify-between flex-wrap gap-2.5 bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-2xl">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className="p-1.5 rounded-lg bg-white/80 shrink-0"><CalendarClock className="w-4 h-4 text-amber-600" /></div>
+                                            <p className="text-xs">
+                                                <strong className="uppercase tracking-wider">Nova Escala Diária programada.</strong>{' '}
+                                                Começa em <strong>{isoToBr(pending.effectiveDate)}</strong> às <strong>00:00</strong> ({formatCountdown(effectiveAtMs(pending.effectiveDate) - now.getTime())}).
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={viewProgramFromPlantao}
+                                            className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border shadow-2xs bg-blue-600 hover:bg-blue-700 text-white border-blue-700 cursor-pointer active:scale-95"
+                                        >
+                                            <CalendarClock className="w-3.5 h-3.5" /> Ver a nova escala
+                                        </button>
+                                    </div>
+                                )}
                             <div className="flex gap-4 pb-4 items-start min-w-max">
                                 {sundays.map((sunday) => {
                                     const dateString = formatDateString(sunday);
-                                    const assigned = sundaySchedule[dateString] || [];
+                                    const autoList = cyclePlantao[dateString] || [];
+                                    const assigned = mergePlantao(autoList, sundaySchedule[dateString] || []);
+                                    const inCycle = isDateInCycle(cycle, dateString);
                                     const formattedDay = sunday.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
                                     const isHighlighted = dropHighlight === dateString;
 
@@ -1225,6 +1339,20 @@ export const OperationalSchedules = ({
                                                 </span>
                                             </div>
 
+                                            {/* Origem dos plantonistas: Escala 5x2 + lançamentos manuais */}
+                                            <div className="px-3.5 py-1.5 text-[11px] border-b border-subtle bg-surface flex items-center gap-1.5 text-muted-hub">
+                                                <CalendarRange className="w-3 h-3 text-emerald-600 shrink-0" />
+                                                {inCycle ? (
+                                                    <span>
+                                                        <strong className="text-emerald-700">{autoList.length}</strong> da Escala 5x2 · <strong className="text-primary-hub">{assigned.length - autoList.length}</strong> {assigned.length - autoList.length === 1 ? 'extra manual' : 'extras manuais'}
+                                                    </span>
+                                                ) : (
+                                                    <span>
+                                                        Fora da Escala 5x2{cycle?.startDate ? ` (${isoToBr(cycle.startDate)} a ${isoToBr(cycle.endDate)})` : ''}: monte à mão
+                                                    </span>
+                                                )}
+                                            </div>
+
                                             {/* Lista de Plantonistas */}
                                             <div className="p-3 space-y-2 min-h-[160px]">
                                                 {assigned.length === 0 ? (
@@ -1243,26 +1371,29 @@ export const OperationalSchedules = ({
                                                     assigned.map(colab => (
                                                         <div
                                                             key={`${dateString}-${colab.id}`}
-                                                            draggable={!readOnly}
+                                                            draggable={!readOnly && !colab.auto}
                                                             onDragStart={(e) => handleDragStart(e, colab, { type: 'plantao', dateString })}
                                                             onDragEnd={handleDragEnd}
-                                                            className="colab-chip p-2.5 rounded-xl bg-surface border border-subtle hover:border-red-300 hover:bg-red-50/20 shadow-2xs flex items-center justify-between gap-2 transition-all group select-none cursor-grab active:cursor-grabbing border-l-4 border-l-red-500"
+                                                            className={`colab-chip p-2.5 rounded-xl bg-surface border border-subtle shadow-2xs flex items-center justify-between gap-2 transition-all group select-none border-l-4 ${colab.auto ? 'border-l-emerald-500 cursor-default' : 'border-l-red-500 hover:border-red-300 hover:bg-red-50/20 cursor-grab active:cursor-grabbing'}`}
                                                         >
                                                             <div className="flex items-center gap-2.5 min-w-0">
                                                                 <div className="colab-avatar w-7 h-7 rounded-lg bg-red-100 text-red-700 font-black text-xs flex items-center justify-center shrink-0">
                                                                     {colab.name.charAt(0).toUpperCase()}
                                                                 </div>
                                                                 <div className="min-w-0">
-                                                                    <p className="text-xs font-bold text-primary-hub truncate">
-                                                                        {colab.name}
+                                                                    <p className="text-xs font-bold text-primary-hub truncate flex items-center gap-1.5">
+                                                                        <span className="truncate">{colab.name}</span>
+                                                                        {colab.auto && (
+                                                                            <span className="text-[9px] font-black px-1 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0" title="Trabalha neste domingo pela Escala 5x2 (para alterar, edite a Escala 5x2)">5x2</span>
+                                                                        )}
                                                                     </p>
-                                                                    <span className={`shift-tag text-[10px] font-semibold px-1.5 py-0.2 rounded border ${SHIFT_BADGES[colab.shift] || SHIFT_BADGES.default}`}>
-                                                                        {colab.shift}
+                                                                    <span className={`shift-tag text-[10px] font-semibold px-1.5 py-0.2 rounded border ${SHIFT_BADGES[normalizeShift(colab.shift)] || SHIFT_BADGES.default}`}>
+                                                                        {normalizeShift(colab.shift)}
                                                                     </span>
                                                                 </div>
                                                             </div>
 
-                                                            {!readOnly && (
+                                                            {!readOnly && !colab.auto && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleRemoveSunday(dateString, colab.id)}
@@ -1280,10 +1411,24 @@ export const OperationalSchedules = ({
                                     );
                                 })}
                             </div>
+                            </div>
                         )
                     )}
                 </main>
             </div>
+
+            <ProgramScheduleModal
+                open={programModalOpen}
+                date={programDate}
+                minDate={minProgramDate}
+                onDateChange={setProgramDate}
+                total={countAllocations(programDraft)}
+                diff={programDiff}
+                replacing={Boolean(pending)}
+                saving={savingProgram}
+                onConfirm={handleConfirmProgram}
+                onClose={() => setProgramModalOpen(false)}
+            />
         </div>
     );
 };

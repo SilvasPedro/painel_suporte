@@ -287,10 +287,10 @@ export const DEFAULT_ROLE_PERMISSIONS = {
         rankings: { view: true, edit: false },
         schedules_hub: { view: true, edit: true },
         day_off_schedule: { view: true, edit: true },
-        daily_schedule: { view: true, edit: true },
+        daily_schedule: { view: true, edit: false },
         vacation_schedule: { view: true, edit: false },
         agenda: { view: true, edit: false },
-        schedule: { view: true, edit: true },
+        schedule: { view: true, edit: false },
         sector_kpis: { view: false, edit: false },
         data_manager: { view: false, edit: false },
         settings: { view: false, edit: false }

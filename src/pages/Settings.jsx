@@ -200,7 +200,7 @@ const Settings = () => {
                         <div className="text-lg sm:text-xl font-black text-primary-hub font-mono">
                             24 Horas <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">100%</span>
                         </div>
-                        <span className="text-[11px] text-secondary-hub block mt-0.5">4 turnos + Noturno terceirizado</span>
+                        <span className="text-[11px] text-secondary-hub block mt-0.5">3 turnos + terceirizada à noite</span>
                     </div>
                 </div>
 
@@ -304,7 +304,7 @@ const Settings = () => {
                             <div className="text-lg sm:text-xl font-black text-primary-hub font-mono">
                                 24 Horas <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">100%</span>
                             </div>
-                            <span className="text-[11px] text-secondary-hub block mt-0.5">4 turnos + Noturno terceirizado</span>
+                            <span className="text-[11px] text-secondary-hub block mt-0.5">3 turnos + terceirizada à noite</span>
                         </div>
                     </div>
 
@@ -540,7 +540,7 @@ const Settings = () => {
                             </span>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
                             {SYSTEM_SHIFTS.map(shift => (
                                 <div key={shift.id} className="p-4 rounded-2xl border border-subtle bg-subtle/50 flex flex-col justify-between hover:border-border-hub transition-colors">
                                     <div>

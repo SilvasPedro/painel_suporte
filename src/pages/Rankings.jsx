@@ -9,6 +9,7 @@ import {
 import { subscribeSharedCollection } from '../services/dataCache';
 import { calculatePerformanceScore, getHuggyStats } from '../utils/scoringCalculations';
 import { Tabs, Card, Badge, EmptyState } from '../components/ui';
+import { SHIFTS, isShift } from '../utils/shifts';
 
 // --- FUNÇÕES DE CONVERSÃO DE TEMPO ---
 const timeToSeconds = (timeStr) => {
@@ -50,7 +51,7 @@ const Rankings = () => {
     // Filtros
     const [searchTerm, setSearchTerm] = useState('');
     const [periodFilter, setPeriodFilter] = useState('all'); // 'all', 'month_MM/YYYY', 'week_DD/MM/YYYY'
-    const [shiftFilter, setShiftFilter] = useState('all'); // 'all', 'Manhã', 'Tarde', 'Noite'
+    const [shiftFilter, setShiftFilter] = useState('all'); // 'all', 'Abertura', 'Intermediário', 'Encerramento'
     const [tierFilter, setTierFilter] = useState('all'); // 'all', 'top3', 'top5', 'top10'
     
     // Modal de Detalhes do Colaborador
@@ -128,20 +129,7 @@ const Rankings = () => {
             if (!colabInfo) return;
 
             // Filtro de Turno
-            if (shiftFilter !== 'all') {
-                const shiftLower = String(colabInfo.shift || '').toLowerCase();
-                if (shiftFilter === 'Manhã I') {
-                    if (!shiftLower.includes('manhã i') && !shiftLower.includes('manha i') && shiftLower !== 'manhã' && shiftLower !== 'manha') return;
-                } else if (shiftFilter === 'Manhã II') {
-                    if (!shiftLower.includes('manhã ii') && !shiftLower.includes('manha ii')) return;
-                } else if (shiftFilter === 'Tarde') {
-                    if (!shiftLower.includes('tard')) return;
-                } else if (shiftFilter === 'Noturno') {
-                    if (!shiftLower.includes('noturn') && !shiftLower.includes('noit')) return;
-                } else if (!shiftLower.includes(shiftFilter.toLowerCase())) {
-                    return;
-                }
-            }
+            if (shiftFilter !== 'all' && !isShift(colabInfo.shift, shiftFilter)) return;
 
             if (!colabStats[colabId]) {
                 colabStats[colabId] = {
@@ -545,10 +533,9 @@ const Rankings = () => {
                             className="w-full px-3 py-1.5 border border-strong rounded-lg text-xs font-medium text-secondary-hub bg-surface focus:ring-2 focus:ring-red-600 outline-none cursor-pointer"
                         >
                             <option value="all">Todos os Turnos</option>
-                            <option value="Manhã I">Manhã I (08:00 às 14:15)</option>
-                            <option value="Manhã II">Manhã II (09:00 às 15:15)</option>
-                            <option value="Tarde">Tarde (11:00 às 17:15)</option>
-                            <option value="Noturno">Noturno (13:45 às 20:00)</option>
+                            {SHIFTS.map((sh) => (
+                                <option key={sh.id} value={sh.id}>{sh.label} ({sh.hours})</option>
+                            ))}
                         </select>
                     </div>
 

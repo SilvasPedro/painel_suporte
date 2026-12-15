@@ -127,6 +127,8 @@ const DEFAULT_NAV_MENUS = [
 
 const AdminDashboard = () => {
     const { canView, canEdit, activeRoleInfo, normalizedRole, isMasterAdmin } = usePermissions();
+    // Escalas Diária e de Plantão: só Supervisor e Líder editam; os demais só visualizam
+    const canEditSchedules = (moduleId) => canEdit(moduleId) && (isMasterAdmin || normalizedRole === 'gestor' || normalizedRole === 'supervisor');
     const { currentUser } = useAuth();
     const { 
         showToast, 
@@ -373,9 +375,9 @@ const AdminDashboard = () => {
                 return <Agenda readOnly={!canEdit('agenda')} />;
             case 'operational_schedules':
             case 'daily_schedule':
-                return <OperationalSchedules initialTab="diaria" readOnly={!canEdit('daily_schedule')} />;
+                return <OperationalSchedules initialTab="diaria" readOnly={!canEditSchedules('daily_schedule')} />;
             case 'schedule':
-                return <OperationalSchedules initialTab="plantao" readOnly={!canEdit('schedule')} />;
+                return <OperationalSchedules initialTab="plantao" readOnly={!canEditSchedules('schedule')} />;
             case 'sector_kpis':
                 return <SectorKPIs />;
             case 'data_manager':

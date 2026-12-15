@@ -5,8 +5,9 @@
  */
 import { timeToDecimal, formatTime, formatDateBR, parseDateSort } from './timeCalculations';
 import { calculatePerformanceScore, getHuggyStats } from './scoringCalculations';
+import { SHIFT_IDS, normalizeShift, isShift } from './shifts';
 
-export const OFFICIAL_SHIFTS = ['Manhã I', 'Manhã II', 'Tarde', 'Noturno'];
+export const OFFICIAL_SHIFTS = SHIFT_IDS;
 
 const num = (v) => {
     const n = Number(v);
@@ -37,11 +38,8 @@ export const resolveColab = (record, colabsFull = {}) => {
     return info || null;
 };
 
-export const isNightShift = (shiftStr) => {
-    if (!shiftStr) return false;
-    const s = String(shiftStr).toLowerCase();
-    return s.includes('noturn') || s.includes('noit');
-};
+/** Turno de encerramento (o antigo Noturno): compete numa média própria. */
+export const isNightShift = (shiftStr) => isShift(shiftStr, 'Encerramento');
 
 /** Pontuação do registro (usa a gravada; recalcula só se ausente). */
 export const evalScore = (e) => (e.pontuacao !== undefined && e.pontuacao !== null ? num(e.pontuacao) : calculatePerformanceScore(e));
@@ -63,7 +61,7 @@ export const normalizeEvals = (evals, colabsFull) => {
             date: e.date,
             colabId: colab.id || e.colabId,
             name: colab.name || e.colabName || '--',
-            shift: colab.shift || e.shift || '',
+            shift: normalizeShift(colab.shift || e.shift, ''),
             score: evalScore(e),
             finalizados: num(e.Atendimentos_Finalizados),
             atendidas,

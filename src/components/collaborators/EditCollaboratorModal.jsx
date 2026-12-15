@@ -13,6 +13,7 @@ import { usePermissions } from '../../context/PermissionsContext';
 import { useAuth } from '../../context/AuthContext';
 import { resolveAccessLevel } from '../../services/rbac';
 import { isValidDiscordId } from '../../services/discordDm';
+import { SHIFTS, normalizeShift } from '../../utils/shifts';
 import { BADGES_CATALOG, calculateUserLevel, THIRD_PARTY_SCHEDULE_INFO, LEGACY_BADGE_MAP } from '../../services/userProfile';
 
 const BADGE_ICONS = {
@@ -38,12 +39,8 @@ const ROLE_CARDS = [
     { id: 'qualidade', title: 'Qualidade', icon: Eye, badge: 'bg-violet-100 text-violet-800 border-violet-200' }
 ];
 
-const SHIFT_OPTIONS = [
-    { id: 'Manhã I', label: 'Manhã I', hours: '08:00 até 14:15', icon: Sun },
-    { id: 'Manhã II', label: 'Manhã II', hours: '09:00 até 15:15', icon: Sun },
-    { id: 'Tarde', label: 'Tarde', hours: '11:00 até 17:15', icon: Sunset },
-    { id: 'Noturno', label: 'Noturno', hours: '13:45 até 20:00', icon: Moon }
-];
+const SHIFT_ICONS = { 'Abertura': Sun, 'Intermediário': Sunset, 'Encerramento': Moon };
+const SHIFT_OPTIONS = SHIFTS.map((sh) => ({ id: sh.id, label: sh.label, hours: sh.hours, icon: SHIFT_ICONS[sh.id] }));
 
 export const EditCollaboratorModal = ({ colab, activeSupervisorCount = 0, onClose }) => {
     const { showToast } = useNotification();
@@ -55,7 +52,7 @@ export const EditCollaboratorModal = ({ colab, activeSupervisorCount = 0, onClos
     const canChangeLevel = canManageTeam && !isSelf;
     // Só a Gestão vincula/altera o ID do Discord (o colaborador vê, mas não edita, em Meu Perfil)
     const canEditDiscordId = isMasterAdmin || normalizedRole === 'gestor';
-    const initialShift = colab.shift === 'Manhã' ? 'Manhã I' : (colab.shift === 'Noite' ? 'Noturno' : (colab.shift || 'Manhã I'));
+    const initialShift = normalizeShift(colab.shift);
     const [formData, setFormData] = useState({
         name: colab.name || '',
         // Registros antigos usam "Colaborador": o cartão selecionado passa a ser "Operacional"
@@ -260,7 +257,7 @@ export const EditCollaboratorModal = ({ colab, activeSupervisorCount = 0, onClos
                             {/* Turno de Trabalho Oficial */}
                             <div className="bg-surface p-3.5 rounded-xl border border-subtle shadow-2xs space-y-2">
                                 <label className="block text-xs font-bold text-secondary-hub">Turno de Trabalho Oficial</label>
-                                <div className="grid grid-cols-2 gap-2">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                     {SHIFT_OPTIONS.map(s => {
                                         const Icon = s.icon;
                                         const isSelected = formData.shift === s.id;

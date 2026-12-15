@@ -4,6 +4,30 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v5.1.2] - 2026-12-15
+
+### 📅 Escalas (Suporte Interno)
+- **Aviso da escala programada para todos** (`pages/OperationalSchedules.jsx`): a aba Escala de Plantão ganha a faixa com início (00:00), contagem regressiva e o botão "Ver a nova escala", que abre a Escala Diária já na programada (somente leitura para quem não edita). Na Escala Diária o aviso e o botão "Ver escala programada" já valiam para todos.
+- **Filtro por nome** na Escala Diária (vigente ou programada): cartões com o posto da pessoa em cada dia; os dias e postos sem a pessoa somem da grade enquanto o filtro está ativo.
+- **Edição restrita** (`services/rbac.js`, `pages/AdminDashboard.jsx`): `daily_schedule` e `schedule` passam a `edit: false` para Apoio, e a tela só libera edição a Supervisor (gestor), Líder (supervisor) e admin master. As regras do Firestore já limitavam a gravação a esses níveis. Permissões personalizadas salvas em Configurações não são sobrescritas pelo padrão, mas a trava da tela vale mesmo assim.
+
+## [v5.1.1] - 2026-12-15
+
+### 🕒 Turnos da equipe (Suporte Interno)
+- **Novos turnos** (`utils/shifts.js`): Abertura (08:00–16:12), Intermediário (09:00–17:12) e Encerramento (11:48–20:00), conforme a planilha "Organização Suporte Técnico" (aba Escala Diária 5x2). Definição única (`SHIFTS`, `normalizeShift`, `isShift`) usada por cadastro (`CreateCollaboratorModal`, `EditCollaboratorModal`), `MyProfile`, `Settings`, `CollaboratorsHub`, `OrgChart`, `Rankings`, `WeeklyMetrics`, `DayOffSchedule`, `OperationalSchedules`, `dashboardAnalytics` e `userProfile`.
+- **Compatibilidade**: `normalizeShift` traduz os valores antigos na leitura (Manhã/Manhã I -> Abertura; Manhã II e Tarde -> Intermediário; Noturno/Noite -> Encerramento), então avaliações e escalas já gravadas continuam no turno certo sem migração. Novos registros gravam o nome novo. O turno "Tarde" (11:00–17:15) deixou de existir; foi tratado como Intermediário.
+- **Média por turno** (`MyDashboard`): Abertura e Intermediário disputam a mesma média; Encerramento (antigo Noturno) tem a própria.
+- **Script** `scripts/update-shifts.mjs`: atualiza o campo `shift` de cada colaborador pela planilha (simulação por padrão, `--apply` grava). Liderança e Supervisão (09:00–18:24) ficam de fora.
+
+## [v5.1.0] - 2026-12-15
+
+### 📅 Escala Diária e Plantão (Suporte Interno)
+- **Escala Diária programada** (`pages/OperationalSchedules.jsx`, `utils/dailyScheduleProgram.js`): a nova escala é gravada em `daily_schedules/scheduled` com `effectiveDate` e passa a valer às 00:00 (horário de Brasília) desse dia. `resolveDailySchedule` decide qual escala vale; quem lê (tela de Escalas e "Meu Espaço") troca sozinho na virada, sem tarefa agendada nem depender de alguém abrir a tela. `fixed_schedule` continua sendo a escala vigente e nada dela é alterado até lá.
+- **Tela da Escala Diária**: faixa de vigência (vigente x programada, com contagem regressiva), botão "Programar nova escala", edição/visualização da escala programada sem tocar na vigente, "Cancelar programação" e confirmação com o resumo de quem muda de posto (`components/schedules/DailyProgramBar.jsx`, `ProgramScheduleModal.jsx`). Quando a programada já está em vigor, o próximo "Salvar" a consolida em `fixed_schedule`; programar outra antes disso grava a em vigor como vigente (nunca se perde).
+- **Importação do CSV** (`parseDailyScheduleCsv`): usa o leitor de CSV do ciclo 5x2; nome sem colaborador ativo correspondente deixa de criar pessoa `imported_*` (que nunca batia com o login) e vira aviso; nomes ligados por semelhança e repetições no mesmo dia também são listados. Escala de 16/12 em `extracao_relatorios/escala_diaria_16_12_2026.csv`.
+- **Plantão de domingo pela Escala 5x2** (`utils/sundayPlantao.js`, `deriveCyclePlantao`): em cada domingo do período do ciclo (`schedule_5x2/cycle`), quem tem "Trabalha" entra sozinho, com o selo "5x2", sem arrastar nem remover (a fonte é a Escala 5x2). Nada é gravado em `sunday_schedules`; lançamentos manuais continuam e se somam sem repetir ninguém. Domingos fora do ciclo seguem manuais.
+- **Meu Espaço** (`pages/MyDashboard.jsx`): o posto de hoje respeita a escala programada na virada e o cartão de plantão considera o próximo domingo de trabalho da Escala 5x2.
+
 ## [v5.0.5] - 2026-12-12
 
 ### 📅 Escala 5x2 (Suporte Interno)

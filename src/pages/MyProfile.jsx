@@ -63,7 +63,7 @@ const ProfileBannerImage = ({ url, x = 50, y = 50, zoom = 100 }) => (
 const clampPct = (n, min = 0, max = 100) => Math.min(max, Math.max(min, n));
 
 const getInitialFormData = (u) => {
-    const rawShift = u?.shift || 'Manhã I';
+    const rawShift = u?.shift;
     const normShift = normalizeShiftName(rawShift);
     const shiftConfig = SYSTEM_SHIFTS_MAP[normShift] || SYSTEM_SHIFTS[0];
 
@@ -86,7 +86,7 @@ const getInitialFormData = (u) => {
         slackOrTeams: u?.ramal || u?.slackOrTeams || '',
         additionalEmails: Array.isArray(u?.additionalEmails) ? u.additionalEmails : [],
         shift: normShift,
-        workHours: u?.workHours || shiftConfig.hours,
+        workHours: shiftConfig.hours, // o horário segue o turno oficial
         badges: Array.isArray(u?.badges) ? u.badges : []
     };
 };
@@ -500,7 +500,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
         return activeCollaboratorsList.filter(c => {
             const name = (c.name || c.displayName || '').toLowerCase();
             const role = (c.role || '').toLowerCase();
-            const shift = (c.shift || '').toLowerCase();
+            const shift = `${c.shift || ''} ${normalizeShiftName(c.shift)}`.toLowerCase();
             const email = (c.email || '').toLowerCase();
             return name.includes(q) || role.includes(q) || shift.includes(q) || email.includes(q);
         });
@@ -1089,7 +1089,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                                             type="button"
                                             onClick={() => setSelectedColabId(cId)}
                                             className="flex flex-col items-center text-center group cursor-pointer transition-all hover:scale-[1.03] focus:outline-none p-1.5 rounded-xl hover:bg-subtle"
-                                            title={`${displayName} - ${colab.shift || colab.role || st}`}
+                                            title={`${displayName} - ${colab.shift ? normalizeShiftName(colab.shift) : (colab.role || st)}`}
                                         >
                                             {/* Foto Quadrada Compacta */}
                                             <div className={`w-full aspect-square rounded-xl overflow-hidden bg-subtle border relative shadow-2xs transition-all ${
@@ -1122,7 +1122,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                                                 {firstName}
                                             </span>
                                             <span className="text-[9px] text-muted-hub truncate w-full text-center leading-tight">
-                                                {colab.shift || colab.role || 'Suporte'}
+                                                {colab.shift ? normalizeShiftName(colab.shift) : (colab.role || 'Suporte')}
                                             </span>
                                         </button>
                                     );
@@ -1147,7 +1147,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                                 Horário de Expediente Oficial
                             </h2>
 
-                            {/* Seletor dos 4 Turnos Oficiais */}
+                            {/* Seletor dos Turnos Oficiais */}
                             <div>
                                 <label className="text-[11px] font-bold text-secondary-hub block mb-2">
                                     Turno de Atuação:

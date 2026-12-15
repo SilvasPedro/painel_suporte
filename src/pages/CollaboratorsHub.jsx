@@ -24,6 +24,7 @@ import EditCollaboratorModal from '../components/collaborators/EditCollaboratorM
 import FeedbackModal from '../components/collaborators/FeedbackModal';
 import ReportDashboardModal from '../components/collaborators/ReportDashboardModal';
 import { calculatePerformanceScore, getHuggyStats } from '../utils/scoringCalculations';
+import { SHIFTS, SHIFTS_MAP, SHIFT_IDS, normalizeShift, isShift } from '../utils/shifts';
 
 // --- FUNÇÕES AUXILIARES ---
 const parseDateObj = (dateStr) => {
@@ -52,66 +53,32 @@ const calcularPontuacao = (metrics) => {
     });
 };
 
-// Helper visual e de turnos oficiais (Manhã I, Manhã II, Tarde, Noturno)
-const getShiftBadgeStyle = (shift) => {
-    const s = String(shift || '').trim();
-    const sLower = s.toLowerCase();
+// Helper visual e de turnos oficiais (Abertura, Intermediário, Encerramento; aceita os nomes antigos)
+const SHIFT_VISUALS = {
+    'Abertura': {
+        icon: Sun, iconClass: 'text-amber-500', badgeClass: 'bg-amber-50 text-amber-900 border-amber-300 shadow-2xs',
+        dotClass: 'bg-amber-400', activeClass: 'border-amber-400 bg-amber-50/80 ring-1 ring-amber-400', barClass: 'bg-amber-400',
+        cardActive: 'bg-amber-500/10 border-amber-500 ring-2 ring-amber-500/30 shadow-xs', cardHover: 'hover:border-amber-400/50'
+    },
+    'Intermediário': {
+        icon: Sunset, iconClass: 'text-sky-600', badgeClass: 'bg-sky-50 text-sky-900 border-sky-300 shadow-2xs',
+        dotClass: 'bg-sky-500', activeClass: 'border-sky-400 bg-sky-50/80 ring-1 ring-sky-400', barClass: 'bg-sky-500',
+        cardActive: 'bg-sky-500/10 border-sky-500 ring-2 ring-sky-500/30 shadow-xs', cardHover: 'hover:border-sky-400/50'
+    },
+    'Encerramento': {
+        icon: Moon, iconClass: 'text-indigo-600', badgeClass: 'bg-indigo-50 text-indigo-900 border-indigo-300 shadow-2xs',
+        dotClass: 'bg-indigo-600', activeClass: 'border-indigo-500 bg-indigo-50/80 ring-1 ring-indigo-400', barClass: 'bg-indigo-600',
+        cardActive: 'bg-indigo-500/10 border-indigo-500 ring-2 ring-indigo-500/30 shadow-xs', cardHover: 'hover:border-indigo-400/50'
+    }
+};
 
-    if (s === 'Manhã I' || (sLower.includes('manh') && (sLower.includes('i') || sLower.includes('1')) && !sLower.includes('ii') && !sLower.includes('2')) || s === 'Manhã') {
-        return {
-            id: 'Manhã I',
-            label: s === 'Manhã' ? 'Manhã I' : (s || 'Manhã I'),
-            icon: Sun,
-            iconClass: 'text-amber-500',
-            badgeClass: 'bg-amber-50 text-amber-900 border-amber-300 shadow-2xs',
-            dotClass: 'bg-amber-400',
-            activeClass: 'border-amber-400 bg-amber-50/80 ring-1 ring-amber-400',
-            barClass: 'bg-amber-400',
-            hours: '08:00 às 14:15'
-        };
-    }
-    if (s === 'Manhã II' || (sLower.includes('manh') && (sLower.includes('ii') || sLower.includes('2')))) {
-        return {
-            id: 'Manhã II',
-            label: s || 'Manhã II',
-            icon: Sun,
-            iconClass: 'text-yellow-600',
-            badgeClass: 'bg-yellow-50 text-yellow-900 border-yellow-300 shadow-2xs',
-            dotClass: 'bg-yellow-400',
-            activeClass: 'border-yellow-400 bg-yellow-50/80 ring-1 ring-yellow-400',
-            barClass: 'bg-yellow-400',
-            hours: '09:00 às 15:15'
-        };
-    }
-    if (s === 'Tarde' || sLower.includes('tard')) {
-        return {
-            id: 'Tarde',
-            label: 'Tarde',
-            icon: Sunset,
-            iconClass: 'text-orange-500',
-            badgeClass: 'bg-orange-50 text-orange-900 border-orange-300 shadow-2xs',
-            dotClass: 'bg-orange-500',
-            activeClass: 'border-orange-400 bg-orange-50/80 ring-1 ring-orange-400',
-            barClass: 'bg-orange-500',
-            hours: '11:00 às 17:15'
-        };
-    }
-    if (s === 'Noturno' || s === 'Noite' || sLower.includes('noturn') || sLower.includes('noit')) {
-        return {
-            id: 'Noturno',
-            label: s === 'Noite' ? 'Noturno' : (s || 'Noturno'),
-            icon: Moon,
-            iconClass: 'text-indigo-600',
-            badgeClass: 'bg-indigo-50 text-indigo-900 border-indigo-300 shadow-2xs',
-            dotClass: 'bg-indigo-600',
-            activeClass: 'border-indigo-500 bg-indigo-50/80 ring-1 ring-indigo-400',
-            barClass: 'bg-indigo-600',
-            hours: '13:45 às 20:00'
-        };
-    }
+const getShiftBadgeStyle = (shift) => {
+    const id = normalizeShift(shift, '');
+    const visual = SHIFT_VISUALS[id];
+    if (visual) return { id, label: id, ...visual, hours: SHIFTS_MAP[id].hours };
     return {
         id: 'Outros',
-        label: s || 'Sem Turno',
+        label: String(shift || '').trim() || 'Sem Turno',
         icon: Clock,
         iconClass: 'text-gray-400',
         badgeClass: 'bg-gray-100 text-gray-700 border-gray-200',
@@ -222,43 +189,27 @@ const CollaboratorsHub = () => {
     };
 
     // Estatísticas gerais dos turnos oficiais
-    const { totalCount, activeCount, inactiveCount, manha1Count, manha2Count, tardeCount, noturnoCount, outrosCount } = useMemo(() => {
+    const { totalCount, activeCount, inactiveCount, shiftCounts, outrosCount } = useMemo(() => {
         // Leitores (nível Qualidade) não entram na contagem da operação
         const operational = collaborators.filter(c => !isViewerOnly(c));
         const total = operational.length;
         const active = operational.filter(c => c.active !== false);
         const inactive = total - active.length;
         
-        let m1 = 0;
-        let m2 = 0;
-        let tar = 0;
-        let not = 0;
+        const byShift = Object.fromEntries(SHIFT_IDS.map((id) => [id, 0]));
         let out = 0;
 
         active.forEach(c => {
-            const s = String(c.shift || '').trim();
-            const sLower = s.toLowerCase();
-            if (s === 'Manhã I' || (sLower.includes('manh') && (sLower.includes('i') || sLower.includes('1')) && !sLower.includes('ii') && !sLower.includes('2')) || s === 'Manhã') {
-                m1++;
-            } else if (s === 'Manhã II' || (sLower.includes('manh') && (sLower.includes('ii') || sLower.includes('2')))) {
-                m2++;
-            } else if (s === 'Tarde' || sLower.includes('tard')) {
-                tar++;
-            } else if (s === 'Noturno' || s === 'Noite' || sLower.includes('noturn') || sLower.includes('noit')) {
-                not++;
-            } else {
-                out++;
-            }
+            const id = normalizeShift(c.shift, '');
+            if (id in byShift) byShift[id] += 1;
+            else out += 1;
         });
 
         return {
             totalCount: total,
             activeCount: active.length,
             inactiveCount: inactive,
-            manha1Count: m1,
-            manha2Count: m2,
-            tardeCount: tar,
-            noturnoCount: not,
+            shiftCounts: byShift,
             outrosCount: out
         };
     }, [collaborators]);
@@ -314,7 +265,7 @@ const CollaboratorsHub = () => {
                 (colab.name && colab.name.toLowerCase().includes(term)) ||
                 (colab.email && colab.email.toLowerCase().includes(term)) ||
                 (colab.role && colab.role.toLowerCase().includes(term)) ||
-                (colab.shift && colab.shift.toLowerCase().includes(term))
+                (colab.shift && `${colab.shift} ${normalizeShift(colab.shift)}`.toLowerCase().includes(term))
             );
 
             const isActive = colab.active !== false;
@@ -324,24 +275,9 @@ const CollaboratorsHub = () => {
                 statusFilter === 'active' ? (isActive && !viewer) :
                 statusFilter === 'viewers' ? (viewer && isActive) : !isActive;
 
-            const matchesShift = (() => {
-                if (!shiftFilter) return true;
-                const s = String(colab.shift || '').trim();
-                const sLower = s.toLowerCase();
-                if (shiftFilter === 'Manhã I') {
-                    return s === 'Manhã I' || (sLower.includes('manh') && (sLower.includes('i') || sLower.includes('1')) && !sLower.includes('ii') && !sLower.includes('2')) || s === 'Manhã';
-                }
-                if (shiftFilter === 'Manhã II') {
-                    return s === 'Manhã II' || (sLower.includes('manh') && (sLower.includes('ii') || sLower.includes('2')));
-                }
-                if (shiftFilter === 'Tarde') {
-                    return s === 'Tarde' || sLower.includes('tard');
-                }
-                if (shiftFilter === 'Noturno') {
-                    return s === 'Noturno' || s === 'Noite' || sLower.includes('noturn') || sLower.includes('noit');
-                }
-                return s === shiftFilter;
-            })();
+            const matchesShift = !shiftFilter || (SHIFT_IDS.includes(shiftFilter)
+                ? isShift(colab.shift, shiftFilter)
+                : String(colab.shift || '').trim() === shiftFilter);
 
             const matchesRole = roleFilter ? resolveAccessLevel(colab) === roleFilter : true;
 
@@ -449,7 +385,7 @@ const CollaboratorsHub = () => {
                                         {mvpCollaborator.colab.name}
                                     </h4>
                                     <p className="text-[11px] text-muted-hub truncate mt-0.5">
-                                        {getRoleLabel(mvpCollaborator.colab.role)} • {mvpCollaborator.colab.shift || 'Turno Geral'}
+                                        {getRoleLabel(mvpCollaborator.colab.role)} • {mvpCollaborator.colab.shift ? normalizeShift(mvpCollaborator.colab.shift) : 'Turno Geral'}
                                     </p>
                                 </div>
                             </div>
@@ -565,105 +501,40 @@ const CollaboratorsHub = () => {
 
                         {/* Barra multi-cor com distribuição de turnos */}
                         <div className="w-full h-2.5 bg-subtle rounded-full overflow-hidden flex my-2 border border-subtle">
-                            <div style={{ width: `${getPercent(manha1Count)}%` }} className="bg-amber-400 transition-all duration-500" title={`Manhã I: ${manha1Count}`} />
-                            <div style={{ width: `${getPercent(manha2Count)}%` }} className="bg-yellow-400 transition-all duration-500" title={`Manhã II: ${manha2Count}`} />
-                            <div style={{ width: `${getPercent(tardeCount)}%` }} className="bg-orange-500 transition-all duration-500" title={`Tarde: ${tardeCount}`} />
-                            <div style={{ width: `${getPercent(noturnoCount)}%` }} className="bg-indigo-600 transition-all duration-500" title={`Noturno: ${noturnoCount}`} />
+                            {SHIFT_IDS.map((id) => (
+                                <div key={id} style={{ width: `${getPercent(shiftCounts[id])}%` }} className={`${SHIFT_VISUALS[id].barClass} transition-all duration-500`} title={`${id}: ${shiftCounts[id]}`} />
+                            ))}
                             {outrosCount > 0 && (
                                 <div style={{ width: `${getPercent(outrosCount)}%` }} className="bg-zinc-400 transition-all duration-500" title={`Outros: ${outrosCount}`} />
                             )}
                         </div>
                     </div>
 
-                    {/* 4 Cards Interativos de Turno */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
-                        {/* Manhã I */}
-                        <button
-                            type="button"
-                            onClick={() => setShiftFilter(shiftFilter === 'Manhã I' ? '' : 'Manhã I')}
-                            className={cn(
-                                "p-2 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between",
-                                shiftFilter === 'Manhã I' 
-                                    ? "bg-amber-500/10 border-amber-500 ring-2 ring-amber-500/30 shadow-xs" 
-                                    : "bg-subtle/50 border-subtle hover:border-amber-400/50 hover:bg-subtle"
-                            )}
-                        >
-                            <div className="flex items-center justify-between mb-1">
-                                <span className="w-2 h-2 rounded-full bg-amber-400" />
-                                <span className="text-[10px] font-bold text-muted-hub">{getPercent(manha1Count).toFixed(0)}%</span>
-                            </div>
-                            <div>
-                                <span className="font-bold text-xs text-primary-hub block truncate">Manhã I</span>
-                                <span className="text-[9px] text-muted-hub block">08h - 14h15</span>
-                            </div>
-                            <span className="font-brand font-black text-sm text-primary-hub mt-1">{manha1Count} <span className="text-[10px] font-normal text-muted-hub">membros</span></span>
-                        </button>
-
-                        {/* Manhã II */}
-                        <button
-                            type="button"
-                            onClick={() => setShiftFilter(shiftFilter === 'Manhã II' ? '' : 'Manhã II')}
-                            className={cn(
-                                "p-2 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between",
-                                shiftFilter === 'Manhã II' 
-                                    ? "bg-yellow-500/10 border-yellow-500 ring-2 ring-yellow-500/30 shadow-xs" 
-                                    : "bg-subtle/50 border-subtle hover:border-yellow-400/50 hover:bg-subtle"
-                            )}
-                        >
-                            <div className="flex items-center justify-between mb-1">
-                                <span className="w-2 h-2 rounded-full bg-yellow-400" />
-                                <span className="text-[10px] font-bold text-muted-hub">{getPercent(manha2Count).toFixed(0)}%</span>
-                            </div>
-                            <div>
-                                <span className="font-bold text-xs text-primary-hub block truncate">Manhã II</span>
-                                <span className="text-[9px] text-muted-hub block">09h - 15h15</span>
-                            </div>
-                            <span className="font-brand font-black text-sm text-primary-hub mt-1">{manha2Count} <span className="text-[10px] font-normal text-muted-hub">membros</span></span>
-                        </button>
-
-                        {/* Tarde */}
-                        <button
-                            type="button"
-                            onClick={() => setShiftFilter(shiftFilter === 'Tarde' ? '' : 'Tarde')}
-                            className={cn(
-                                "p-2 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between",
-                                shiftFilter === 'Tarde' 
-                                    ? "bg-orange-500/10 border-orange-500 ring-2 ring-orange-500/30 shadow-xs" 
-                                    : "bg-subtle/50 border-subtle hover:border-orange-400/50 hover:bg-subtle"
-                            )}
-                        >
-                            <div className="flex items-center justify-between mb-1">
-                                <span className="w-2 h-2 rounded-full bg-orange-500" />
-                                <span className="text-[10px] font-bold text-muted-hub">{getPercent(tardeCount).toFixed(0)}%</span>
-                            </div>
-                            <div>
-                                <span className="font-bold text-xs text-primary-hub block truncate">Tarde</span>
-                                <span className="text-[9px] text-muted-hub block">11h - 17h15</span>
-                            </div>
-                            <span className="font-brand font-black text-sm text-primary-hub mt-1">{tardeCount} <span className="text-[10px] font-normal text-muted-hub">membros</span></span>
-                        </button>
-
-                        {/* Noturno */}
-                        <button
-                            type="button"
-                            onClick={() => setShiftFilter(shiftFilter === 'Noturno' ? '' : 'Noturno')}
-                            className={cn(
-                                "p-2 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between",
-                                shiftFilter === 'Noturno' 
-                                    ? "bg-indigo-500/10 border-indigo-500 ring-2 ring-indigo-500/30 shadow-xs" 
-                                    : "bg-subtle/50 border-subtle hover:border-indigo-400/50 hover:bg-subtle"
-                            )}
-                        >
-                            <div className="flex items-center justify-between mb-1">
-                                <span className="w-2 h-2 rounded-full bg-indigo-600" />
-                                <span className="text-[10px] font-bold text-muted-hub">{getPercent(noturnoCount).toFixed(0)}%</span>
-                            </div>
-                            <div>
-                                <span className="font-bold text-xs text-primary-hub block truncate">Noturno</span>
-                                <span className="text-[9px] text-muted-hub block">13h45 - 20h</span>
-                            </div>
-                            <span className="font-brand font-black text-sm text-primary-hub mt-1">{noturnoCount} <span className="text-[10px] font-normal text-muted-hub">membros</span></span>
-                        </button>
+                    {/* Cards Interativos de Turno */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+                        {SHIFTS.map((sh) => (
+                            <button
+                                key={sh.id}
+                                type="button"
+                                onClick={() => setShiftFilter(shiftFilter === sh.id ? '' : sh.id)}
+                                className={cn(
+                                    "p-2 rounded-xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between",
+                                    shiftFilter === sh.id
+                                        ? SHIFT_VISUALS[sh.id].cardActive
+                                        : `bg-subtle/50 border-subtle ${SHIFT_VISUALS[sh.id].cardHover} hover:bg-subtle`
+                                )}
+                            >
+                                <div className="flex items-center justify-between mb-1">
+                                    <span className={`w-2 h-2 rounded-full ${SHIFT_VISUALS[sh.id].dotClass}`} />
+                                    <span className="text-[10px] font-bold text-muted-hub">{getPercent(shiftCounts[sh.id]).toFixed(0)}%</span>
+                                </div>
+                                <div>
+                                    <span className="font-bold text-xs text-primary-hub block truncate">{sh.label}</span>
+                                    <span className="text-[9px] text-muted-hub block">{sh.hours}</span>
+                                </div>
+                                <span className="font-brand font-black text-sm text-primary-hub mt-1">{shiftCounts[sh.id]} <span className="text-[10px] font-normal text-muted-hub">membros</span></span>
+                            </button>
+                        ))}
                     </div>
                 </div>
             </div>
@@ -700,10 +571,9 @@ const CollaboratorsHub = () => {
                             className="py-2.5 px-3 border border-subtle rounded-xl outline-none focus:ring-2 focus:ring-rose-500/30 text-xs bg-surface text-primary-hub font-medium cursor-pointer shadow-2xs"
                         >
                             <option value="">Todos os Turnos</option>
-                            <option value="Manhã I">Manhã I (08:00 às 14:15)</option>
-                            <option value="Manhã II">Manhã II (09:00 às 15:15)</option>
-                            <option value="Tarde">Tarde (11:00 às 17:15)</option>
-                            <option value="Noturno">Noturno (13:45 às 20:00)</option>
+                            {SHIFTS.map((sh) => (
+                                <option key={sh.id} value={sh.id}>{sh.label} ({sh.hours})</option>
+                            ))}
                         </select>
 
                         {/* Filtro Cargo */}
@@ -1379,21 +1249,10 @@ const CollaboratorGroupedView = ({ collaborators, groupBy, latestEvalMap, isEdit
     const groups = useMemo(() => {
         const map = {};
         if (groupBy === 'shift') {
-            ['Manhã I', 'Manhã II', 'Tarde', 'Noturno', 'Outros'].forEach(k => { map[k] = []; });
+            [...SHIFT_IDS, 'Outros'].forEach(k => { map[k] = []; });
             collaborators.forEach(c => {
-                const s = String(c.shift || '').trim();
-                const sLower = s.toLowerCase();
-                let groupKey = 'Outros';
-                if (s === 'Manhã I' || (sLower.includes('manh') && (sLower.includes('i') || sLower.includes('1')) && !sLower.includes('ii') && !sLower.includes('2')) || s === 'Manhã') {
-                    groupKey = 'Manhã I';
-                } else if (s === 'Manhã II' || (sLower.includes('manh') && (sLower.includes('ii') || sLower.includes('2')))) {
-                    groupKey = 'Manhã II';
-                } else if (s === 'Tarde' || sLower.includes('tard')) {
-                    groupKey = 'Tarde';
-                } else if (s === 'Noturno' || s === 'Noite' || sLower.includes('noturn') || sLower.includes('noit')) {
-                    groupKey = 'Noturno';
-                }
-                map[groupKey].push(c);
+                const id = normalizeShift(c.shift, '');
+                map[SHIFT_IDS.includes(id) ? id : 'Outros'].push(c);
             });
         } else {
             // por role

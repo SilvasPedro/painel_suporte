@@ -1,13 +1,96 @@
 import { HelpCircle, Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange, Smartphone, Download, Palette as PaletteIcon, Image as ImageIcon } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v5.0.5';
+export const CURRENT_VERSION = 'v5.1.2';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v5.0.5',
+    version: 'v5.1.2',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v5.1.2: todos veem o aviso da nova escala programada, podem abri-la e buscar o próprio nome. Só Supervisor e Líder editam.',
+    items: [
+      {
+        icon: CalendarDays,
+        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        title: 'Aviso da nova escala para todos',
+        category: 'Escalas',
+        description: 'Nas abas Escala Diária e Escala de Plantão aparece a data e a hora em que a nova escala começa, com a contagem regressiva. Um clique abre a nova escala só para visualização.'
+      },
+      {
+        icon: Filter,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Filtro por nome na Escala Diária',
+        category: 'Escalas',
+        description: 'Digite seu nome e veja o seu posto (Telefonia, Huggy ou Apoio) em cada dia da semana, na escala vigente ou na programada.'
+      },
+      {
+        icon: Lock,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Edição só para Supervisor e Líder',
+        category: 'Escalas',
+        description: 'As escalas Diária e de Plantão só são editadas por Supervisor e Líder. Os demais perfis, incluindo Apoio, apenas visualizam.'
+      }
+    ]
+  },
+  {
+    version: 'v5.1.1',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
+    summary: 'Versão v5.1.1: os turnos da equipe agora são Abertura, Intermediário e Encerramento, em todas as telas.',
+    items: [
+      {
+        icon: CalendarDays,
+        iconColor: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
+        title: 'Novos turnos da equipe',
+        category: 'Equipe',
+        description: 'Abertura (08:00 às 16:12), Intermediário (09:00 às 17:12) e Encerramento (11:48 às 20:00) substituem Manhã I, Manhã II, Tarde e Noturno. Valem nos cadastros, filtros, Hub de Colaboradores, Organograma, Rankings, Métricas Semanais, Escalas e no Meu Perfil.'
+      },
+      {
+        icon: RefreshCw,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Cadastros antigos continuam funcionando',
+        category: 'Equipe',
+        description: 'Quem ainda está com o turno antigo aparece com o novo nome (Manhã I vira Abertura, Manhã II e Tarde viram Intermediário, Noturno vira Encerramento). O histórico de avaliações segue contando no turno certo.'
+      }
+    ]
+  },
+  {
+    version: 'v5.1.0',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
+    summary: 'Versão v5.1.0: a Escala Diária pode ser programada para começar à 00:00 de um dia escolhido, e a Escala de Plantão puxa sozinha os domingos de trabalho da Escala 5x2.',
+    items: [
+      {
+        icon: CalendarDays,
+        iconColor: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
+        title: 'Programar a nova Escala Diária',
+        category: 'Escalas',
+        description: 'Monte ou importe a nova escala sem mexer na que está valendo, escolha o dia de início e confirme. A troca acontece sozinha às 00:00 (horário de Brasília), sem ninguém precisar abrir o sistema. Antes de confirmar você vê quem muda de posto.'
+      },
+      {
+        icon: FileSpreadsheet,
+        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        title: 'Importação do CSV mais segura',
+        category: 'Escalas',
+        description: 'Nomes do arquivo que não existem entre os colaboradores ativos não entram mais como pessoas "fantasmas": ficam de fora e aparecem em um aviso para você corrigir. Nomes ligados por semelhança também são listados para conferência.'
+      },
+      {
+        icon: CalendarRange,
+        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        title: 'Plantão de domingo vindo da Escala 5x2',
+        category: 'Escalas',
+        description: 'Em cada domingo do ciclo, quem trabalha pela Escala 5x2 aparece sozinho no plantão, com o selo "5x2". Você ainda pode lançar extras à mão. O cartão "Plantão" do Meu Espaço também passa a mostrar o seu próximo domingo de trabalho.'
+      }
+    ]
+  },
+  {
+    version: 'v5.0.5',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v5.0.5: a Escala 5x2 agora mostra em qual semana do ciclo de 3 semanas você está e quando ele recomeça, com a escala atualizada do Suporte Interno.',
     items: [
       {

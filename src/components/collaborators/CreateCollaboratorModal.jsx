@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { registerCollaborator } from '../../services/adminAuth';
 import { useNotification } from '../../context/NotificationContext';
+import { SHIFTS } from '../../utils/shifts';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 
@@ -59,36 +60,8 @@ const ROLE_CARDS = [
     }
 ];
 
-const SHIFT_OPTIONS = [
-    {
-        id: 'Manhã I',
-        label: 'Manhã I',
-        hours: '08:00 até 14:15',
-        icon: Sun,
-        activeClass: 'border-amber-500 bg-amber-50/70 text-amber-950 ring-2 ring-amber-400'
-    },
-    {
-        id: 'Manhã II',
-        label: 'Manhã II',
-        hours: '09:00 até 15:15',
-        icon: Sun,
-        activeClass: 'border-yellow-500 bg-yellow-50/70 text-yellow-950 ring-2 ring-yellow-400'
-    },
-    {
-        id: 'Tarde',
-        label: 'Tarde',
-        hours: '11:00 até 17:15',
-        icon: Sunset,
-        activeClass: 'border-orange-500 bg-orange-50/70 text-orange-950 ring-2 ring-orange-400'
-    },
-    {
-        id: 'Noturno',
-        label: 'Noturno',
-        hours: '13:45 até 20:00',
-        icon: Moon,
-        activeClass: 'border-indigo-600 bg-indigo-50/70 text-indigo-950 ring-2 ring-indigo-400'
-    }
-];
+const SHIFT_ICONS = { 'Abertura': Sun, 'Intermediário': Sunset, 'Encerramento': Moon };
+const SHIFT_OPTIONS = SHIFTS.map((sh) => ({ id: sh.id, label: sh.label, hours: sh.hours, icon: SHIFT_ICONS[sh.id], activeClass: sh.activeClass }));
 
 export const CreateCollaboratorModal = ({ onClose, onSuccess }) => {
     const { showToast } = useNotification();
@@ -98,7 +71,7 @@ export const CreateCollaboratorModal = ({ onClose, onSuccess }) => {
         password: '',
         role: 'Operacional',
         accessLevel: 'colaborador',
-        shift: 'Manhã I',
+        shift: 'Abertura',
         active: true
     });
     const [showPassword, setShowPassword] = useState(false);

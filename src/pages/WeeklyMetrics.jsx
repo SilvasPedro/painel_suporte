@@ -15,28 +15,12 @@ import { BorderBeam } from '../components/magicui/BorderBeam';
 import { calculatePerformanceScore, getHuggyStats } from '../utils/scoringCalculations';
 import { buildNotification, addNotificationToBatch, dispatchTeamWebhook } from '../services/notificationEvents';
 import { sendDiscordDms } from '../services/discordDm';
+import { SHIFTS_MAP, SHIFT_IDS, normalizeShift, isShift } from '../utils/shifts';
 
 const SHIFT_BADGES = {
-    'Manhã I': {
-        icon: Sun,
-        style: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 font-bold',
-        dot: 'bg-amber-500'
-    },
-    'Manhã II': {
-        icon: Sun,
-        style: 'bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/20 font-bold',
-        dot: 'bg-yellow-500'
-    },
-    'Tarde': {
-        icon: Sunset,
-        style: 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20 font-bold',
-        dot: 'bg-orange-500'
-    },
-    'Noturno': {
-        icon: Moon,
-        style: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20 font-bold',
-        dot: 'bg-indigo-500'
-    }
+    'Abertura': { icon: Sun, style: SHIFTS_MAP['Abertura'].chip, dot: SHIFTS_MAP['Abertura'].dot },
+    'Intermediário': { icon: Sunset, style: SHIFTS_MAP['Intermediário'].chip, dot: SHIFTS_MAP['Intermediário'].dot },
+    'Encerramento': { icon: Moon, style: SHIFTS_MAP['Encerramento'].chip, dot: SHIFTS_MAP['Encerramento'].dot }
 };
 
 // Campos lançados por colaborador (chave no banco, rótulo exibido na validação)
@@ -59,16 +43,7 @@ const TIME_REGEX = /^\d{1,2}:\d{2}:\d{2}$/;
 // Um campo só conta como preenchido se tiver conteúdo (espaços em branco não valem)
 const isFilled = (v) => v !== null && v !== undefined && String(v).trim() !== '';
 
-const getShiftBadge = (shift) => {
-    if (!shift) return { icon: Sun, style: 'bg-subtle text-muted-hub border-subtle', dot: 'bg-zinc-400' };
-    const s = String(shift).trim();
-    if (s.includes('Manhã I') || s === 'Manha I') return SHIFT_BADGES['Manhã I'];
-    if (s.includes('Manhã II') || s === 'Manha II') return SHIFT_BADGES['Manhã II'];
-    if (s.toLowerCase().includes('tard')) return SHIFT_BADGES['Tarde'];
-    if (s.toLowerCase().includes('noturn') || s.toLowerCase().includes('noit')) return SHIFT_BADGES['Noturno'];
-    if (s.toLowerCase().includes('manh')) return SHIFT_BADGES['Manhã I'];
-    return { icon: Sun, style: 'bg-subtle text-muted-hub border-subtle', dot: 'bg-zinc-400' };
-};
+const getShiftBadge = (shift) => SHIFT_BADGES[normalizeShift(shift, '')] || { icon: Sun, style: 'bg-subtle text-muted-hub border-subtle', dot: 'bg-zinc-400' };
 
 const WeeklyMetrics = () => {
     const { showToast } = useNotification();
@@ -85,7 +60,7 @@ const WeeklyMetrics = () => {
 
     // Filtros e busca
     const [searchQuery, setSearchQuery] = useState('');
-    const [shiftFilter, setShiftFilter] = useState('ALL'); // 'ALL', 'Manhã I', 'Manhã II', 'Tarde', 'Noturno'
+    const [shiftFilter, setShiftFilter] = useState('ALL'); // 'ALL', 'Abertura', 'Intermediário', 'Encerramento'
 
     // Estado para a data de referência (formato YYYY-MM-DD para o input)
     const [referenceDate, setReferenceDate] = useState(new Date().toISOString().split('T')[0]);
@@ -374,7 +349,7 @@ const WeeklyMetrics = () => {
                     batch.set(evalRef, {
                         colabId: colab.id,
                         colabName: colab.name || '',
-                        shift: colab.shift || '',
+                        shift: normalizeShift(colab.shift, ''),
                         date: dateString,
                         Atendimentos_Finalizados: finalizados,
                         Ligacoes_Atendidas: ligAtendidas,
@@ -443,7 +418,7 @@ const WeeklyMetrics = () => {
     const filteredCollaborators = useMemo(() => {
         return collaborators.filter(c => {
             const matchesSearch = !searchQuery.trim() || (c.name || '').toLowerCase().includes(searchQuery.toLowerCase().trim());
-            const matchesShift = shiftFilter === 'ALL' || (c.shift && c.shift.toLowerCase().includes(shiftFilter.toLowerCase()));
+            const matchesShift = shiftFilter === 'ALL' || isShift(c.shift, shiftFilter);
             return matchesSearch && matchesShift;
         });
     }, [collaborators, searchQuery, shiftFilter]);
@@ -683,10 +658,10 @@ const WeeklyMetrics = () => {
                         Todos ({collaborators.length})
                     </button>
 
-                    {['Manhã I', 'Manhã II', 'Tarde', 'Noturno'].map(s => {
+                    {SHIFT_IDS.map(s => {
                         const badge = SHIFT_BADGES[s];
                         const Icon = badge.icon;
-                        const count = collaborators.filter(c => c.shift && c.shift.toLowerCase().includes(s.toLowerCase())).length;
+                        const count = collaborators.filter(c => isShift(c.shift, s)).length;
                         const isSelected = shiftFilter === s;
                         return (
                             <button
@@ -813,7 +788,7 @@ const WeeklyMetrics = () => {
                                             <td className="px-3 py-3 text-center">
                                                 <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border shadow-2xs whitespace-nowrap ${badge.style}`}>
                                                     <Icon className="w-3 h-3" />
-                                                    <span>{colab.shift}</span>
+                                                    <span>{normalizeShift(colab.shift, '')}</span>
                                                 </span>
                                             </td>
 
@@ -1036,7 +1011,7 @@ const WeeklyMetrics = () => {
                                             return (
                                                 <li key={c.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-subtle border border-subtle">
                                                     <span className="font-bold text-primary-hub truncate">{c.name}</span>
-                                                    <span className={`px-2 py-0.5 rounded-full border text-[10px] whitespace-nowrap ${badge.style}`}>{c.shift}</span>
+                                                    <span className={`px-2 py-0.5 rounded-full border text-[10px] whitespace-nowrap ${badge.style}`}>{normalizeShift(c.shift, '')}</span>
                                                 </li>
                                             );
                                         })}

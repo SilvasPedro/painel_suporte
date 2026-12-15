@@ -15,6 +15,7 @@ import { getHolidaysForYear, holidayTooltip } from '../utils/holidays';
 import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import { deriveSundayDayOffs, mergeAutoDayOffs } from '../utils/sundayDayOff';
 import { CYCLE_START, SCHEDULE_5X2_CYCLE_DOC, dropAssignmentsFrom, deriveCycleDayOffs } from '../utils/schedule5x2Cycle';
+import { SHIFTS, SHIFTS_MAP, normalizeShift } from '../utils/shifts';
 
 // Helper para obter dias do mês formatados em grade de calendário (com padding)
 const getCalendarMatrix = (year, month) => {
@@ -79,18 +80,15 @@ const MONTH_NAMES = [
 const WEEK_DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 const SHIFT_COLORS = {
-    'Manhã I': 'bg-blue-50 text-blue-700 border-blue-200',
-    'Manhã II': 'bg-sky-50 text-sky-700 border-sky-200',
-    'Tarde I': 'bg-purple-50 text-purple-700 border-purple-200',
-    'Tarde II': 'bg-violet-50 text-violet-700 border-violet-200',
-    'Noturno': 'bg-amber-50 text-amber-800 border-amber-200',
-    'Madrugada': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    'Abertura': SHIFTS_MAP['Abertura'].badge,
+    'Intermediário': SHIFTS_MAP['Intermediário'].badge,
+    'Encerramento': SHIFTS_MAP['Encerramento'].badge,
     'default': 'bg-subtle text-secondary-hub border-subtle'
 };
 
 const getShiftBadgeClass = (shift) => {
     if (!shift) return SHIFT_COLORS.default;
-    return SHIFT_COLORS[shift] || SHIFT_COLORS.default;
+    return SHIFT_COLORS[normalizeShift(shift)] || SHIFT_COLORS.default;
 };
 
 // Formata Nome e Sobrenome para exibição clara de colaboradores homônimos
@@ -171,7 +169,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                 .map(c => ({
                     id: c.id || c.firestoreId || c.uid,
                     name: c.name || c.email?.split('@')[0] || 'Colaborador',
-                    shift: c.shift || 'Manhã I',
+                    shift: normalizeShift(c.shift),
                     role: c.role || 'Operador',
                     photoURL: c.photoURL || c.photoUrl || null
                 }))
@@ -634,12 +632,9 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                 className="w-full py-1 px-2 text-xs bg-surface border border-subtle rounded-lg text-secondary-hub font-semibold focus:outline-none focus:ring-1 focus:ring-red-500 cursor-pointer"
                             >
                                 <option value="all">Todos os Turnos</option>
-                                <option value="Manhã I">Manhã I</option>
-                                <option value="Manhã II">Manhã II</option>
-                                <option value="Tarde I">Tarde I</option>
-                                <option value="Tarde II">Tarde II</option>
-                                <option value="Noturno">Noturno</option>
-                                <option value="Madrugada">Madrugada</option>
+                                {SHIFTS.map((sh) => (
+                                    <option key={sh.id} value={sh.id}>{sh.label} ({sh.hours})</option>
+                                ))}
                             </select>
                         </div>
 
@@ -674,7 +669,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                         {colab.name}
                                                     </p>
                                                     <span className={`shift-tag inline-block text-[10px] font-semibold px-1.5 py-0.2 rounded border ${getShiftBadgeClass(colab.shift)}`}>
-                                                        {colab.shift}
+                                                        {normalizeShift(colab.shift)}
                                                     </span>
                                                 </div>
                                             </div>
@@ -985,7 +980,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                                                 {colab.name}
                                                                             </p>
                                                                             <span className={`text-[9px] font-semibold px-1 py-0.2 rounded border ${getShiftBadgeClass(colab.shift)}`}>
-                                                                                {colab.shift}
+                                                                                {normalizeShift(colab.shift)}
                                                                             </span>
                                                                         </div>
                                                                     </div>
@@ -1067,7 +1062,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                                                     {colab.name}
                                                                 </p>
                                                                 <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border ${getShiftBadgeClass(colab.shift)}`}>
-                                                                    {colab.shift}
+                                                                    {normalizeShift(colab.shift)}
                                                                 </span>
                                                             </div>
                                                         </div>

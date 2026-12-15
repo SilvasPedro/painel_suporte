@@ -26,15 +26,16 @@ describe('userProfile - calculateUserLevel', () => {
 });
 
 describe('userProfile - normalizeShiftName', () => {
-    it('deve normalizar termos legados como Manhã e Noite', () => {
-        expect(normalizeShiftName('Manhã')).toBe('Manhã I');
-        expect(normalizeShiftName('Noite')).toBe('Noturno');
-        expect(normalizeShiftName('Tarde I')).toBe('Tarde I');
+    it('deve traduzir termos legados para os turnos oficiais', () => {
+        expect(normalizeShiftName('Manhã')).toBe('Abertura');
+        expect(normalizeShiftName('Manhã II')).toBe('Intermediário');
+        expect(normalizeShiftName('Noite')).toBe('Encerramento');
+        expect(normalizeShiftName('Tarde I')).toBe('Intermediário');
     });
 
-    it('deve retornar "Manhã I" como fallback para entradas vazias', () => {
-        expect(normalizeShiftName('')).toBe('Manhã I');
-        expect(normalizeShiftName(null)).toBe('Manhã I');
+    it('deve retornar "Abertura" como fallback para entradas vazias', () => {
+        expect(normalizeShiftName('')).toBe('Abertura');
+        expect(normalizeShiftName(null)).toBe('Abertura');
     });
 });
 

@@ -20,6 +20,9 @@ import { AGENDA_COLLECTION, upcomingEvents, myResponse, summarizeResponses, form
 import { BorderBeam } from '../components/magicui';
 import { nextAutoSundayOff } from '../utils/sundayDayOff';
 import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
+import { DAILY_SCHEDULE_COLLECTION, DAILY_FIXED_DOC, DAILY_SCHEDULED_DOC, resolveDailySchedule, dayKeyOfIso, findRoleOfPerson, ROLE_LABELS } from '../utils/dailyScheduleProgram';
+import { upcomingWorkSundays } from '../utils/sundayPlantao';
+import { isShift } from '../utils/shifts';
 import {
     SCHEDULE_5X2_CYCLE_DOC, CYCLE_START, isCycleActive, findCycleAssignment, upcomingRestDays, isoToBr, rotationWeekOf, ROTATION_WEEKS
 } from '../utils/schedule5x2Cycle';
@@ -246,8 +249,8 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
     const [chartType, setChartType] = useState(loadChartType);
     const [colabsFull, setColabsFull] = useState({});
 
-    const [myTaskToday, setMyTaskToday] = useState(null);
-    const [nextSundayShift, setNextSundayShift] = useState(null);
+    const [dailyDocs, setDailyDocs] = useState({ fixed: null, scheduled: null }); // Escala Diária vigente e programada
+    const [nextManualSunday, setNextManualSunday] = useState(null);                 // próximo plantão lançado à mão
     const [myManualOffs, setMyManualOffs] = useState([]); // todas as folgas lançadas à mão para mim (datas)
     const [manualNextDayOff, setManualNextDayOff] = useState(null); // próxima folga lançada na Escala de Folgas
     const [sundayAssignments, setSundayAssignments] = useState({}); // plantões de domingo de todos os meses
@@ -265,23 +268,11 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             return;
         }
 
-        const unsubSchedule = subscribeSharedDocument("daily_schedules", "fixed_schedule", (docData) => {
-            if (docData) {
-                const assignments = docData.assignments || {};
-                const dayMap = { 0: 'domingo', 1: 'segunda', 2: 'terca', 3: 'quarta', 4: 'quinta', 5: 'sexta', 6: 'sabado' };
-                const todayId = dayMap[new Date().getDay()];
-
-                if (todayId && assignments[todayId]) {
-                    const dayData = assignments[todayId];
-                    let task = null;
-                    if (dayData.telefonia?.find(u => u.id === currentUserId)) task = "Telefonia";
-                    else if (dayData.huggy?.find(u => u.id === currentUserId)) task = "Huggy";
-                    else if (dayData.apoio?.find(u => u.id === currentUserId)) task = "Apoio";
-                    setMyTaskToday(task);
-                } else {
-                    setMyTaskToday(null);
-                }
-            }
+        const unsubSchedule = subscribeSharedDocument(DAILY_SCHEDULE_COLLECTION, DAILY_FIXED_DOC, (docData) => {
+            setDailyDocs((prev) => ({ ...prev, fixed: docData || null }));
+        });
+        const unsubScheduledDaily = subscribeSharedDocument(DAILY_SCHEDULE_COLLECTION, DAILY_SCHEDULED_DOC, (docData) => {
+            setDailyDocs((prev) => ({ ...prev, scheduled: docData || null }));
         });
 
         const unsubSunday = subscribeSharedCollection("sunday_schedules", (items) => {
@@ -310,7 +301,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                     }
                 }
             });
-            setNextSundayShift(next);
+            setNextManualSunday(next);
         });
 
         const unsubDayOff = subscribeSharedCollection("day_off_schedules", (items) => {
@@ -424,7 +415,8 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             unsubReports(); 
             unsubFeedbacks(); 
             unsubAudits(); 
-            unsubSchedule(); 
+            unsubSchedule();
+            unsubScheduledDaily(); 
             unsubSunday(); 
             unsubDayOff();
         };
@@ -478,6 +470,20 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
     const nextDayOff = cycleActive ? (cycleRest[0]?.iso || null) : (legacyDayOff || cycleRest[0]?.iso || null);
     const nextDayOffIsCycle = Boolean(nextDayOff) && nextDayOff !== legacyDayOff;
     const nextDayOffIsHoliday = nextDayOffIsCycle && cycleRest[0]?.iso === nextDayOff && cycleRest[0]?.code === 'H';
+
+    // Posto de hoje: usa a escala programada assim que ela entra em vigor (00:00 do dia escolhido)
+    const myTaskToday = useMemo(() => {
+        const { assignments } = resolveDailySchedule({ fixed: dailyDocs.fixed, scheduled: dailyDocs.scheduled });
+        const role = findRoleOfPerson(assignments, dayKeyOfIso(todayISO), [currentUserId]);
+        return role ? ROLE_LABELS[role] : null;
+    }, [dailyDocs, todayISO, currentUserId]);
+
+    // Próximo plantão: o lançado à mão ou o próximo domingo de trabalho da Escala 5x2 (o que vier primeiro)
+    const nextSundayShift = useMemo(() => {
+        const fromCycle = upcomingWorkSundays(myAssignment, cycle?.startDate, todayISO, 1)[0] || null;
+        if (fromCycle && nextManualSunday) return fromCycle < nextManualSunday ? fromCycle : nextManualSunday;
+        return fromCycle || nextManualSunday;
+    }, [myAssignment, cycle?.startDate, todayISO, nextManualSunday]);
 
     const nextSundayInfo = useMemo(() => formatNextDateInfo(nextSundayShift, 'plantao'), [nextSundayShift]);
     const nextDayOffInfo = useMemo(() => {
@@ -560,8 +566,8 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             return tE > tMax ? e.date : max;
         }, '');
         const currentWeekAll = allEvals.filter(e => e.date === latestDate);
-        const myShift = currentUser?.shift || colabsFull[currentUserId]?.shift || 'Manhã I';
-        const isMyNight = String(myShift).toLowerCase().includes('noturn') || String(myShift).toLowerCase().includes('noit');
+        const myShift = currentUser?.shift || colabsFull[currentUserId]?.shift;
+        const isMyNight = isShift(myShift, 'Encerramento');
 
         let shiftSum = 0; 
         let shiftCount = 0;
@@ -570,11 +576,10 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             let cColab = colabsFull[cId];
             if (!cColab && e.colabName) cColab = colabsFull[e.colabName.trim().toLowerCase()];
             if (!cColab && e.name) cColab = colabsFull[e.name.trim().toLowerCase()];
-            const cShift = cColab?.shift || 'Manhã I';
-            const isPeerNight = String(cShift).toLowerCase().includes('noturn') || String(cShift).toLowerCase().includes('noit');
+            const isPeerNight = isShift(cColab?.shift, 'Encerramento');
 
-            // Manhã I, Manhã II e Tarde disputam a mesma média (horário de pico).
-            // Noturno disputa sua própria média isolada.
+            // Abertura e Intermediário disputam a mesma média (horário de pico).
+            // Encerramento (o antigo Noturno) disputa sua própria média isolada.
             if (isMyNight === isPeerNight) {
                 shiftSum += e.pontuacao ?? 0; 
                 shiftCount++;

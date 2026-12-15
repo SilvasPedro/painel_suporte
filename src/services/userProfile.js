@@ -3,6 +3,7 @@ import { doc, getDoc, updateDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { calculatePerformanceScore } from '../utils/scoringCalculations';
 import { sanitizeProfileTheme } from '../utils/profileTheme';
+import { SHIFTS, normalizeShift } from '../utils/shifts';
 
 const clampNumber = (value, min, max, fallback) => {
     const n = Number(value);
@@ -75,7 +76,7 @@ export const saveUserProfileData = async (user, profileData) => {
                 uid: firestoreId,
                 email: user.email || currentAuthUser?.email || '',
                 role: user.role || 'Gestor',
-                shift: user.shift || 'Manhã I',
+                shift: normalizeShift(user.shift),
                 status: 'Ativo',
                 badges: Array.isArray(profileData.badges) ? profileData.badges : [],
                 createdAt: new Date().toISOString(),
@@ -102,51 +103,13 @@ export const updateCollaboratorBadges = async (colabId, badges) => {
 };
 
 /**
- * Definição Oficial de Turnos e Expedientes da Operação
- * Manhã I: 08:00 até 14:15
- * Manhã II: 09:00 até 15:15
- * Tarde: 11:00 até 17:15
- * Noturno: 13:45 até 20:00
+ * Definição Oficial de Turnos e Expedientes da Operação (ver utils/shifts.js)
+ * Abertura: 08:00 às 16:12
+ * Intermediário: 09:00 às 17:12
+ * Encerramento: 11:48 às 20:00
  * Terceirizada: 20:00 até 08:00
  */
-export const SYSTEM_SHIFTS = [
-    {
-        id: 'Manhã I',
-        label: 'Manhã I',
-        hours: '08:00 até 14:15',
-        start: '08:00',
-        end: '14:15',
-        color: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
-        badge: 'bg-amber-50 text-amber-800 border-amber-200'
-    },
-    {
-        id: 'Manhã II',
-        label: 'Manhã II',
-        hours: '09:00 até 15:15',
-        start: '09:00',
-        end: '15:15',
-        color: 'text-yellow-600 bg-yellow-500/10 border-yellow-500/20',
-        badge: 'bg-yellow-50 text-yellow-800 border-yellow-200'
-    },
-    {
-        id: 'Tarde',
-        label: 'Tarde',
-        hours: '11:00 até 17:15',
-        start: '11:00',
-        end: '17:15',
-        color: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
-        badge: 'bg-orange-50 text-orange-800 border-orange-200'
-    },
-    {
-        id: 'Noturno',
-        label: 'Noturno',
-        hours: '13:45 até 20:00',
-        start: '13:45',
-        end: '20:00',
-        color: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
-        badge: 'bg-indigo-50 text-indigo-800 border-indigo-200'
-    }
-];
+export const SYSTEM_SHIFTS = SHIFTS;
 
 export const SYSTEM_SHIFTS_MAP = SYSTEM_SHIFTS.reduce((acc, s) => {
     acc[s.id] = s;
@@ -161,7 +124,7 @@ export const THIRD_PARTY_SCHEDULE_INFO = {
     hours: '20:00 até 08:00',
     description: 'Das 20:00 até às 08:00 quem assume o atendimento é uma equipe terceirizada homologada.',
     note: 'Plantão externo com SLA de monitoria e triagem de chamados críticos durante a madrugada.',
-    coverage: 'Noturno / Madrugada (20:00 às 08:00)',
+    coverage: 'Madrugada (20:00 às 08:00)',
     active: true,
     savedInSystem: true
 };
@@ -200,14 +163,8 @@ export const saveSystemShiftsInfo = async () => {
     }
 };
 
-export const normalizeShiftName = (shiftStr) => {
-    if (!shiftStr) return 'Manhã I';
-    const s = String(shiftStr).trim();
-    if (s === 'Manhã') return 'Manhã I';
-    if (s === 'Noite') return 'Noturno';
-    if (SYSTEM_SHIFTS_MAP[s]) return s;
-    return s;
-};
+/** Turno oficial (Abertura, Intermediário ou Encerramento); aceita os nomes antigos (Manhã I, Manhã II, Tarde, Noturno). */
+export const normalizeShiftName = (shiftStr) => normalizeShift(shiftStr);
 
 /**
  * Calcula o nível do usuário com base nos emblemas ativos (de 1 a 6)
@@ -550,7 +507,7 @@ export const evaluateCollaboratorBadges = ({
     // -------------------------------------------------------------
     // REGRA 1: EMBLEMA DE DESEMPENHO (Média >= 95% da média do turno)
     // -------------------------------------------------------------
-    const colabShift = normalizeShiftName(collaborator?.shift || collaborator?.turno || 'Manhã I');
+    const colabShift = normalizeShiftName(collaborator?.shift || collaborator?.turno);
 
     const colabShiftMap = {};
     (allCollaborators || []).forEach(c => {
