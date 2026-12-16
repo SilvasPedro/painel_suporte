@@ -856,7 +856,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                                     <p className="text-xs text-secondary-hub mt-3 leading-relaxed">
                                         {cycleActive
                                             ? (myAssignment ? 'Nenhuma folga restante neste ciclo.' : 'Sua escala 5x2 ainda não foi publicada.')
-                                            : 'A nova escala vale a partir de 16/12. Veja desde já como ficou a sua e tire suas dúvidas no botão “?”.'}
+                                            : 'A nova escala vale a partir de 16/12. Veja desde já como ficou a sua.'}
                                     </p>
                                 )}
                             </div>

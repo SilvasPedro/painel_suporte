@@ -8,7 +8,7 @@ import { describeDmResult } from '../services/discordDm';
 import { registerMessagingServiceWorker } from '../services/browserNotifications';
 import { resolveUserName } from '../utils/userResolvers';
 import { resolveAccessLevel } from '../services/rbac';
-import { SCHEDULE_CHAT_COLLECTION, previewText, openScheduleChat } from '../utils/scheduleChat';
+import { SCHEDULE_CHAT_ENABLED, SCHEDULE_CHAT_COLLECTION, previewText, openScheduleChat } from '../utils/scheduleChat';
 
 /**
  * Componente invisível de escuta em tempo real para Notificações Push do Navegador (v3.8.1)
@@ -295,6 +295,7 @@ export const NotificationManager = () => {
     const knownChatIds = useRef(new Set());
     const isChatInitialized = useRef(false);
     useEffect(() => {
+        if (!SCHEDULE_CHAT_ENABLED) return;
         if (!currentUser || isInactive || currentUser.isInactive) return;
         const level = resolveAccessLevel(currentUser);
         const staff = Boolean(isMasterAdmin) || level === 'gestor' || level === 'supervisor';

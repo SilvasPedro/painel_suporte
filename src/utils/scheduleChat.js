@@ -6,6 +6,8 @@ import { pickCommentAttachments } from './reportTimeline';
  * com o autor e um trecho da mensagem respondida, então a conversa se entende sem abrir um tópico.
  */
 
+/** Chave geral do chat de dúvidas da Escala 5x2. Desativado em v5.1.3: sem botão "?", sem janela e sem avisos. Para reativar, volte para true. */
+export const SCHEDULE_CHAT_ENABLED = false;
 export const SCHEDULE_CHAT_COLLECTION = 'schedule_5x2_chat';
 /** Evento da janela que abre o chat flutuante (qualquer tela pode disparar). */
 export const SCHEDULE_CHAT_OPEN_EVENT = 'HUBDESK_OPEN_SCHEDULE_CHAT';

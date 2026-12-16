@@ -5,7 +5,7 @@ import { cn } from '../../utils/cn';
 import {
     CYCLE_START, CYCLE_DAYS, ROTATION_ANCHOR, personWeeks, addDaysIso, upcomingRestDays, countDays, isoToBr, weekdayOfIso, rotationWeekOf, ROTATION_WEEKS
 } from '../../utils/schedule5x2Cycle';
-import { openScheduleChat } from '../../utils/scheduleChat';
+import { SCHEDULE_CHAT_ENABLED, openScheduleChat } from '../../utils/scheduleChat';
 
 const HEADERS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -54,9 +54,11 @@ export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, to
             description={`${userName || 'Colaborador'} · ciclo de ${ROTATION_WEEKS} semanas em andamento (${isoToBr(blockStart).slice(0, 5)} a ${isoToBr(blockEnd).slice(0, 5)})`}
             footer={(
                 <div className="flex items-center justify-between gap-3 w-full">
-                    <button type="button" onClick={() => { onClose(); openScheduleChat(); }} className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
-                        <HelpCircle className="w-4 h-4" aria-hidden="true" /> Tirar uma dúvida sobre a escala
-                    </button>
+                    {SCHEDULE_CHAT_ENABLED ? (
+                        <button type="button" onClick={() => { onClose(); openScheduleChat(); }} className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
+                            <HelpCircle className="w-4 h-4" aria-hidden="true" /> Tirar uma dúvida sobre a escala
+                        </button>
+                    ) : <span />}
                     <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-bold border border-subtle text-primary-hub hover:bg-subtle cursor-pointer">Fechar</button>
                 </div>
             )}
@@ -65,7 +67,7 @@ export default function MyScale5x2Modal({ isOpen, onClose, cycle, assignment, to
                 <div className="py-10 text-center text-sm text-muted-hub space-y-1">
                     <CalendarRange className="w-8 h-8 mx-auto text-muted-hub" aria-hidden="true" />
                     <p className="font-semibold text-secondary-hub">Sua escala 5x2 ainda não foi lançada.</p>
-                    <p className="text-xs">Quando a gestão publicar o ciclo, ele aparece aqui. Em caso de dúvida, use o botão “?” do cartão de folga.</p>
+                    <p className="text-xs">Quando a gestão publicar o ciclo, ele aparece aqui.</p>
                 </div>
             ) : (
                 <div className="space-y-4">

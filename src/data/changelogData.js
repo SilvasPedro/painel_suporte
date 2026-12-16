@@ -1,13 +1,36 @@
 import { HelpCircle, Snowflake, Palette, ShieldCheck, Sliders, Sparkles, Layout, Flame, History, Layers, Filter, CheckCircle2, Award, BarChart3, TrendingUp, Activity, Network, Moon, Sun, Coffee, User, Trophy, Zap, Mail, Phone, FileSpreadsheet, Edit2, Headphones, MessageSquare, Bell, Volume2, RefreshCw, FileText, Tag, CheckCheck, CalendarDays, Calendar, Target, Lock, Compass, FolderPlus, ImagePlus, UserCircle, CalendarRange, Smartphone, Download, Palette as PaletteIcon, Image as ImageIcon } from 'lucide-react';
 
-export const CURRENT_VERSION = 'v5.1.2';
+export const CURRENT_VERSION = 'v5.1.3';
 
 export const CHANGELOG_VERSIONS = [
   {
-    version: 'v5.1.2',
+    version: 'v5.1.3',
     date: 'Dezembro 2026',
     isCurrent: true,
     tag: 'Versão Atual',
+    summary: 'Versão v5.1.3: o chat de dúvidas da Escala 5x2 foi desativado e o Atlas Bot ficou mais estável, simples e humano.',
+    items: [
+      {
+        icon: MessageSquare,
+        iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        title: 'Chat de dúvidas da Escala 5x2 desativado',
+        category: 'Escalas',
+        description: 'O botão "?" e a janela de dúvidas saíram da tela, assim como o link no modal "Minha escala 5x2" e o aviso de nova dúvida para a gestão. As mensagens antigas ficam guardadas.'
+      },
+      {
+        icon: Sparkles,
+        iconColor: 'text-violet-500 bg-violet-500/10 border-violet-500/20',
+        title: 'Atlas Bot mais humano e rápido',
+        category: 'IA',
+        description: 'O Atlas Bot responde "olá" e "está funcionando?" na hora e, quando você pede dados, traz uma resposta curta com o que foi pedido. Também corrigimos as respostas que ficavam travadas até dar tempo esgotado.'
+      }
+    ]
+  },
+  {
+    version: 'v5.1.2',
+    date: 'Dezembro 2026',
+    isCurrent: false,
+    tag: '',
     summary: 'Versão v5.1.2: todos veem o aviso da nova escala programada, podem abri-la e buscar o próprio nome. Só Supervisor e Líder editam.',
     items: [
       {

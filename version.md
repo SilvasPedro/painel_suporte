@@ -4,6 +4,15 @@ Todas as alterações notáveis deste projeto serão documentadas neste arquivo,
 
 ---
 
+## [v5.1.3] - 2026-12-16
+
+### 💬 Escala 5x2
+- **Chat de dúvidas desativado** (`utils/scheduleChat.js`, `SCHEDULE_CHAT_ENABLED = false`): some o botão flutuante "?", a janela do chat, o link "Tirar uma dúvida sobre a escala" do modal "Minha escala 5x2" e o aviso "Nova dúvida na Escala 5x2" da gestão. As mensagens já gravadas em `schedule_5x2_chat` continuam no banco. Para reativar, basta voltar a chave para `true`.
+
+### 🤖 Atlas Bot (chat de IA)
+- **Timeout corrigido** (`api/chat.js`, `api/_lib/aiClient.js`): consultas ao banco travadas são canceladas em 15 s, sem nova tentativa automática, e a resposta fecha em até 45 s, sem estourar os 60 s da Vercel.
+- **Conversa natural** (`api/_lib/aiPrompts.js`): cumprimentos e "está funcionando?" recebem resposta curta e direta, sem consultar o banco; pedidos de dados trazem uma abertura breve e o dado com o período.
+
 ## [v5.1.2] - 2026-12-15
 
 ### 📅 Escalas (Suporte Interno)

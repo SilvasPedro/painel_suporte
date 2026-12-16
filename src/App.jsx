@@ -6,6 +6,7 @@ import { NotificationProvider } from './context/NotificationContext';
 import { ThemeProvider } from './context/ThemeContext';
 import FloatingHub from './components/floating/FloatingHub';
 import ScheduleChat from './components/floating/ScheduleChat';
+import { SCHEDULE_CHAT_ENABLED } from './utils/scheduleChat';
 import InstallPrompt from './components/InstallPrompt';
 import ChristmasTheme from './components/christmas/ChristmasTheme';
 import NewYearTheme from './components/christmas/NewYearTheme';
@@ -158,7 +159,7 @@ function App() {
                                     <AppRoutes />
                                 </ErrorBoundary>
                                 <FloatingHub />
-                                <ScheduleChat />
+                                {SCHEDULE_CHAT_ENABLED && <ScheduleChat />}
                                 <InstallPrompt />
                                 <ChristmasTheme />
                                 <NewYearTheme />
