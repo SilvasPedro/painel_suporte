@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { 
     UserPlus, X, Loader2, User, Mail, Lock, Eye, EyeOff, 
     Shield, ShieldCheck, CheckCircle, Users, Sun, Sunset, Moon, 
-    AlertCircle, Check, Headphones
+    AlertCircle, Check, Headphones, Briefcase
 } from 'lucide-react';
 import { registerCollaborator } from '../../services/adminAuth';
 import { useNotification } from '../../context/NotificationContext';
@@ -60,7 +60,7 @@ const ROLE_CARDS = [
     }
 ];
 
-const SHIFT_ICONS = { 'Abertura': Sun, 'Intermediário': Sunset, 'Encerramento': Moon };
+const SHIFT_ICONS = { 'Abertura': Sun, 'Intermediário': Sunset, 'Encerramento': Moon, 'Gestão': Briefcase };
 const SHIFT_OPTIONS = SHIFTS.map((sh) => ({ id: sh.id, label: sh.label, hours: sh.hours, icon: SHIFT_ICONS[sh.id], activeClass: sh.activeClass }));
 
 export const CreateCollaboratorModal = ({ onClose, onSuccess }) => {
@@ -106,7 +106,7 @@ export const CreateCollaboratorModal = ({ onClose, onSuccess }) => {
                 formData.email.trim().toLowerCase(),
                 formData.password,
                 formData.role.trim(),
-                formData.shift,
+                formData.accessLevel === 'qualidade' ? '' : formData.shift,
                 formData.accessLevel
             );
 
@@ -305,13 +305,15 @@ export const CreateCollaboratorModal = ({ onClose, onSuccess }) => {
                         </div>
                     </div>
 
+                    {formData.accessLevel !== 'qualidade' && (
+                    <>
                     {/* SEÇÃO 3: TURNO DE TRABALHO */}
                     <div>
                         <h3 className="text-xs font-bold text-secondary-hub uppercase tracking-wider mb-3 flex items-center gap-1.5">
                             <Sun className="w-3.5 h-3.5 text-muted-hub" />
                             3. Turno de Trabalho
                         </h3>
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             {SHIFT_OPTIONS.map(s => {
                                 const Icon = s.icon;
                                 const isSelected = formData.shift === s.id;
@@ -345,6 +347,8 @@ export const CreateCollaboratorModal = ({ onClose, onSuccess }) => {
                             </span>
                         </div>
                     </div>
+                    </>
+                    )}
 
                     {/* SEÇÃO 4: STATUS OPERACIONAL */}
                     <div className="p-3.5 bg-subtle rounded-xl border border-subtle flex items-center justify-between">

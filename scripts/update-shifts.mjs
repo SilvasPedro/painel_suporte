@@ -1,7 +1,7 @@
 // Atualiza o campo `shift` dos colaboradores para os turnos oficiais (Abertura, Intermediário, Encerramento),
 // conforme a planilha "ETECC - Organização Suporte Técnico" (aba "Escala 5x2 - Suporte Interno", coluna HORÁRIO).
-// Entrada 08:00 = Abertura, 09:00 = Intermediário, 11:48 = Encerramento. Liderança e Supervisão (09:00–18:24)
-// não têm turno operacional e ficam de fora.
+// 08:00–16:12 = Abertura, 09:00–17:12 = Intermediário, 11:48–20:00 = Encerramento, 09:00–18:24 = Gestão.
+// Os leitores da Qualidade ficam sem turno (campo `shift` vazio).
 //
 // Uso (por padrão só LISTA, não grava nada):
 //   $env:GOOGLE_APPLICATION_CREDENTIALS = "C:\caminho\service-account.json"
@@ -11,7 +11,8 @@
 // Só o campo `shift` é alterado. O app já traduz os nomes antigos (Manhã I, Manhã II, Tarde, Noturno) na leitura,
 // então rodar este script não é obrigatório para as telas; ele corrige quem mudou de turno de verdade.
 
-import admin from 'firebase-admin';
+import { initializeApp, applicationDefault } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import { shiftFromHours } from '../src/utils/shifts.js';
 import { normalizeName } from '../src/utils/schedule5x2Cycle.js';
 
@@ -20,7 +21,7 @@ const ROSTER = [
     ['Danilo dos Santos Amaro', '08:00–16:12'],
     ['Thiago Nathan', '08:00–16:12'],
     ['Victor Silva Alves', '08:00–16:12'],
-    ['Lucas Werner', '08:00–16:12'],
+    ['Lucas Werner', '09:00–17:12'],
     ['Ana Beatriz Jesus', '08:00–16:12'],
     ['Sarah Almeida', '08:00–16:12'],
     ['Gustavo Mistro', '08:00–16:12'],
@@ -34,13 +35,19 @@ const ROSTER = [
     ['Heitor Hugo', '11:48–20:00'],
     ['Henri Suzuki', '11:48–20:00'],
     ['Pedro Pinze', '11:48–20:00'],
-    ['Douglas Ferreira Cruz', '11:48–20:00']
+    ['Douglas Ferreira Cruz', '11:48–20:00'],
+    // Gestão (liderança e supervisão): 09:00–18:24
+    ['Eduardo Caetano', '09:00–18:24'],
+    ['Pedro Silva', '09:00–18:24']
 ];
+
+// Leitores (nível Qualidade): só visualizam dados, não têm turno nem entram na força operacional
+const READERS = ['Ivo Eliseu', 'Thatiane Ribeiro', 'Michelle Gomes', 'Teste Qualidade'];
 
 const apply = process.argv.includes('--apply');
 
-admin.initializeApp({ credential: admin.credential.applicationDefault() });
-const db = admin.firestore();
+initializeApp({ credential: applicationDefault() });
+const db = getFirestore();
 
 const snap = await db.collection('collaborators').get();
 const people = snap.docs.map((d) => ({ ref: d.ref, id: d.id, ...d.data() }));
@@ -59,8 +66,13 @@ const findPerson = (name) => {
 
 const updates = [];
 const notFound = [];
-let same = 0;
 const seen = new Set();
+READERS.forEach((name) => {
+    const person = findPerson(name);
+    if (person && person.shift) updates.push({ person, name, from: person.shift, to: '' });
+    if (person) seen.add(person.id);
+});
+let same = 0;
 
 for (const [name, hours] of ROSTER) {
     const shift = shiftFromHours(hours);

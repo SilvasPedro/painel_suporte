@@ -83,6 +83,7 @@ const SHIFT_COLORS = {
     'Abertura': SHIFTS_MAP['Abertura'].badge,
     'Intermediário': SHIFTS_MAP['Intermediário'].badge,
     'Encerramento': SHIFTS_MAP['Encerramento'].badge,
+    'Gestão': SHIFTS_MAP['Gestão'].badge,
     'default': 'bg-subtle text-secondary-hub border-subtle'
 };
 

@@ -1,11 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { SHIFTS, normalizeShift, shiftOf, isShift, shiftFromHours, shiftConfig } from './shifts';
+import { SHIFTS, OPERATIONAL_SHIFT_IDS, normalizeShift, shiftOf, isShift, shiftFromHours, shiftConfig } from './shifts';
 
 describe('turnos oficiais', () => {
-    it('tem Abertura, Intermediário e Encerramento com os horários da planilha', () => {
+    it('tem os três turnos da operação e a Gestão com os horários da planilha', () => {
         expect(SHIFTS.map((s) => `${s.id} ${s.start}-${s.end}`)).toEqual([
-            'Abertura 08:00-16:12', 'Intermediário 09:00-17:12', 'Encerramento 11:48-20:00'
+            'Abertura 08:00-16:12', 'Intermediário 09:00-17:12', 'Encerramento 11:48-20:00', 'Gestão 09:00-18:24'
         ]);
+        expect(OPERATIONAL_SHIFT_IDS).toEqual(['Abertura', 'Intermediário', 'Encerramento']);
+        expect(normalizeShift('Gestão')).toBe('Gestão');
+        expect(normalizeShift('gestao')).toBe('Gestão');
+        expect(shiftFromHours('09:00–18:24')).toBe('Gestão');
     });
 
     it('traduz os turnos antigos', () => {
@@ -48,7 +52,7 @@ describe('turnos oficiais', () => {
         expect(shiftFromHours('08:00–16:12')).toBe('Abertura');
         expect(shiftFromHours('09:00–17:12')).toBe('Intermediário');
         expect(shiftFromHours('11:48–20:00')).toBe('Encerramento');
-        expect(shiftFromHours('09:00–18:24')).toBe('Intermediário'); // liderança: o script de migração a ignora pelo cargo
+        expect(shiftFromHours('09:00–18:24')).toBe('Gestão');
         expect(shiftFromHours('')).toBeNull();
     });
 });

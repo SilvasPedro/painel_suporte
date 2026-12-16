@@ -1,5 +1,5 @@
 /**
- * Turnos oficiais da operação (a partir de 16/12/2026): Abertura, Intermediário e Encerramento.
+ * Turnos oficiais (a partir de 16/12/2026): Abertura, Intermediário e Encerramento na operação, mais Gestão (liderança e supervisão).
  * Fonte: planilha "Organização Suporte Técnico" (aba Escala Diária 5x2).
  *
  * Os cadastros antigos ainda guardam Manhã I, Manhã II, Tarde ou Noturno. `normalizeShift` traduz esses
@@ -42,10 +42,24 @@ export const SHIFTS = [
         color: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
         dot: 'bg-indigo-500',
         activeClass: 'border-indigo-600 bg-indigo-50/70 text-indigo-950 ring-2 ring-indigo-400'
+    },
+    {
+        id: 'Gestão',
+        label: 'Gestão',
+        start: '09:00',
+        end: '18:24',
+        hours: '09:00 às 18:24',
+        badge: 'bg-violet-50 text-violet-800 border-violet-200',
+        chip: 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20 font-bold',
+        color: 'text-violet-500 bg-violet-500/10 border-violet-500/20',
+        dot: 'bg-violet-500',
+        activeClass: 'border-violet-600 bg-violet-50/70 text-violet-950 ring-2 ring-violet-400'
     }
 ];
 
 export const SHIFT_IDS = SHIFTS.map((s) => s.id);
+/** Turnos da operação (atendimento): a Gestão (liderança e supervisão) fica de fora de médias e gráficos por turno. */
+export const OPERATIONAL_SHIFT_IDS = SHIFT_IDS.filter((id) => id !== 'Gestão');
 export const SHIFTS_MAP = Object.fromEntries(SHIFTS.map((s) => [s.id, s]));
 export const DEFAULT_SHIFT = 'Abertura';
 
@@ -59,6 +73,7 @@ const plain = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').to
 export const normalizeShift = (raw, fallback = DEFAULT_SHIFT) => {
     const s = plain(raw);
     if (!s) return fallback;
+    if (/^gest/.test(s)) return 'Gestão';
     if (/^encerr|noturn|^noit/.test(s)) return 'Encerramento';
     if (/^interm|^manh[a]?\s*(ii|2)\b|^tard/.test(s)) return 'Intermediário';
     if (/^abert|^manh[a]?(\s*(i|1))?$/.test(s)) return 'Abertura';
@@ -74,10 +89,11 @@ export const isShift = (raw, id) => normalizeShift(raw, '') === id;
 /** Configuração visual do turno (ou undefined para turnos desconhecidos). */
 export const shiftConfig = (raw) => SHIFTS_MAP[normalizeShift(raw)];
 
-/** "08:00–16:12" (ou "08:00 às 16:12") -> turno oficial pela hora de entrada; null se não for um dos três. */
+/** "08:00–16:12" (ou "08:00 às 16:12") -> turno oficial pelos horários de entrada e saída; null se não for um dos quatro. */
 export const shiftFromHours = (hours) => {
-    const start = /(\d{1,2}):(\d{2})/.exec(String(hours || ''));
-    if (!start) return null;
-    const hhmm = `${start[1].padStart(2, '0')}:${start[2]}`;
-    return SHIFTS.find((s) => s.start === hhmm)?.id || null;
+    const times = [...String(hours || '').matchAll(/(\d{1,2}):(\d{2})/g)].map((m) => `${m[1].padStart(2, '0')}:${m[2]}`);
+    if (!times.length) return null;
+    return SHIFTS.find((s) => s.start === times[0] && (times.length < 2 || s.end === times[1]))?.id
+        || SHIFTS.find((s) => s.start === times[0] && s.id !== 'Gestão')?.id
+        || null;
 };

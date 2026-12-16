@@ -4,7 +4,7 @@ import {
     X, Loader2, Calendar, Phone, PhoneMissed, 
     CheckCircle, Clock, Filter, KeyRound, UserX, UserCheck, 
     Search, Shield, Eye, LayoutGrid, List, Table, Layers, 
-    Sun, Sunset, Moon, ArrowUpDown, ChevronDown, ChevronRight, 
+    Sun, Sunset, Moon, Briefcase, ArrowUpDown, ChevronDown, ChevronRight, 
     Award, TrendingUp, Sparkles, AlertCircle, Check, Mail, MoreVertical,
     Crown, Zap, Flame, ShieldCheck
 } from 'lucide-react';
@@ -53,7 +53,7 @@ const calcularPontuacao = (metrics) => {
     });
 };
 
-// Helper visual e de turnos oficiais (Abertura, Intermediário, Encerramento; aceita os nomes antigos)
+// Helper visual e de turnos oficiais (Abertura, Intermediário, Encerramento e Gestão; aceita os nomes antigos)
 const SHIFT_VISUALS = {
     'Abertura': {
         icon: Sun, iconClass: 'text-amber-500', badgeClass: 'bg-amber-50 text-amber-900 border-amber-300 shadow-2xs',
@@ -69,6 +69,11 @@ const SHIFT_VISUALS = {
         icon: Moon, iconClass: 'text-indigo-600', badgeClass: 'bg-indigo-50 text-indigo-900 border-indigo-300 shadow-2xs',
         dotClass: 'bg-indigo-600', activeClass: 'border-indigo-500 bg-indigo-50/80 ring-1 ring-indigo-400', barClass: 'bg-indigo-600',
         cardActive: 'bg-indigo-500/10 border-indigo-500 ring-2 ring-indigo-500/30 shadow-xs', cardHover: 'hover:border-indigo-400/50'
+    },
+    'Gestão': {
+        icon: Briefcase, iconClass: 'text-violet-600', badgeClass: 'bg-violet-50 text-violet-900 border-violet-300 shadow-2xs',
+        dotClass: 'bg-violet-600', activeClass: 'border-violet-500 bg-violet-50/80 ring-1 ring-violet-400', barClass: 'bg-violet-600',
+        cardActive: 'bg-violet-500/10 border-violet-500 ring-2 ring-violet-500/30 shadow-xs', cardHover: 'hover:border-violet-400/50'
     }
 };
 
@@ -511,7 +516,7 @@ const CollaboratorsHub = () => {
                     </div>
 
                     {/* Cards Interativos de Turno */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
                         {SHIFTS.map((sh) => (
                             <button
                                 key={sh.id}

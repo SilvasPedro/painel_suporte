@@ -533,7 +533,7 @@ const Rankings = () => {
                             className="w-full px-3 py-1.5 border border-strong rounded-lg text-xs font-medium text-secondary-hub bg-surface focus:ring-2 focus:ring-red-600 outline-none cursor-pointer"
                         >
                             <option value="all">Todos os Turnos</option>
-                            {SHIFTS.map((sh) => (
+                            {SHIFTS.filter((sh) => sh.id !== 'Gestão').map((sh) => (
                                 <option key={sh.id} value={sh.id}>{sh.label} ({sh.hours})</option>
                             ))}
                         </select>

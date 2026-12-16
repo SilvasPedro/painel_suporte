@@ -5,9 +5,9 @@
  */
 import { timeToDecimal, formatTime, formatDateBR, parseDateSort } from './timeCalculations';
 import { calculatePerformanceScore, getHuggyStats } from './scoringCalculations';
-import { SHIFT_IDS, normalizeShift, isShift } from './shifts';
+import { OPERATIONAL_SHIFT_IDS, normalizeShift, isShift } from './shifts';
 
-export const OFFICIAL_SHIFTS = SHIFT_IDS;
+export const OFFICIAL_SHIFTS = OPERATIONAL_SHIFT_IDS;
 
 const num = (v) => {
     const n = Number(v);

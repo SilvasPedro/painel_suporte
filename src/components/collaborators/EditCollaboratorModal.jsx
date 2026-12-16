@@ -3,7 +3,7 @@ import {
     X, Loader2, User, Mail, Sun, Sunset, Moon, 
     KeyRound, Check, Shield, ShieldCheck, Users, Edit3, Eye,
     Trophy, Sparkles, Headphones, Award, Star, Zap, Rocket, CalendarCheck, Network,
-    ThumbsUp, TrendingUp, Clock, Bot
+    ThumbsUp, TrendingUp, Clock, Bot, Briefcase
 } from 'lucide-react';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../../services/firebase';
@@ -39,7 +39,7 @@ const ROLE_CARDS = [
     { id: 'qualidade', title: 'Qualidade', icon: Eye, badge: 'bg-violet-100 text-violet-800 border-violet-200' }
 ];
 
-const SHIFT_ICONS = { 'Abertura': Sun, 'Intermediário': Sunset, 'Encerramento': Moon };
+const SHIFT_ICONS = { 'Abertura': Sun, 'Intermediário': Sunset, 'Encerramento': Moon, 'Gestão': Briefcase };
 const SHIFT_OPTIONS = SHIFTS.map((sh) => ({ id: sh.id, label: sh.label, hours: sh.hours, icon: SHIFT_ICONS[sh.id] }));
 
 export const EditCollaboratorModal = ({ colab, activeSupervisorCount = 0, onClose }) => {
@@ -52,7 +52,8 @@ export const EditCollaboratorModal = ({ colab, activeSupervisorCount = 0, onClos
     const canChangeLevel = canManageTeam && !isSelf;
     // Só a Gestão vincula/altera o ID do Discord (o colaborador vê, mas não edita, em Meu Perfil)
     const canEditDiscordId = isMasterAdmin || normalizedRole === 'gestor';
-    const initialShift = normalizeShift(colab.shift);
+    // Leitores (nível Qualidade) não têm turno nem entram na força operacional
+    const initialShift = currentLevel === 'qualidade' ? '' : normalizeShift(colab.shift);
     const [formData, setFormData] = useState({
         name: colab.name || '',
         // Registros antigos usam "Colaborador": o cartão selecionado passa a ser "Operacional"
@@ -104,7 +105,7 @@ export const EditCollaboratorModal = ({ colab, activeSupervisorCount = 0, onClos
             const payload = {
                 name: formData.name.trim(),
                 role: formData.role.trim(),
-                shift: formData.shift,
+                shift: formData.accessLevel === 'qualidade' ? '' : formData.shift,
                 badges: formData.badges
             };
             // Nível e status só vão no payload quando o Supervisor alterou: as regras do Firestore recusam os demais
@@ -254,10 +255,12 @@ export const EditCollaboratorModal = ({ colab, activeSupervisorCount = 0, onClos
                                 )}
                             </div>
 
+                            {formData.accessLevel !== 'qualidade' && (
+                            <>
                             {/* Turno de Trabalho Oficial */}
                             <div className="bg-surface p-3.5 rounded-xl border border-subtle shadow-2xs space-y-2">
                                 <label className="block text-xs font-bold text-secondary-hub">Turno de Trabalho Oficial</label>
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div className="grid grid-cols-2 gap-2">
                                     {SHIFT_OPTIONS.map(s => {
                                         const Icon = s.icon;
                                         const isSelected = formData.shift === s.id;
@@ -292,6 +295,8 @@ export const EditCollaboratorModal = ({ colab, activeSupervisorCount = 0, onClos
                                     </span>
                                 </div>
                             </div>
+                            </>
+                            )}
 
                         </div>
 

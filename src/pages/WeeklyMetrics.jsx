@@ -15,12 +15,13 @@ import { BorderBeam } from '../components/magicui/BorderBeam';
 import { calculatePerformanceScore, getHuggyStats } from '../utils/scoringCalculations';
 import { buildNotification, addNotificationToBatch, dispatchTeamWebhook } from '../services/notificationEvents';
 import { sendDiscordDms } from '../services/discordDm';
-import { SHIFTS_MAP, SHIFT_IDS, normalizeShift, isShift } from '../utils/shifts';
+import { SHIFTS_MAP, OPERATIONAL_SHIFT_IDS, normalizeShift, isShift } from '../utils/shifts';
 
 const SHIFT_BADGES = {
     'Abertura': { icon: Sun, style: SHIFTS_MAP['Abertura'].chip, dot: SHIFTS_MAP['Abertura'].dot },
     'Intermediário': { icon: Sunset, style: SHIFTS_MAP['Intermediário'].chip, dot: SHIFTS_MAP['Intermediário'].dot },
-    'Encerramento': { icon: Moon, style: SHIFTS_MAP['Encerramento'].chip, dot: SHIFTS_MAP['Encerramento'].dot }
+    'Encerramento': { icon: Moon, style: SHIFTS_MAP['Encerramento'].chip, dot: SHIFTS_MAP['Encerramento'].dot },
+    'Gestão': { icon: Sun, style: SHIFTS_MAP['Gestão'].chip, dot: SHIFTS_MAP['Gestão'].dot }
 };
 
 // Campos lançados por colaborador (chave no banco, rótulo exibido na validação)
@@ -658,7 +659,7 @@ const WeeklyMetrics = () => {
                         Todos ({collaborators.length})
                     </button>
 
-                    {SHIFT_IDS.map(s => {
+                    {OPERATIONAL_SHIFT_IDS.map(s => {
                         const badge = SHIFT_BADGES[s];
                         const Icon = badge.icon;
                         const count = collaborators.filter(c => isShift(c.shift, s)).length;

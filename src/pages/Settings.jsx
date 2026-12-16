@@ -200,7 +200,7 @@ const Settings = () => {
                         <div className="text-lg sm:text-xl font-black text-primary-hub font-mono">
                             24 Horas <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">100%</span>
                         </div>
-                        <span className="text-[11px] text-secondary-hub block mt-0.5">3 turnos + terceirizada à noite</span>
+                        <span className="text-[11px] text-secondary-hub block mt-0.5">3 turnos + Gestão + terceirizada à noite</span>
                     </div>
                 </div>
 
@@ -304,7 +304,7 @@ const Settings = () => {
                             <div className="text-lg sm:text-xl font-black text-primary-hub font-mono">
                                 24 Horas <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">100%</span>
                             </div>
-                            <span className="text-[11px] text-secondary-hub block mt-0.5">3 turnos + terceirizada à noite</span>
+                            <span className="text-[11px] text-secondary-hub block mt-0.5">3 turnos + Gestão + terceirizada à noite</span>
                         </div>
                     </div>
 

@@ -6,7 +6,7 @@ import {
     Lock, Unlock, Check, AlertCircle, Search, 
     Sparkles, RefreshCw, Sun, Sunset, Moon, 
     ChevronDown, ArrowDown, UserCheck, 
-    MoveRight, Undo2, Shield
+    MoveRight, Undo2, Shield, Briefcase
 } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
@@ -429,7 +429,8 @@ const OrgChart = ({ readOnly }) => {
     const SHIFT_BADGE_UI = {
         'Abertura': { Icon: Sun, box: 'bg-amber-50 text-amber-800 border-amber-300', icon: 'text-amber-500' },
         'Intermediário': { Icon: Sunset, box: 'bg-sky-50 text-sky-900 border-sky-300', icon: 'text-sky-600' },
-        'Encerramento': { Icon: Moon, box: 'bg-indigo-50 text-indigo-900 border-indigo-300', icon: 'text-indigo-600' }
+        'Encerramento': { Icon: Moon, box: 'bg-indigo-50 text-indigo-900 border-indigo-300', icon: 'text-indigo-600' },
+        'Gestão': { Icon: Briefcase, box: 'bg-violet-50 text-violet-900 border-violet-300', icon: 'text-violet-600' }
     };
     const renderShiftBadge = (shift) => {
         const id = normalizeShift(shift, '');
