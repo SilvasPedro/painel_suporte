@@ -1,5 +1,5 @@
 import { authorizeAiRequest, validateChatBody, sendGuardError } from './_lib/aiGuard.js';
-import { buildChatSystemPrompt } from './_lib/aiPrompts.js';
+import { buildChatSystemPrompt, isSmallTalk } from './_lib/aiPrompts.js';
 import { classifyAiError, emptyReplyError, errorBody, sanitizeDetail } from './_lib/aiErrors.js';
 import { getAiClient, buildMessages, runWithTools } from './_lib/aiClient.js';
 import { getAiReaderDb } from './_lib/adminDb.js';
@@ -37,17 +37,19 @@ export default async function handler(req, res) {
   }
 
   try {
-    const dbTools = getDbTools();
+    // Cumprimento ou conversa leve: responde na hora, sem abrir conexão com o banco nem ferramentas
+    const quick = isSmallTalk(message);
+    const dbTools = quick ? null : getDbTools();
     const { response, text, consultas } = await runWithTools({
       ai,
       env: process.env,
       onModelSkipped: (model) => console.warn(`Modelo ${model} indisponível; tentando o próximo.`),
       // cache_control: o contexto e as instruções são reaproveitados nas perguntas seguintes (mais rápido e barato)
-      system: [{ type: 'text', text: buildChatSystemPrompt({ contextData, dbAvailable: Boolean(dbTools) }), cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: buildChatSystemPrompt({ contextData: quick ? null : contextData, dbAvailable: Boolean(dbTools) }), cache_control: { type: 'ephemeral' } }],
       messages: buildMessages(history, message),
       tools: dbTools ? TOOL_DEFINITIONS : [],
       execute: dbTools ? dbTools.execute : undefined,
-      maxTokens: 3500
+      maxTokens: quick ? 300 : 3500
     });
 
     if (!text) {

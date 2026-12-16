@@ -56,7 +56,7 @@ describe('ChatPanel', () => {
     it('mostra saudação, sugestões, campo de mensagem e o aviso de uso', () => {
         const html = renderToString(<ChatPanel isOpen onClose={() => {}} />);
         expect(html).toContain(AI_AGENT_NAME);
-        expect(html).toContain('extração de dados do painel, somente leitura');
+        expect(html).toContain('Posso buscar dados do painel (somente leitura)');
         expect(html).toContain('Sugestões');
         expect(html).toContain('Relatório do desempenho da equipe no mês');
         expect(html).toContain('aria-label="Mensagem para o assistente"');

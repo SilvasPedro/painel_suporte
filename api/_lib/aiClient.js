@@ -17,7 +17,7 @@ export const getAiClient = (env = process.env) => {
     const inspected = inspectApiKey(env.ANTHROPIC_API_KEY);
     if (!inspected.ok) return { failure: inspected };
     if (!clientInstance || clientKey !== inspected.key) {
-        clientInstance = new Anthropic({ apiKey: inspected.key, maxRetries: 1 });
+        clientInstance = new Anthropic({ apiKey: inspected.key, maxRetries: 0 }); // sem nova tentativa automática: ela dobraria o tempo e estouraria os 60 s da Vercel
         clientKey = inspected.key;
     }
     return { ai: clientInstance };
@@ -49,9 +49,10 @@ export const buildMessages = (history = [], message = '') => {
 };
 
 export const AI_BUDGET = {
-    totalMs: 52000,       // a função da Vercel tem 60 s (vercel.json); sobra margem para responder
+    totalMs: 45000,       // a função da Vercel tem 60 s (vercel.json); sobra margem para fechar a resposta
+    toolMs: 15000,        // cada consulta ao banco; se travar, volta como erro em vez de prender a resposta
     minRoundMs: 12000,    // sem isso de tempo, não abre nova rodada de consultas
-    maxRounds: 8,         // idas e vindas com o banco por pergunta
+    maxRounds: 6,         // idas e vindas com o banco por pergunta
     maxConsultas: 40      // itens do resumo "consultou" devolvidos à tela
 };
 
@@ -94,14 +95,20 @@ export const runWithTools = async ({
         convo.push({ role: 'assistant', content: response.content });
         const uses = response.content.filter(block => block.type === 'tool_use');
         const results = await Promise.all(uses.map(async (use) => {
+            let timer;
             try {
-                const out = await execute(use.name, use.input);
+                const out = await Promise.race([
+                    execute(use.name, use.input),
+                    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('A consulta ao banco demorou demais e foi cancelada.')), budget.toolMs); })
+                ]);
                 if (consultas.length < budget.maxConsultas) consultas.push(out.resumo);
                 return { type: 'tool_result', tool_use_id: use.id, content: out.text };
             } catch (error) {
                 const reason = String(error?.message || 'erro desconhecido').slice(0, 500);
                 if (consultas.length < budget.maxConsultas) consultas.push(`${use.name}: falhou`);
                 return { type: 'tool_result', tool_use_id: use.id, is_error: true, content: `Erro na consulta: ${reason}` };
+            } finally {
+                clearTimeout(timer);
             }
         }));
         convo.push({ role: 'user', content: results });

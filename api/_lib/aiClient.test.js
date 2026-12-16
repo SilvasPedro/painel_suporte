@@ -141,6 +141,20 @@ describe('runWithTools', () => {
         expect(ai.requests[1].tool_choice).toEqual({ type: 'none' });
     });
 
+    it('consulta ao banco que trava é cancelada e volta como erro para o modelo', async () => {
+        const ai = makeAi([
+            { content: [toolUse('t1', 'agregar', {})], stop_reason: 'tool_use' },
+            { content: [text('Não consegui ler agora.')], stop_reason: 'end_turn' }
+        ]);
+        const out = await runWithTools({
+            ...base, ai, tools: [{ name: 'agregar' }],
+            execute: () => new Promise(() => {}), // nunca responde
+            budget: { ...AI_BUDGET, toolMs: 20 }
+        });
+        expect(ai.requests[1].messages[2].content[0]).toMatchObject({ is_error: true });
+        expect(out.text).toBe('Não consegui ler agora.');
+    });
+
     it('envia o prompt de sistema e o limite de tokens', async () => {
         const ai = makeAi([{ content: [text('x')], stop_reason: 'end_turn' }]);
         await runWithTools({ ...base, ai, maxTokens: 777 });

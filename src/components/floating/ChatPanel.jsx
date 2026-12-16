@@ -19,7 +19,7 @@ const GREETING = {
     id: 'greeting',
     role: 'assistant',
     greeting: true,
-    content: `${AI_AGENT_NAME}: extração de dados do painel, somente leitura. Informe o relatório, o período e os filtros. Áreas: equipe, avaliações, chamados, escalas, agenda e Smart Pre.`
+    content: `Olá! Sou o ${AI_AGENT_NAME}. Posso buscar dados do painel (somente leitura): equipe, avaliações, chamados, escalas, agenda e Smart Pre. É só pedir.`
 };
 
 // Estilo das respostas em Markdown (o projeto não usa o plugin typography do Tailwind)
