@@ -9,26 +9,6 @@
 export const MAX_SECTION_TITLE = 28;
 export const MENU_LAYOUT_VERSION = 1;
 
-/** A Central de Links (tab 'home') fica fixada no topo do menu: dentro de "Meu Espaço", que é a primeira seção, ela é o primeiro item. */
-export const PINNED_SECTION_ID = 'individual';
-export const PINNED_ITEM_ID = 'home';
-export const isPinnedSection = (sectionId) => sectionId === PINNED_SECTION_ID;
-export const isPinnedItem = (itemId) => itemId === PINNED_ITEM_ID;
-
-/** Reaplica a fixação sobre um rascunho (ignora se o menu não tem a seção ou o item fixados). */
-export const pinDraft = (draft) => {
-    const hasItem = draft.some(s => s.items.includes(PINNED_ITEM_ID));
-    let next = draft;
-    if (hasItem && next.some(s => s.id === PINNED_SECTION_ID)) {
-        next = next.map(s => {
-            const without = s.items.filter(id => id !== PINNED_ITEM_ID);
-            return s.id === PINNED_SECTION_ID ? { ...s, items: [PINNED_ITEM_ID, ...without] } : { ...s, items: without };
-        });
-    }
-    const pinned = next.find(s => s.id === PINNED_SECTION_ID);
-    return pinned ? [pinned, ...next.filter(s => s.id !== PINNED_SECTION_ID)] : next;
-};
-
 /** Nome de seção de uma linha, sem caracteres de controle, com tamanho limitado. */
 export const cleanSectionTitle = (value) => {
     const flat = Array.from(String(value ?? '')).map(ch => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? ' ' : ch)).join('');
@@ -89,7 +69,7 @@ export const buildDraft = (defaults, layout) => {
             placed.add(i.id);
         }
     }));
-    return pinDraft(draft);
+    return draft;
 };
 
 /** Menu final para a barra lateral: o padrão (ícones, rótulos) reorganizado pela personalização. */
@@ -127,28 +107,28 @@ const swap = (list, from, to) => {
 /** Sobe (-1) ou desce (+1) uma seção. */
 export const moveSection = (draft, sectionId, direction) => {
     const index = draft.findIndex(s => s.id === sectionId);
-    return index < 0 ? draft : pinDraft(swap(draft, index, index + direction));
+    return index < 0 ? draft : swap(draft, index, index + direction);
 };
 
 /**
  * Sobe (-1) ou desce (+1) um item dentro da própria seção.
  * `isVisible` permite pular itens que o usuário não enxerga (sem permissão), para a seta sempre ter efeito visível.
  */
-export const moveItem = (draft, itemId, direction, isVisible = () => true) => pinDraft(draft.map(section => {
+export const moveItem = (draft, itemId, direction, isVisible = () => true) => draft.map(section => {
     const index = section.items.indexOf(itemId);
     if (index < 0) return section;
     let target = index + direction;
     while (target >= 0 && target < section.items.length && !isVisible(section.items[target])) target += direction;
     return { ...section, items: swap(section.items, index, target) };
-}));
+});
 
 /** Move um item para o fim de outra seção. */
 export const moveItemToSection = (draft, itemId, targetSectionId) => {
     if (!draft.some(s => s.id === targetSectionId)) return draft;
-    return pinDraft(draft.map(section => {
+    return draft.map(section => {
         const without = section.items.filter(id => id !== itemId);
         return section.id === targetSectionId ? { ...section, items: [...without, itemId] } : { ...section, items: without };
-    }));
+    });
 };
 
 export const renameSection = (draft, sectionId, title) =>
