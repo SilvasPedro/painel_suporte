@@ -10,6 +10,7 @@ import CommentMarkdown from './detail/CommentMarkdown';
 import AttachmentGallery from './attachments/AttachmentGallery';
 import CollapsibleContent from './detail/CollapsibleContent';
 import { calculateSlaStatus } from '../../utils/ispHelpers';
+import { slaPauseFields } from '../../utils/slaPause';
 import {
     normalizeCategory,
     getCategoryMetadata,
@@ -296,7 +297,7 @@ export default function ReportDetailModal({
         try {
             const events = [createEvent({ type: 'status', actor, from: status, to: newStatus })];
             const comments = [];
-            const fields = { status: newStatus };
+            const fields = { status: newStatus, ...slaPauseFields(report, newStatus) }; // Suspenso pausa o SLA; sair dele retoma
             if (text) {
                 fields.adminComment = text;
                 comments.push(createComment({ text, actor, isStaff: true, kind: 'opinion', status: newStatus }));

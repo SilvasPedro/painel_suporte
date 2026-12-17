@@ -21,6 +21,7 @@ import ReportDetailModal from '../components/reports/ReportDetailModal';
 import SafeMarkdown from '../components/reports/SafeMarkdown';
 import { BorderBeam } from '../components/magicui/BorderBeam';
 import { calculateSlaStatus } from '../utils/ispHelpers';
+import { slaPauseFields } from '../utils/slaPause';
 import { 
     normalizeCategory, 
     getCategoryMetadata, 
@@ -658,6 +659,10 @@ const Reports = () => {
                     if (existingRep.lastUpdatedBy !== undefined) reportPayload.lastUpdatedBy = existingRep.lastUpdatedBy;
                 }
 
+                // Suspender pausa o relógio do SLA; sair de Suspenso retoma
+                if (existingRep && reportPayload.status && reportPayload.status !== existingRep.status) {
+                    Object.assign(reportPayload, slaPauseFields(existingRep, reportPayload.status));
+                }
                 await updateDoc(doc(db, "critical_reports", editingId), reportPayload);
                 if (canManageTickets && existingRep && reportPayload.status && reportPayload.status !== existingRep.status) {
                     void sendReportDm({ report: existingRep, kind: 'status' }); // DM ao solicitante
@@ -1019,7 +1024,8 @@ const Reports = () => {
                 status: quickStatus,
                 adminComment: quickComment,
                 lastUpdatedBy: userName,
-                updatedAt: new Date()
+                updatedAt: new Date(),
+                ...slaPauseFields(viewingReport, quickStatus) // Suspenso pausa o SLA; sair dele retoma
             };
 
             // Se um comentário/parecer for preenchido, adiciona também na thread de comentários
@@ -1487,6 +1493,7 @@ ${report.description || 'Sem descrição'}`;
                             <option value="ok">No Prazo</option>
                             <option value="warning">Vence Hoje / Atenção</option>
                             <option value="breached">SLA Estourado / Atrasado</option>
+                            <option value="paused">SLA Pausado (Suspenso)</option>
                         </select>
 
                         {/* Filtro por Impacto no Cliente */}

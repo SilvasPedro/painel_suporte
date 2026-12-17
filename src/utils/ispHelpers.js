@@ -1,3 +1,4 @@
+import { getSlaPausedAt, getSlaPausedTotalMs } from './slaPause';
 /**
  * UTILITÁRIOS E REGRAS DE NEGÓCIO PARA SUPORTE TÉCNICO DE ISP / TELECOM
  * Gestão de SLA Parametrizável, Máscaras e Scripts Rápidos
@@ -127,7 +128,10 @@ export const calculateSlaStatus = (ticket, customSlaConfig = null) => {
         targetTime = createdTime + (targetHours * 60 * 60 * 1000);
     }
 
-    const now = Date.now();
+    // O relógio do SLA para enquanto a tarefa está Suspenso: desconta o tempo parado (pausas encerradas + a em curso)
+    const realNow = Date.now();
+    const now = realNow - getSlaPausedTotalMs(ticket, realNow);
+    const isPaused = getSlaPausedAt(ticket) !== null;
     const remainingMs = targetTime - now;
     const totalDurationMs = Math.max(1, targetTime - createdTime);
     const elapsedMs = Math.max(0, now - createdTime);
@@ -135,6 +139,22 @@ export const calculateSlaStatus = (ticket, customSlaConfig = null) => {
 
     const remainingMinutes = Math.round(remainingMs / (60 * 1000));
     const remainingHours = Math.round(remainingMinutes / 60);
+
+    // SLA pausado (tarefa suspensa): mostra o tempo congelado
+    if (isPaused) {
+        const frozenHours = Math.round(remainingMinutes / 60);
+        const text = remainingMs <= 0
+            ? `SLA pausado (estourado +${Math.abs(frozenHours)}h)`
+            : `SLA pausado (restam ${frozenHours}h)`;
+        return {
+            status: 'paused',
+            label: 'SLA Pausado',
+            remainingText: text,
+            remainingHours: frozenHours,
+            percentElapsed,
+            badgeClass: 'text-purple-700 bg-purple-50 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/40 font-medium'
+        };
+    }
 
     // SLA Estourado / Vencido
     if (remainingMs <= 0) {
