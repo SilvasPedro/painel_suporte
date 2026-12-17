@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { useTheme } from '../../context/ThemeContext';
+import { ModalFrame } from './Modal';
 
 export const CommandPalette = ({
   isOpen,
@@ -157,9 +158,6 @@ export const CommandPalette = ({
         if (filteredItems[selectedIndex]) {
           filteredItems[selectedIndex].action();
         }
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
       }
     };
 
@@ -170,7 +168,7 @@ export const CommandPalette = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 sm:p-6">
+        <ModalFrame className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 sm:p-6" onClose={onClose} label="Paleta de comandos">
           {/* Backdrop Fosco */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -276,7 +274,7 @@ export const CommandPalette = ({
               <span className="text-[10px]">Hubdesk Spotlight</span>
             </div>
           </motion.div>
-        </div>
+        </ModalFrame>
       )}
     </AnimatePresence>
   );

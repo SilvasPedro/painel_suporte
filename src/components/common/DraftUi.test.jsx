@@ -13,6 +13,8 @@ describe('DraftUi', () => {
     it('aviso de saída só existe aberto e oferece as três saídas', () => {
         expect(renderToStaticMarkup(<DraftCloseDialog open={false} />)).toBe('');
         const html = renderToStaticMarkup(<DraftCloseDialog open />);
+        expect(html).toContain('role="alertdialog"');
+        expect(html).toContain('aria-modal="true"');
         expect(html).toContain('Continuar editando');
         expect(html).toContain('Sair e manter rascunho');
         expect(html).toContain('Descartar tudo');
