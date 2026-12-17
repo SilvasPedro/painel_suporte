@@ -10,6 +10,8 @@ import {
 } from 'recharts';
 import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
 import { formatTime, parseDateSort } from '../utils/timeCalculations';
+import { useWeeklyCatalog, useWeekEvals } from '../services/weeklyEvaluations';
+import { weeksWithinDays, normalizeWeekDate } from '../utils/weeklyPeriods';
 import { Card, Tabs, Badge } from '../components/ui';
 import {
     OFFICIAL_SHIFTS, normalizeEvals, weeklySeries, withMovingAverage, shiftSeries, shiftSummary,
@@ -56,7 +58,15 @@ const DashboardOverview = ({ onNavigate }) => {
 
     const [kpisRaw, setKpisRaw] = useState([]);
     const [goalsRaw, setGoalsRaw] = useState({});
-    const [evalsRaw, setEvalsRaw] = useState([]);
+    // Avaliações semanais só das semanas do período escolhido (o catálogo diz quais existem): 4/8/12 semanas
+    // leem 4/8/12 semanas; "Todo histórico" lê tudo, completo (antes cortava nas 400 mais recentes).
+    const { catalog } = useWeeklyCatalog();
+    const periodWeeks = useMemo(() => weeksWithinDays(catalog, periodDays), [catalog, periodDays]);
+    const { evals: periodEvals } = useWeekEvals(periodWeeks);
+    const evalsRaw = useMemo(
+        () => periodEvals.map((e) => ({ ...e, date: normalizeWeekDate(e.date) || e.date })),
+        [periodEvals]
+    );
     const [colabsFull, setColabsFull] = useState({});
     const [auditsRaw, setAuditsRaw] = useState([]);
     const [thirdParty, setThirdParty] = useState([]);
@@ -80,7 +90,6 @@ const DashboardOverview = ({ onNavigate }) => {
                 });
                 setColabsFull(map);
             }),
-            subscribeSharedCollection('weekly_evaluations', (items) => setEvalsRaw([...items])),
             subscribeSharedCollection('critical_reports', (items) => {
                 const s = { pending: 0, inProgress: 0, resolved: 0 };
                 items.forEach((r) => {

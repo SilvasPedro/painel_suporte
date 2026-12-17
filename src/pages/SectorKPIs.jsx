@@ -15,6 +15,7 @@ import { db } from '../services/firebase';
 import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
 import { useNotification } from '../context/NotificationContext';
 import { timeToDecimal, formatTime, formatDateBR } from '../utils/timeCalculations';
+import { ModalFrame } from '../components/ui/Modal';
 
 // Formata data ISO para exibição amigável com dia da semana (ex: "16/10/2026 (Sex)")
 const formatDateWithWeekday = (dateStr) => {
@@ -1341,10 +1342,7 @@ const SectorKPIs = () => {
             {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DE LANÇAMENTO                            */}
             {/* ========================================================================= */}
             {deleteModalItem && (
-                <div 
-                    className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
-                    onClick={() => !deletingId && setDeleteModalItem(null)}
-                >
+                <ModalFrame className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in duration-200" onClose={() => { if (!deletingId) setDeleteModalItem(null); }} label="Excluir indicador" role="alertdialog">
                     <div 
                         className="bg-surface rounded-2xl max-w-md w-full p-6 shadow-2xl border border-subtle animate-in zoom-in-95 duration-200"
                         onClick={(e) => e.stopPropagation()}
@@ -1396,7 +1394,7 @@ const SectorKPIs = () => {
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
         </div>

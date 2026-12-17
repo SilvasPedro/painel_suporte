@@ -7,9 +7,12 @@ import {
     Flame, ChevronRight, ArrowUpRight, CheckCircle2, RotateCcw
 } from 'lucide-react';
 import { subscribeSharedCollection } from '../services/dataCache';
+import { useWeeklyCatalog, useWeekEvals } from '../services/weeklyEvaluations';
+import { monthsOfCatalog, latestWeeks, weeksOfLatestMonths, weeksOfMonth, weeksOfDate, normalizeWeekDate } from '../utils/weeklyPeriods';
 import { calculatePerformanceScore, getHuggyStats } from '../utils/scoringCalculations';
 import { Tabs, Card, Badge, EmptyState } from '../components/ui';
 import { SHIFTS, isShift } from '../utils/shifts';
+import { ModalFrame } from '../components/ui/Modal';
 
 // --- FUNÇÕES DE CONVERSÃO DE TEMPO ---
 const timeToSeconds = (timeStr) => {
@@ -25,13 +28,6 @@ const secondsToTime = (totalSeconds) => {
     const minutes = Math.floor((totalSeconds % 3600) / 60);
     const seconds = Math.floor(totalSeconds % 60);
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-};
-
-const parseDateObj = (dateStr) => {
-    if (!dateStr) return 0;
-    const parts = dateStr.split('/');
-    if (parts.length === 3) return new Date(parts[2], parts[1] - 1, parts[0]).getTime();
-    return 0;
 };
 
 const getMonthYear = (dateStr) => {
@@ -57,9 +53,29 @@ const Rankings = () => {
     // Modal de Detalhes do Colaborador
     const [selectedColab, setSelectedColab] = useState(null);
 
-    const [evaluations, setEvaluations] = useState([]);
     const [collaboratorsMap, setCollaboratorsMap] = useState({});
-    const [loading, setLoading] = useState(true);
+    const [colabsLoading, setColabsLoading] = useState(true);
+    // Quantos meses ALÉM do mais recente foram carregados (botão "Carregar mais")
+    const [extraMonths, setExtraMonths] = useState(0);
+
+    // Catálogo das semanas que existem (1 leitura) e só as avaliações das semanas que o período mostra.
+    const { catalog, loading: catalogLoading } = useWeeklyCatalog();
+    const monthList = useMemo(() => monthsOfCatalog(catalog), [catalog]);
+    const neededWeeks = useMemo(() => {
+        if (periodFilter.startsWith('month_')) return weeksOfMonth(catalog, periodFilter.replace('month_', ''));
+        if (periodFilter.startsWith('week_')) return weeksOfDate(catalog, periodFilter.replace('week_', ''));
+        // Total agregado: o mês mais recente (no mínimo as 4 últimas semanas, para início de mês não ficar vazio)
+        // e, a cada "Carregar mais", mais um mês para trás
+        const byMonth = weeksOfLatestMonths(catalog, 1 + extraMonths);
+        return byMonth.length >= 4 ? byMonth : latestWeeks(catalog, 4);
+    }, [catalog, periodFilter, extraMonths]);
+    const { evals: loadedEvals, loading: evalsLoading } = useWeekEvals(neededWeeks);
+    // Lançamentos antigos com data AAAA-MM-DD passam a entrar nos filtros por mês e semana
+    const evaluations = useMemo(
+        () => loadedEvals.map((e) => ({ ...e, date: normalizeWeekDate(e.date) || e.date })),
+        [loadedEvals]
+    );
+    const loading = colabsLoading || catalogLoading || (evalsLoading && evaluations.length === 0);
 
     useEffect(() => {
         // Busca Colaboradores (ativos)
@@ -71,39 +87,19 @@ const Rankings = () => {
                 }
             });
             setCollaboratorsMap(map);
+            setColabsLoading(false);
         });
 
-        // Busca todas as avaliações semanais
-        const unsubEvals = subscribeSharedCollection("weekly_evaluations", (items) => {
-            setEvaluations(items);
-            setLoading(false);
-        });
-
-        return () => { unsubColabs(); unsubEvals(); };
+        return () => { unsubColabs(); };
     }, []);
 
-    // Extrai as opções de filtros (Semanas e Meses)
-    const filterOptions = useMemo(() => {
-        const months = new Set();
-        const weeks = new Set();
-        
-        evaluations.forEach(e => { 
-            if (e.date) {
-                weeks.add(e.date);
-                const my = getMonthYear(e.date);
-                if (my) months.add(my);
-            } 
-        });
+    // Opções de filtro (semanas e meses que existem), vindas do catálogo: não dependem do que já foi carregado
+    const filterOptions = useMemo(() => ({
+        weeks: catalog.map((w) => w.date),
+        months: monthList
+    }), [catalog, monthList]);
 
-        const sortedWeeks = Array.from(weeks).sort((a, b) => parseDateObj(b) - parseDateObj(a));
-        const sortedMonths = Array.from(months).sort((a, b) => {
-            const [m1, y1] = a.split('/');
-            const [m2, y2] = b.split('/');
-            return new Date(y2, m2 - 1, 1).getTime() - new Date(y1, m1 - 1, 1).getTime();
-        });
-
-        return { weeks: sortedWeeks, months: sortedMonths };
-    }, [evaluations]);
+    const hasMoreMonths = monthList.length > 1 + extraMonths;
 
     // Calcula e ordena o ranking agregando dados
     const rawRankingData = useMemo(() => {
@@ -511,7 +507,7 @@ const Rankings = () => {
                             onChange={(e) => setPeriodFilter(e.target.value)}
                             className="w-full px-3 py-1.5 border border-strong rounded-lg text-xs font-medium text-secondary-hub bg-surface focus:ring-2 focus:ring-red-600 outline-none cursor-pointer"
                         >
-                            <option value="all">Total Agregado (Todo o período)</option>
+                            <option value="all">Total Agregado ({neededWeeks.length} {neededWeeks.length === 1 ? 'semana carregada' : 'semanas carregadas'})</option>
                             {filterOptions.months.length > 0 && (
                                 <optgroup label="Agrupado por Mês">
                                     {filterOptions.months.map(m => <option key={`month_${m}`} value={`month_${m}`}>Mês: {m}</option>)}
@@ -523,6 +519,26 @@ const Rankings = () => {
                                 </optgroup>
                             )}
                         </select>
+                        {periodFilter === 'all' && hasMoreMonths && (
+                            <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => setExtraMonths((n) => n + 1)}
+                                    disabled={evalsLoading}
+                                    className="px-2.5 py-1 border border-subtle text-secondary-hub hover:bg-subtle rounded-lg text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60"
+                                >
+                                    {evalsLoading ? 'Carregando...' : `Carregar mais (${monthList[1 + extraMonths]})`}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setExtraMonths(monthList.length)}
+                                    disabled={evalsLoading}
+                                    className="px-2.5 py-1 text-muted-hub hover:text-primary-hub text-[11px] font-semibold cursor-pointer transition-colors disabled:opacity-60"
+                                >
+                                    Todo o histórico
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                     <div>
@@ -1003,7 +1019,7 @@ const Rankings = () => {
             {/* MODAL DE FICHA DETALHADA DO COLABORADOR                                   */}
             {/* ========================================================================= */}
             {selectedColab && (
-                <div className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[80] backdrop-blur-xs">
+                <ModalFrame className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[80] backdrop-blur-xs" onClose={() => setSelectedColab(null)} label="Detalhe do colaborador no ranking">
                     <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200">
                         
                         {/* Header do Modal */}
@@ -1126,7 +1142,7 @@ const Rankings = () => {
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
         </div>

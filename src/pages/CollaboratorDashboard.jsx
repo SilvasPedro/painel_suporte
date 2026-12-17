@@ -26,6 +26,7 @@ import { CURRENT_VERSION } from '../data/changelogData';
 
 // Importação do ícone da barra de navegação (mesmo ícone do favicon)
 import faviconLogo from '../assets/favicon_red.png';
+import { ModalFrame } from '../components/ui/Modal';
 const logo = faviconLogo;
 
 const ExtensionsBalloon = () => {
@@ -340,10 +341,7 @@ const CollaboratorDashboard = ({ currentUserId }) => {
 
             {/* Menu Drawer Mobile para Colaboradores */}
             {isMobileMenuOpen && (
-                <div 
-                    className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 md:hidden flex animate-in fade-in duration-200"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                >
+                <ModalFrame className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 md:hidden flex animate-in fade-in duration-200" onClose={() => setIsMobileMenuOpen(false)} label="Menu de navegação">
                     <div 
                         className="mobile-drawer-sidebar w-72 bg-zinc-950 text-white h-full flex flex-col shadow-2xl border-r border-zinc-800 animate-in slide-in-from-left duration-200"
                         onClick={(e) => e.stopPropagation()}
@@ -483,7 +481,7 @@ const CollaboratorDashboard = ({ currentUserId }) => {
                             </div>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
             <main className="flex-1 flex flex-col overflow-hidden bg-subtle relative">

@@ -11,6 +11,8 @@ import {
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { subscribeSharedCollection } from '../services/dataCache';
+import { useWeeklyCatalog, useWeekEvals } from '../services/weeklyEvaluations';
+import { latestWeeks } from '../utils/weeklyPeriods';
 import { useNotification } from '../context/NotificationContext';
 import { usePermissions } from '../context/PermissionsContext';
 import { ROLES, resolveAccessLevel, getAccessLevelInfo, getRoleLabel, isViewerOnly } from '../services/rbac';
@@ -112,6 +114,9 @@ const RoleBadges = ({ colab, align = 'start' }) => {
     );
 };
 
+// Semanas recentes lidas para mostrar a última avaliação de cada pessoa (cobre algumas semanas de ausência)
+const HUB_RECENT_WEEKS = 4;
+
 const CollaboratorsHub = () => {
     const { showToast } = useNotification();
     const { canEdit, activeRoleInfo, normalizedRole, canManageTeam } = usePermissions();
@@ -125,8 +130,13 @@ const CollaboratorsHub = () => {
 
     // Dados
     const [collaborators, setCollaborators] = useState([]);
-    const [evaluations, setEvaluations] = useState([]);
     const [loading, setLoading] = useState(true);
+
+    // Os cartões mostram só a avaliação MAIS RECENTE de cada pessoa: basta ler as últimas semanas lançadas
+    // (catálogo guardado + 4 semanas), em vez das 400 avaliações mais recentes da coleção.
+    const { catalog } = useWeeklyCatalog();
+    const recentWeeks = useMemo(() => latestWeeks(catalog, HUB_RECENT_WEEKS), [catalog]);
+    const { evals: evaluations } = useWeekEvals(recentWeeks);
 
     // Visualização e Filtros
     // 'grid' (Grade), 'table' (Tabela), 'compact' (Diretório), 'grouped' (Agrupado)
@@ -147,13 +157,8 @@ const CollaboratorsHub = () => {
             setLoading(false);
         });
 
-        const unsubEvals = subscribeSharedCollection("weekly_evaluations", (items) => {
-            setEvaluations(items);
-        });
-
         return () => {
             unsubscribe();
-            unsubEvals();
         };
     }, []);
 

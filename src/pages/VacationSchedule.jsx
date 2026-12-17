@@ -17,6 +17,7 @@ import {
     yearPosition, yearSpan, newEntryId, periodsOverlap,
     VACATION_DURATIONS, entryDays, entryMonth, monthEntryRange, formatVacationPeriod,
 } from '../utils/vacationSchedule';
+import { ModalFrame } from '../components/ui/Modal';
 
 const MONTH_DAYS = MONTH_NAMES.map((_, m) => new Date(VACATION_YEAR, m + 1, 0).getDate());
 const YEAR_MIN = `${VACATION_YEAR}-01-01`;
@@ -58,12 +59,6 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
         notes: initial.notes || '',
     });
     const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-
-    useEffect(() => {
-        const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
 
     const person = people.find((p) => p.id === form.colabId);
     const hasPeriod = form.month !== '' && form.days !== '';
@@ -119,7 +114,7 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
     const input = 'w-full px-3 py-2.5 bg-surface border border-subtle rounded-xl text-sm text-primary-hub outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500 disabled:opacity-70';
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <ModalFrame className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-4" onClose={onClose} label="Lançar férias">
             <div className="bg-surface text-primary-hub rounded-t-3xl sm:rounded-3xl shadow-2xl w-full sm:max-w-md max-h-[94vh] overflow-y-auto border border-subtle">
                 <div className="p-4 sm:p-5 border-b border-subtle flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
@@ -218,7 +213,7 @@ function PeriodModal({ initial, people, entries, readOnly, saving, onSave, onDel
                     </div>
                 </form>
             </div>
-        </div>
+        </ModalFrame>
     );
 }
 

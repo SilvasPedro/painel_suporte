@@ -18,6 +18,7 @@ import { useNotification } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
 import { usePermissions } from '../context/PermissionsContext';
 import { exportThirdPartyAuditsPDF } from '../services/pdfExportService';
+import { ModalFrame } from '../components/ui/Modal';
 
 // Lista oficial dos processos exigidos
 const OFFICIAL_PROCESSES = [
@@ -2209,7 +2210,7 @@ export default function ThirdPartyAudits() {
                 {/* 7. MODAL DE CADASTRO / EDIÇÃO DE AUDITORIA               */}
                 {/* ======================================================== */}
                 {isFormModalOpen && (
-                    <div className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-3 sm:p-4 z-[80] backdrop-blur-xs">
+                    <ModalFrame className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-3 sm:p-4 z-[80] backdrop-blur-xs" onClose={() => setIsFormModalOpen(false)} closeOnOverlay={false} label="Auditoria de terceiros">
                         <div className="bg-surface rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
                             
                             {/* Cabeçalho do Modal */}
@@ -2639,14 +2640,14 @@ export default function ThirdPartyAudits() {
                             </div>
 
                         </div>
-                    </div>
+                    </ModalFrame>
                 )}
 
                 {/* ======================================================== */}
                 {/* 8. MODAL DE VISUALIZAÇÃO DE DETALHES DA AUDITORIA        */}
                 {/* ======================================================== */}
                 {viewingAudit && (
-                    <div className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-3 sm:p-4 z-[80] backdrop-blur-xs">
+                    <ModalFrame className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-3 sm:p-4 z-[80] backdrop-blur-xs" onClose={() => setViewingAudit(null)} label="Detalhe da auditoria de terceiros">
                         <div className="bg-surface rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200">
                             
                             <div className="p-5 bg-zinc-950 text-white flex justify-between items-center shrink-0 border-b border-zinc-800">
@@ -2775,14 +2776,14 @@ export default function ThirdPartyAudits() {
                             </div>
 
                         </div>
-                    </div>
+                    </ModalFrame>
                 )}
 
                 {/* ======================================================== */}
                 {/* 9. MODAL DE CONFIRMAÇÃO DE EXCLUSÃO                      */}
                 {/* ======================================================== */}
                 {deletingId && (
-                    <div className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[90] backdrop-blur-xs">
+                    <ModalFrame className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[90] backdrop-blur-xs" onClose={() => setDeletingId(null)} label="Excluir auditoria de terceiros" role="alertdialog">
                         <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden text-center p-6 animate-in zoom-in-95 duration-150">
                             <div className="w-12 h-12 bg-red-100 rounded-2xl flex items-center justify-center mx-auto mb-3 text-red-600">
                                 <AlertTriangle className="w-6 h-6" />
@@ -2808,7 +2809,7 @@ export default function ThirdPartyAudits() {
                                 </button>
                             </div>
                         </div>
-                    </div>
+                    </ModalFrame>
                 )}
 
             </div>

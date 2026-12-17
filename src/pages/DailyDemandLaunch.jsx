@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import DailyDemandModal from '../components/DailyDemandModal';
 import KpiHeroCard from '../components/dashboard/KpiHeroCard';
+import { ModalFrame } from '../components/ui/Modal';
 
 // Dias da semana auxiliares
 const DAYS_OF_WEEK = [
@@ -1497,7 +1498,7 @@ export default function DailyDemandLaunch() {
                 {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
                 {/* ======================================================== */}
                 {deleteConfirmItem && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+                    <ModalFrame className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" onClose={() => setDeleteConfirmItem(null)} label="Excluir lançamento" role="alertdialog">
                         <div className="bg-surface rounded-3xl shadow-xl w-full max-w-sm overflow-hidden p-6 text-center space-y-4 animate-in fade-in zoom-in-95 duration-150 border border-subtle">
                             <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto">
                                 <Trash2 className="w-6 h-6" />
@@ -1528,7 +1529,7 @@ export default function DailyDemandLaunch() {
                                 </button>
                             </div>
                         </div>
-                    </div>
+                    </ModalFrame>
                 )}
 
             </div>

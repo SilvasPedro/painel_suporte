@@ -43,6 +43,7 @@ import {
     SORT_OPTIONS, UNASSIGNED_FILTER, MINE_FILTER, getDefaultSortDir, getAssigneeName, getLastChange,
     formatRelativeTime, isStale, matchesAssigneeFilter, listAssignees, sortReports
 } from '../utils/reportTable';
+import { ModalFrame } from '../components/ui/Modal';
 
 const TABLE_PAGE_SIZE = 50;
 
@@ -1961,7 +1962,7 @@ ${report.description || 'Sem descrição'}`;
             {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO                                         */}
             {/* ========================================================================= */}
             {deletingReport && (
-                <div className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[90] backdrop-blur-xs">
+                <ModalFrame className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[90] backdrop-blur-xs" onClose={() => setDeletingReport(null)} label="Excluir chamado" role="alertdialog">
                     <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden text-center p-6 animate-in zoom-in-95 duration-150">
                         <div className="w-14 h-14 bg-red-100 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-red-200 text-red-600">
                             <AlertTriangle className="w-7 h-7" />
@@ -1985,7 +1986,7 @@ ${report.description || 'Sem descrição'}`;
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
             {/* ========================================================================= */}

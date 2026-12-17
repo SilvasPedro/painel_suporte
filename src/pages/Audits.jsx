@@ -18,6 +18,7 @@ import AuditTable from '../components/audits/AuditTable';
 import AuditFormModal from '../components/audits/AuditFormModal';
 import { clearDraft, draftKey, DRAFT_FORMS } from '../utils/draftStorage';
 import AuditDetailsModal from '../components/audits/AuditDetailsModal';
+import { ModalFrame } from '../components/ui/Modal';
 
 export default function Audits() {
     const { showToast } = useNotification();
@@ -539,10 +540,7 @@ export default function Audits() {
 
             {/* Modal de Confirmação de Exclusão */}
             {deletingId && (
-                <div 
-                    id="audit-delete-dialog-backdrop"
-                    className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[90] backdrop-blur-xs animate-in fade-in duration-150"
-                >
+                <ModalFrame id="audit-delete-dialog-backdrop" className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[90] backdrop-blur-xs animate-in fade-in duration-150" onClose={() => setDeletingId(null)} label="Excluir auditoria" role="alertdialog">
                     <div 
                         id="audit-delete-dialog"
                         className="bg-surface rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden text-center p-6 border border-subtle"
@@ -573,7 +571,7 @@ export default function Audits() {
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
         </div>
     );

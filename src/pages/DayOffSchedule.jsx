@@ -16,6 +16,7 @@ import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import { deriveSundayDayOffs, mergeAutoDayOffs } from '../utils/sundayDayOff';
 import { CYCLE_START, SCHEDULE_5X2_CYCLE_DOC, dropAssignmentsFrom, deriveCycleDayOffs } from '../utils/schedule5x2Cycle';
 import { SHIFTS, SHIFTS_MAP, normalizeShift } from '../utils/shifts';
+import { ModalFrame } from '../components/ui/Modal';
 
 // Helper para obter dias do mês formatados em grade de calendário (com padding)
 const getCalendarMatrix = (year, month) => {
@@ -1135,7 +1136,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
 
             {/* MODAL DE ADIÇÃO RÁPIDA POR CLIQUE (QUICK ADD) */}
             {quickAddDate && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+                <ModalFrame className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClose={() => setQuickAddDate(null)} closeOnOverlay={false} label="Adicionar folga rápida">
                     <div className="bg-surface rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-subtle flex flex-col max-h-[85vh]">
                         <div className="flex items-center justify-between pb-3 border-b border-subtle">
                             <div>
@@ -1203,7 +1204,7 @@ export const DayOffSchedule = ({ readOnly = false }) => {
                                 })}
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
         </div>
     );

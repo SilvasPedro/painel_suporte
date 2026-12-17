@@ -23,7 +23,6 @@ import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import { DAILY_SCHEDULE_COLLECTION, DAILY_FIXED_DOC, DAILY_SCHEDULED_DOC, resolveDailySchedule, dayKeyOfIso, findRoleOfPerson, ROLE_LABELS } from '../utils/dailyScheduleProgram';
 import { upcomingWorkSundays } from '../utils/sundayPlantao';
 import { isShift } from '../utils/shifts';
-import { usePermissions } from '../context/PermissionsContext';
 import { WEEKLY_SHIFT_STATS_COLLECTION, WEEKLY_SHIFT_STATS_DOC, latestWeekAverageFromStats } from '../utils/weeklyShiftStats';
 import {
     SCHEDULE_5X2_CYCLE_DOC, CYCLE_START, isCycleActive, findCycleAssignment, upcomingRestDays, isoToBr, rotationWeekOf, ROTATION_WEEKS
@@ -77,19 +76,6 @@ const formatNextDateInfo = (dateStr, fallbackType = 'folga') => {
         detail: `${weekDay} • em ${diffDays} dias`,
         daysLeft: diffDays
     };
-};
-
-const parseDateObj = (dateStr) => {
-    if (!dateStr || dateStr === 'Semana Atual' || dateStr === 'Sem data') return 0;
-    if (dateStr.includes('/')) {
-        const parts = dateStr.split('/');
-        if (parts.length === 3) return new Date(parts[2], parts[1] - 1, parts[0]).getTime();
-    }
-    if (dateStr.includes('-')) {
-        const parts = dateStr.split('-');
-        if (parts.length === 3) return new Date(parts[0], parts[1] - 1, parts[2]).getTime();
-    }
-    return 0;
 };
 
 const formatChartDate = (dateString) => {
@@ -266,10 +252,8 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
     const [myAgendaEvents, setMyAgendaEvents] = useState([]);
     const [shiftStats, setShiftStats] = useState(null);
 
-    // Avaliações semanais são privadas (firestore.rules): só a gestão (Supervisor/Líder) e a Qualidade leem as
-    // de todos. Os demais baixam só as próprias, e a média do turno vem dos totais agregados (weekly_shift_stats).
-    const { isMasterAdmin, normalizedRole } = usePermissions();
-    const canReadTeamMetrics = isMasterAdmin || ['gestor', 'supervisor', 'qualidade'].includes(normalizedRole);
+    // Meu Desempenho é pessoal: todos (inclusive a liderança) baixam só as próprias avaliações semanais, e a média
+    // do turno vem dos totais agregados (weekly_shift_stats), em vez de ler as 400 avaliações da equipe inteira.
 
     useEffect(() => {
         if (!currentUserId) return;
@@ -278,15 +262,13 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             evals.sort((a, b) => (a.createdAt?.toMillis ? a.createdAt.toMillis() : new Date(a.createdAt || 0).getTime()) - (b.createdAt?.toMillis ? b.createdAt.toMillis() : new Date(b.createdAt || 0).getTime()));
             setAllEvals(evals); 
             setLoading(false);
-        }, canReadTeamMetrics ? {} : { where: [['colabId', '==', currentUserId]] }, () => setLoading(false));
-        const unsubStats = canReadTeamMetrics
-            ? () => {}
-            : subscribeSharedDocument(WEEKLY_SHIFT_STATS_COLLECTION, WEEKLY_SHIFT_STATS_DOC, (docData) => setShiftStats(docData || null));
+        }, { where: [['colabId', '==', currentUserId]] }, () => setLoading(false));
+        const unsubStats = subscribeSharedDocument(WEEKLY_SHIFT_STATS_COLLECTION, WEEKLY_SHIFT_STATS_DOC, (docData) => setShiftStats(docData || null));
         return () => {
             unsubEvals();
             unsubStats();
         };
-    }, [currentUserId, canReadTeamMetrics]);
+    }, [currentUserId]);
 
     useEffect(() => {
         if (!currentUserId) {
@@ -576,37 +558,13 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
         });
 
         const count = myEvals.length || 1;
-        const latestDate = allEvals.reduce((max, e) => {
-            if (!max) return e.date || '';
-            const tE = parseDateObj(e.date);
-            const tMax = parseDateObj(max);
-            return tE > tMax ? e.date : max;
-        }, '');
-        const currentWeekAll = allEvals.filter(e => e.date === latestDate);
         const myShift = currentUser?.shift || colabsFull[currentUserId]?.shift;
         const isMyNight = isShift(myShift, 'Encerramento');
 
-        let shiftSum = 0; 
-        let shiftCount = 0;
-        if (!canReadTeamMetrics) {
-            // Sem acesso às avaliações dos colegas: média do turno pelos totais agregados
-            const avg = latestWeekAverageFromStats(shiftStats, isMyNight);
-            shiftSum = avg;
-            shiftCount = avg > 0 ? 1 : 0;
-        } else currentWeekAll.forEach(e => {
-            const cId = e.colabId || e.collaboratorId;
-            let cColab = colabsFull[cId];
-            if (!cColab && e.colabName) cColab = colabsFull[e.colabName.trim().toLowerCase()];
-            if (!cColab && e.name) cColab = colabsFull[e.name.trim().toLowerCase()];
-            const isPeerNight = isShift(cColab?.shift, 'Encerramento');
-
-            // Abertura e Intermediário disputam a mesma média (horário de pico).
-            // Encerramento (o antigo Noturno) disputa sua própria média isolada.
-            if (isMyNight === isPeerNight) {
-                shiftSum += e.pontuacao ?? 0; 
-                shiftCount++;
-            }
-        });
+        // Média do turno na semana mais recente, pelos totais agregados
+        const shiftAvg = latestWeekAverageFromStats(shiftStats, isMyNight);
+        const shiftSum = shiftAvg;
+        const shiftCount = shiftAvg > 0 ? 1 : 0;
 
         return {
             myStats: { 
@@ -631,7 +589,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             chartData: formattedChartData,
             shiftAvgPts: shiftCount > 0 ? Math.round(shiftSum / shiftCount) : 0
         };
-    }, [allEvals, currentUserId, currentUser, colabsFull, canReadTeamMetrics, shiftStats]);
+    }, [allEvals, currentUserId, currentUser, colabsFull, shiftStats]);
 
     if (loading) {
         return (

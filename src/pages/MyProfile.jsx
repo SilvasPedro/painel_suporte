@@ -34,6 +34,7 @@ import { BorderBeam } from '../components/magicui';
 import { sendDiscordDms, isValidDiscordId } from '../services/discordDm';
 import { auth } from '../services/firebase';
 import { uploadAvatar, deleteAvatarByUrl, validateAvatarFile, describeUploadError } from '../services/attachments';
+import { ModalFrame } from '../components/ui/Modal';
 
 // Mapeamento de icones dos emblemas oficiais da v4.0.0
 const BADGE_ICONS = {
@@ -159,25 +160,21 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
     const canReadTeamMetrics = isMasterAdmin || ['gestor', 'supervisor', 'qualidade'].includes(normalizedRole);
     const badgesHidden = isViewingOther && !canReadTeamMetrics;
 
+    // Os emblemas só usam as avaliações da pessoa exibida (inclusive para a liderança): lê só as dela, e não
+    // as 400 da equipe inteira.
     useEffect(() => {
-        if (canReadTeamMetrics) {
-            return subscribeSharedCollection('weekly_evaluations', (items) => {
-                setWeeklyEvals(items || []);
-            });
-        }
         if (!badgeColabId || badgesHidden) return;
         return subscribeSharedCollection('weekly_evaluations', (items) => {
             setWeeklyEvals(items || []);
         }, { where: [['colabId', '==', badgeColabId]] });
-    }, [canReadTeamMetrics, badgeColabId, badgesHidden]);
+    }, [badgeColabId, badgesHidden]);
 
-    // Sem acesso às avaliações da equipe, a média do turno (emblema de Desempenho) vem dos totais agregados
+    // A média do turno (emblema de Desempenho) vem dos totais agregados, de todo o histórico
     useEffect(() => {
-        if (canReadTeamMetrics) return;
         return subscribeSharedDocument(WEEKLY_SHIFT_STATS_COLLECTION, WEEKLY_SHIFT_STATS_DOC, (docData) => {
             setShiftStats(docData || { byShift: {} });
         });
-    }, [canReadTeamMetrics]);
+    }, []);
 
     useEffect(() => {
         if (!badgeColabId || badgesHidden) return;
@@ -285,9 +282,9 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
             qaAudits: badgesHidden ? [] : qaAuditsList,
             thirdPartyAudits: [],
             manualBadges: [],
-            shiftStats: canReadTeamMetrics ? null : (shiftStats || { byShift: {} })
+            shiftStats: shiftStats || { byShift: {} }
         });
-    }, [user, formData.shift, collaboratorsList, weeklyEvals, qaAuditsList, canReadTeamMetrics, shiftStats, badgesHidden]);
+    }, [user, formData.shift, collaboratorsList, weeklyEvals, qaAuditsList, shiftStats, badgesHidden]);
 
     // Insígnias ativas no momento (100% automatizadas pelas avaliações e auditorias)
     const activeBadgeList = useMemo(() => {
@@ -1272,10 +1269,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
             {/* MODAL DE FOTO DE PERFIL (PHOTOURL DO FIREBASE)                           */}
             {/* ========================================================================= */}
             {isPhotoModalOpen && (
-                <div 
-                    className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
-                    onClick={closePhotoModal}
-                >
+                <ModalFrame className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200" onClose={closePhotoModal} label="Foto de perfil">
                     <div 
                         className="relative bg-surface rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-subtle animate-in zoom-in-95 duration-200"
                         onClick={(e) => e.stopPropagation()}
@@ -1436,7 +1430,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                             </div>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
             {isThemeModalOpen && (
@@ -1455,10 +1449,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
             {/* MODAL DE PERSONALIZAÇÃO DA CAPA / BANNER DO PERFIL (8 CORES + HTTPS)      */}
             {/* ========================================================================= */}
             {isBannerModalOpen && (
-                <div 
-                    className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
-                    onClick={() => setIsBannerModalOpen(false)}
-                >
+                <ModalFrame className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200" onClose={() => setIsBannerModalOpen(false)} label="Banner do perfil">
                     <div 
                         className="relative bg-surface rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-subtle animate-in zoom-in-95 duration-200"
                         onClick={(e) => e.stopPropagation()}
@@ -1633,17 +1624,14 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
             {/* ========================================================================= */}
             {/* MODAL DE LISTA COMPLETA DE COLEGAS DA EQUIPE                              */}
             {/* ========================================================================= */}
             {isTeamModalOpen && (
-                <div 
-                    className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
-                    onClick={() => setIsTeamModalOpen(false)}
-                >
+                <ModalFrame className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200" onClose={() => setIsTeamModalOpen(false)} label="Equipe">
                     <div 
                         className="relative bg-surface rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden border border-subtle flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-200"
                         onClick={(e) => e.stopPropagation()}
@@ -1757,7 +1745,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
         </div>

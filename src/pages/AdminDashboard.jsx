@@ -19,6 +19,7 @@ import ProductTour from '../components/tour/ProductTour';
 import MenuCustomizerModal from '../components/MenuCustomizerModal';
 import { applyMenuLayout, normalizeLayout, getMenuLayoutStorageKey, findSectionOfItem, readCollapsedMenus, saveCollapsedMenus, isMenuExpanded } from '../utils/menuLayout';
 import { TOUR_VERSION, getTourType, getTourStorageKey, buildTourSteps } from '../data/tourSteps';
+import { ModalFrame } from '../components/ui/Modal';
 
 // Carregamento sob demanda (Code-Splitting) para máxima performance de inicialização
 const DashboardOverview = lazy(() => import('./DashboardOverview'));
@@ -790,10 +791,7 @@ const AdminDashboard = () => {
 
             {/* Menu Drawer Lateral no Mobile com Efeito Blur */}
             {isMobileMenuOpen && (
-                <div 
-                    className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 md:hidden flex animate-in fade-in duration-200"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                >
+                <ModalFrame className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 md:hidden flex animate-in fade-in duration-200" onClose={() => setIsMobileMenuOpen(false)} label="Menu de navegação">
                     <div 
                         className="mobile-drawer-sidebar w-72 bg-zinc-950 text-white h-full flex flex-col shadow-2xl border-r border-zinc-800/80 animate-in slide-in-from-left duration-200 relative overflow-hidden"
                         onClick={(e) => e.stopPropagation()}
@@ -968,7 +966,7 @@ const AdminDashboard = () => {
                             </div>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
             <main className="flex-1 flex flex-col overflow-hidden bg-canvas relative">

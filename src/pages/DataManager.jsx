@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { doc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { refreshWeeklyShiftStats } from '../services/weeklyShiftStatsService';
+import { ModalFrame } from '../components/ui/Modal';
 const collectionMap = {
     "feedbacks": "feedbacks",
     "metrics": "weekly_evaluations",
@@ -530,7 +531,7 @@ const DataManager = () => {
     const handleDelete = async () => {
         try {
             await deleteDoc(doc(db, collectionMap[activeTab], deletingItem.id));
-            if (collectionMap[activeTab] === 'weekly_evaluations') void refreshWeeklyShiftStats();
+            if (collectionMap[activeTab] === 'weekly_evaluations') void refreshWeeklyShiftStats({ dates: [deletingItem.date] });
             showToast("Registro apagado com sucesso!", "success");
             setDeletingItem(null);
         } catch (error) {
@@ -542,7 +543,7 @@ const DataManager = () => {
         try {
             const docRef = doc(db, collectionMap[activeTab], editingItem.id);
             await updateDoc(docRef, updatedData);
-            if (collectionMap[activeTab] === 'weekly_evaluations') void refreshWeeklyShiftStats();
+            if (collectionMap[activeTab] === 'weekly_evaluations') void refreshWeeklyShiftStats({ dates: [editingItem.date, updatedData.date] });
             showToast("Registro atualizado com sucesso!", "success");
             setEditingItem(null);
         } catch (error) {
@@ -1744,7 +1745,7 @@ const ViewModal = ({ activeTab, item, collaboratorsMap, collaboratorsInfo, qaPro
     };
 
     return (
-        <div className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[80] backdrop-blur-sm animate-in fade-in duration-200">
+        <ModalFrame className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[80] backdrop-blur-sm animate-in fade-in duration-200" onClose={onClose} label="Detalhes do registro">
             <div className={`relative bg-surface rounded-3xl shadow-2xl w-full ${activeTab === 'metrics' || activeTab === 'audits' || activeTab === 'feedbacks' ? 'max-w-2xl' : 'max-w-xl'} overflow-hidden flex flex-col max-h-[92vh] border border-subtle`}><BorderBeam size={200} duration={8} colorFrom="#f43f5e" colorTo="#e11d48" borderWidth={1.5} />
                 
                 {/* CABEÇALHO DO MODAL */}
@@ -2362,12 +2363,12 @@ const ViewModal = ({ activeTab, item, collaboratorsMap, collaboratorsInfo, qaPro
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 };
 
 const DeleteModal = ({ onClose, onConfirm }) => (
-    <div className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[80] backdrop-blur-sm">
+    <ModalFrame className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[80] backdrop-blur-sm" onClose={onClose} label="Excluir registro" role="alertdialog">
         <div className="bg-surface rounded-xl shadow-2xl w-full max-w-sm overflow-hidden text-center p-6">
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <AlertTriangle className="w-8 h-8 text-red-600" />
@@ -2379,7 +2380,7 @@ const DeleteModal = ({ onClose, onConfirm }) => (
                 <button onClick={onConfirm} className="flex-1 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 font-medium">Sim, Apagar</button>
             </div>
         </div>
-    </div>
+    </ModalFrame>
 );
 
 // ==========================================
@@ -2434,7 +2435,7 @@ const EditModal = ({ activeTab, item, collaboratorsMap, collaboratorsInfo, qaPro
     };
 
     return (
-        <div className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[80] backdrop-blur-sm animate-in fade-in duration-200">
+        <ModalFrame className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[80] backdrop-blur-sm animate-in fade-in duration-200" onClose={onClose} closeOnOverlay={false} label="Editar registro">
             <div className={`bg-surface rounded-2xl shadow-2xl w-full ${activeTab === 'metrics' || activeTab === 'audits' ? 'max-w-2xl' : 'max-w-xl'} overflow-hidden flex flex-col max-h-[92vh] border border-subtle`}>
                 
                 {/* CABEÇALHO DO MODAL DE EDIÇÃO */}
@@ -2925,7 +2926,7 @@ const EditModal = ({ activeTab, item, collaboratorsMap, collaboratorsInfo, qaPro
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 };
 
@@ -2960,7 +2961,7 @@ const ExportModal = ({
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+        <ModalFrame className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200" onClose={onClose} label="Exportar dados">
             <div className="bg-surface rounded-3xl max-w-xl w-full border border-subtle shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
                 {/* CABEÇALHO */}
                 <div className="bg-gradient-to-r from-zinc-950 via-zinc-900 to-zinc-950 p-5 text-white flex items-center justify-between border-b border-zinc-800">
@@ -3141,8 +3142,8 @@ const ExportModal = ({
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 };
 
-export default DataManager;
+export default DataManager;
