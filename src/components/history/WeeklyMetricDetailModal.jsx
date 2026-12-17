@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { BorderBeam } from '../magicui';
 import { getHuggyStats } from '../../utils/scoringCalculations';
+import { ModalFrame } from '../ui/Modal';
 
 export default function WeeklyMetricDetailModal({
     isOpen,
@@ -35,11 +36,7 @@ export default function WeeklyMetricDetailModal({
         : (metrics.createdAt?.toDate ? metrics.createdAt.toDate().toLocaleDateString('pt-BR') : '--');
 
     return (
-        <div 
-            id="weekly-metric-detail-backdrop"
-            className="fixed inset-0 bg-black/80 flex items-center justify-center p-3 sm:p-5 z-[85] backdrop-blur-md animate-in fade-in duration-150"
-            onClick={onClose}
-        >
+        <ModalFrame id="weekly-metric-detail-backdrop" className="fixed inset-0 bg-black/80 flex items-center justify-center p-3 sm:p-5 z-[85] backdrop-blur-md animate-in fade-in duration-150" onClose={onClose} label="Detalhe da avaliação semanal">
             <div 
                 id="weekly-metric-detail-modal"
                 onClick={(e) => e.stopPropagation()}
@@ -291,6 +288,6 @@ export default function WeeklyMetricDetailModal({
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }

@@ -3,6 +3,7 @@ import {
     X, ShieldCheck, CheckCircle2, XCircle, MinusCircle, 
     Phone, MessageSquare, Ticket, Mail, Printer, Edit2
 } from 'lucide-react';
+import { ModalFrame } from '../ui/Modal';
 
 const CHANNEL_ICONS = {
     'Telefone': Phone,
@@ -43,10 +44,7 @@ export default function AuditDetailsModal({
     };
 
     return (
-        <div 
-            id="audit-details-backdrop"
-            className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-3 sm:p-6 z-[85] backdrop-blur-xs animate-in fade-in duration-150"
-        >
+        <ModalFrame id="audit-details-backdrop" className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-3 sm:p-6 z-[85] backdrop-blur-xs animate-in fade-in duration-150" onClose={onClose} label="Detalhes da auditoria">
             <div 
                 id="audit-details-modal"
                 className="bg-surface rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh] border border-subtle"
@@ -273,6 +271,6 @@ export default function AuditDetailsModal({
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }

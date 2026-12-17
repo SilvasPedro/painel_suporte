@@ -5,6 +5,7 @@ import { db } from '../../services/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { BorderBeam } from '../magicui/BorderBeam';
+import { ModalFrame } from '../ui/Modal';
 
 const formatPhoneNumber = (val) => {
     if (!val) return '';
@@ -118,7 +119,7 @@ export const MandatoryContactModal = () => {
     };
 
     return (
-        <div className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <ModalFrame className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200" closeOnEsc={false} closeOnOverlay={false} onClose={undefined} label="Complete seus dados de contato">
             <div 
                 className="relative bg-surface rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-subtle animate-in zoom-in-95 duration-200"
                 onClick={(e) => e.stopPropagation()}
@@ -254,7 +255,7 @@ export const MandatoryContactModal = () => {
                     </div>
                 </form>
             </div>
-        </div>
+        </ModalFrame>
     );
 };
 

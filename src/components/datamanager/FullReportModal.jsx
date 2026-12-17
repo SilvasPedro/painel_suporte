@@ -3,6 +3,7 @@ import { FileSpreadsheet, X, Search, Loader2, Download, CalendarRange } from 'lu
 import { exportFullReport } from '../../services/fullReportService';
 import { useNotification } from '../../context/NotificationContext';
 import { getPeriodRange } from '../../utils/fullReportExport';
+import { ModalFrame } from '../ui/Modal';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -96,8 +97,8 @@ const FullReportModal = ({ collaborators = [], qaProcesses = {}, onClose }) => {
     const inputCls = 'px-3 py-2 text-xs bg-surface border border-subtle rounded-xl font-semibold text-primary-hub focus:outline-none focus:ring-1 focus:ring-red-500';
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="bg-surface rounded-3xl max-w-xl w-full border border-subtle shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" role="dialog" aria-modal="true" aria-label="Relatório Completo">
+        <ModalFrame className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs" onClose={onClose} label="Relatório completo">
+            <div className="bg-surface rounded-3xl max-w-xl w-full border border-subtle shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
                 <div className="bg-gradient-to-r from-zinc-950 via-zinc-900 to-zinc-950 p-5 text-white flex items-center justify-between border-b border-zinc-800">
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
@@ -205,7 +206,7 @@ const FullReportModal = ({ collaborators = [], qaProcesses = {}, onClose }) => {
                     </div>
                 </form>
             </div>
-        </div>
+        </ModalFrame>
     );
 };
 

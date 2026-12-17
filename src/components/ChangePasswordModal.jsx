@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { 
   Lock, KeyRound, Eye, EyeOff, Check, X, ShieldCheck, 
   AlertCircle, CheckCircle2, Loader2 
 } from 'lucide-react';
 import { updatePassword } from 'firebase/auth';
 import { auth } from '../services/firebase';
+import { ModalFrame } from './ui/Modal';
 
 export default function ChangePasswordModal({ isOpen, onClose, showToast }) {
   const [newPassword, setNewPassword] = useState('');
@@ -23,18 +24,6 @@ export default function ChangePasswordModal({ isOpen, onClose, showToast }) {
     setLoading(false);
     onClose();
   }, [loading, onClose]);
-
-  // Fecha o modal ao pressionar Escape
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !loading) {
-        handleClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, loading, handleClose]);
 
   // Cálculo da Força da Senha (Fraca, Média, Forte)
   const strength = useMemo(() => {
@@ -158,12 +147,7 @@ export default function ChangePasswordModal({ isOpen, onClose, showToast }) {
   if (!isOpen) return null;
 
   return (
-    <div 
-      className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[999] backdrop-blur-sm transition-all"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !loading) handleClose();
-      }}
-    >
+    <ModalFrame className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[999] backdrop-blur-sm transition-all" onClose={handleClose} label="Alterar senha">
       <div 
         id="change-password-modal"
         className="bg-surface rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-subtle animate-in fade-in zoom-in-95 duration-200 flex flex-col"
@@ -370,6 +354,6 @@ export default function ChangePasswordModal({ isOpen, onClose, showToast }) {
           </div>
         </form>
       </div>
-    </div>
+    </ModalFrame>
   );
 }

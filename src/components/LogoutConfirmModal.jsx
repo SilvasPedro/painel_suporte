@@ -1,28 +1,12 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { LogOut, ArrowLeft, ShieldAlert, X } from 'lucide-react';
+import { ModalFrame } from './ui/Modal';
 
 export default function LogoutConfirmModal({ isOpen, onClose, onConfirm, userName }) {
-  // Fecha com a tecla Escape
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
 
   return (
-    <div 
-      className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[999] backdrop-blur-sm transition-all"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <ModalFrame className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[999] backdrop-blur-sm transition-all" onClose={onClose} label="Confirmar saída do sistema" role="alertdialog">
       <div 
         id="logout-confirm-modal"
         className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-200"
@@ -66,6 +50,7 @@ export default function LogoutConfirmModal({ isOpen, onClose, onConfirm, userNam
         <div className="p-4 sm:p-5 bg-gray-50/80 border-t border-gray-100 flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5">
           <button
             id="btn-cancel-logout"
+            data-autofocus
             type="button"
             onClick={onClose}
             className="w-full sm:w-auto px-4 py-2.5 bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
@@ -85,6 +70,6 @@ export default function LogoutConfirmModal({ isOpen, onClose, onConfirm, userNam
           </button>
         </div>
       </div>
-    </div>
+    </ModalFrame>
   );
 }

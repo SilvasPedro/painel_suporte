@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, ShieldCheck, CheckSquare, Edit2, Copy, CheckCircle2 } from 'lucide-react';
+import { ModalFrame } from '../ui/Modal';
 
 export default function QaProcessPreviewModal({ 
     isOpen, 
@@ -37,10 +38,7 @@ export default function QaProcessPreviewModal({
     };
 
     return (
-        <div 
-            id="qa-preview-modal-backdrop"
-            className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[90] backdrop-blur-xs animate-in fade-in duration-150"
-        >
+        <ModalFrame id="qa-preview-modal-backdrop" className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[90] backdrop-blur-xs animate-in fade-in duration-150" onClose={onClose} label="Pré-visualização do processo de QA">
             <div 
                 id="qa-preview-modal-card"
                 className="bg-surface rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] border border-subtle"
@@ -181,6 +179,6 @@ export default function QaProcessPreviewModal({
                     )}
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }

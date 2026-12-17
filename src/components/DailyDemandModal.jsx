@@ -3,6 +3,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { Save, Calendar, Clock, Activity, AlertCircle, X, Check, ChevronLeft, ChevronRight, Ticket, MessageSquare, TrendingDown, TrendingUp, Minus } from 'lucide-react';
 import { db } from '../services/firebase';
 import { BorderBeam } from './magicui/BorderBeam';
+import { ModalFrame } from './ui/Modal';
 
 const WEEKDAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 
@@ -80,12 +81,6 @@ export default function DailyDemandModal({ initialDate, initialFocus = 'startTic
         const el = refs.current[initialFocus];
         if (el) { el.focus(); el.select?.(); }
     }, [initialFocus]);
-
-    useEffect(() => {
-        const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
 
     // Troca de data: carrega o registro existente ou limpa o formulário
     const goToDate = (newDate) => {
@@ -172,7 +167,7 @@ export default function DailyDemandModal({ initialDate, initialFocus = 'startTic
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <ModalFrame className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-4" onClose={onClose} label="Lançar demanda do dia">
             <div className="relative bg-surface text-primary-hub rounded-t-3xl sm:rounded-3xl shadow-2xl w-full sm:max-w-lg max-h-[94vh] overflow-y-auto border border-subtle animate-in fade-in zoom-in-95 duration-200">
                 <BorderBeam size={180} duration={8} colorFrom="#f43f5e" colorTo="#e11d48" borderWidth={1.5} />
 
@@ -298,6 +293,6 @@ export default function DailyDemandModal({ initialDate, initialFocus = 'startTic
                     </form>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }

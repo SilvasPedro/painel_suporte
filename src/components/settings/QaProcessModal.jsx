@@ -4,6 +4,7 @@ import {
     Sparkles, FileText, CheckCircle2, Eye, Edit3, 
     Layers, Tag, Loader2, Save, HelpCircle, CheckSquare, ListPlus
 } from 'lucide-react';
+import { ModalFrame } from '../ui/Modal';
 
 // Exemplos de templates pré-definidos para suporte e provedor
 const PRESET_TEMPLATES = [
@@ -208,10 +209,7 @@ function QaProcessModalContent({
     const validCount = checklistItems.filter(i => i.trim() !== '').length;
 
     return (
-        <div 
-            id="qa-process-modal-backdrop"
-            className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-3 sm:p-6 z-[90] backdrop-blur-xs animate-in fade-in duration-150"
-        >
+        <ModalFrame id="qa-process-modal-backdrop" className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-3 sm:p-6 z-[90] backdrop-blur-xs animate-in fade-in duration-150" onClose={onClose} closeOnOverlay={false} label="Processo de QA">
             <div 
                 id="qa-process-modal-container"
                 className="bg-surface rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh] border border-subtle"
@@ -688,7 +686,7 @@ function QaProcessModalContent({
                     </div>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }
 

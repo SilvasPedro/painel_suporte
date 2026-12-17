@@ -11,6 +11,7 @@ import {
 import LegacyFeedbackView from './LegacyFeedbackView';
 import MarkdownFeedbackView from './MarkdownFeedbackView';
 import { BorderBeam } from '../magicui';
+import { ModalFrame } from '../ui/Modal';
 
 const getClassificationBadge = (classification) => {
     switch (classification) {
@@ -59,11 +60,7 @@ export default function MonthlyEvaluationDetailModal({
     };
 
     return (
-        <div 
-            id="monthly-evaluation-detail-backdrop"
-            className="fixed inset-0 bg-black/80 flex items-center justify-center p-3 sm:p-5 z-[85] backdrop-blur-md animate-in fade-in duration-150 overflow-y-auto"
-            onClick={onClose}
-        >
+        <ModalFrame id="monthly-evaluation-detail-backdrop" className="fixed inset-0 bg-black/80 flex items-center justify-center p-3 sm:p-5 z-[85] backdrop-blur-md animate-in fade-in duration-150 overflow-y-auto" onClose={onClose} label="Detalhe da avaliação mensal">
             <div 
                 id="monthly-evaluation-detail-modal"
                 onClick={(e) => e.stopPropagation()}
@@ -181,6 +178,6 @@ export default function MonthlyEvaluationDetailModal({
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }

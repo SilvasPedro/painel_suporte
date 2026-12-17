@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { CalendarClock, X, Loader2, AlertTriangle, ArrowRight } from 'lucide-react';
 import { DAY_LABELS, ROLE_LABELS } from '../../utils/dailyScheduleProgram';
 import { isoToBr } from '../../utils/schedule5x2Cycle';
+import { ModalFrame } from '../ui/Modal';
 
 const weekdayName = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' });
 
@@ -12,24 +13,14 @@ const weekdayName = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt
 export default function ProgramScheduleModal({
     open, date, minDate, onDateChange, total, diff, replacing, saving, onConfirm, onClose
 }) {
-    useEffect(() => {
-        if (!open) return undefined;
-        const onKey = (e) => { if (e.key === 'Escape' && !saving) onClose(); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [open, saving, onClose]);
-
     if (!open) return null;
 
     const dateValid = Boolean(date) && date >= minDate;
     const canConfirm = dateValid && total > 0 && !saving;
 
     return (
-        <div
-            className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[999] backdrop-blur-sm"
-            onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}
-        >
-            <div role="dialog" aria-modal="true" aria-labelledby="program-schedule-title" className="bg-surface rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-subtle flex flex-col max-h-[90vh]">
+        <ModalFrame className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-4 z-[999] backdrop-blur-sm" onClose={() => { if (!saving) onClose(); }} labelledBy="program-schedule-title">
+            <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-subtle flex flex-col max-h-[90vh]">
                 <div className="p-5 pb-3 flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
                         <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
@@ -131,6 +122,6 @@ export default function ProgramScheduleModal({
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }

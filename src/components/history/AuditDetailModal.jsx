@@ -6,6 +6,7 @@ import {
     Calendar, Layers, Filter, Sparkles, AlertTriangle
 } from 'lucide-react';
 import { BorderBeam } from '../magicui';
+import { ModalFrame } from '../ui/Modal';
 
 const CHANNEL_ICONS = {
     'Telefone': Phone,
@@ -154,11 +155,7 @@ export default function AuditDetailModal({
         : (audit.createdAt?.toDate ? audit.createdAt.toDate().toLocaleDateString('pt-BR') : '--');
 
     return (
-        <div 
-            id="audit-detailed-analysis-backdrop"
-            className="fixed inset-0 bg-black/80 flex items-center justify-center p-2 sm:p-4 z-[85] backdrop-blur-md animate-in fade-in duration-150"
-            onClick={onClose}
-        >
+        <ModalFrame id="audit-detailed-analysis-backdrop" className="fixed inset-0 bg-black/80 flex items-center justify-center p-2 sm:p-4 z-[85] backdrop-blur-md animate-in fade-in duration-150" onClose={onClose} label="Análise detalhada da auditoria">
             <div 
                 id="audit-detailed-analysis-modal"
                 onClick={(e) => e.stopPropagation()}
@@ -566,6 +563,6 @@ export default function AuditDetailModal({
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }

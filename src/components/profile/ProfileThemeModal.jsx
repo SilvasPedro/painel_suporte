@@ -5,6 +5,7 @@ import {
     TAGLINE_MAX, sanitizeProfileTheme, sanitizeImageUrl, buildPatternStyle, hexToRgba
 } from '../../utils/profileTheme';
 import { ProfileThemeLayer } from './ProfileThemeLayer';
+import { ModalFrame } from '../ui/Modal';
 
 const TABS = [
     { id: 'bg', label: 'Fundo da tela', icon: ImageIcon },
@@ -49,7 +50,7 @@ export const ProfileThemeModal = ({ initialTheme, accentFallback = '#e11d48', on
     const accent = draft.accent || accentFallback;
 
     return (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={onClose}>
+        <ModalFrame className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200" onClose={onClose} label="Personalizar perfil">
             <div className="relative bg-surface rounded-3xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-subtle" onClick={(e) => e.stopPropagation()}>
                 <div className="p-5 bg-gradient-to-r from-rose-600 to-red-700 text-white flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-3">
@@ -196,7 +197,7 @@ export const ProfileThemeModal = ({ initialTheme, accentFallback = '#e11d48', on
                     </div>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 };
 

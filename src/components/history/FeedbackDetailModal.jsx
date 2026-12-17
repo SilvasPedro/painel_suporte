@@ -9,6 +9,7 @@ import SafeMarkdown from '../reports/SafeMarkdown';
 import AttachmentGallery from '../reports/attachments/AttachmentGallery';
 import { resolveUserName } from '../../utils/userResolvers';
 import { BorderBeam } from '../magicui';
+import { ModalFrame } from '../ui/Modal';
 
 export default function FeedbackDetailModal({
     isOpen,
@@ -62,11 +63,7 @@ export default function FeedbackDetailModal({
     const tagsList = Array.isArray(feedback.tags) ? feedback.tags : [];
 
     return (
-        <div 
-            id="feedback-detail-backdrop"
-            className="fixed inset-0 bg-black/80 flex items-center justify-center p-3 sm:p-5 z-[85] backdrop-blur-md animate-in fade-in duration-150"
-            onClick={onClose}
-        >
+        <ModalFrame id="feedback-detail-backdrop" className="fixed inset-0 bg-black/80 flex items-center justify-center p-3 sm:p-5 z-[85] backdrop-blur-md animate-in fade-in duration-150" onClose={onClose} label="Detalhe do feedback">
             <div 
                 id="feedback-detail-modal"
                 onClick={(e) => e.stopPropagation()}
@@ -388,6 +385,6 @@ export default function FeedbackDetailModal({
                     </button>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }

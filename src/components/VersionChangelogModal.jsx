@@ -4,11 +4,12 @@ import { X, Sparkles, CheckCircle2, History, ChevronRight, ShieldCheck, Tag, Cal
 import { CURRENT_VERSION, CHANGELOG_VERSIONS } from '../data/changelogData';
 import { cn } from '../utils/cn';
 import { BorderBeam } from './magicui/BorderBeam';
+import { ModalFrame } from './ui/Modal';
 
 export default function VersionChangelogModal({ isOpen, onClose }) {
-    if (!isOpen) return null;
-
     const [selectedVersion, setSelectedVersion] = useState('all');
+
+    if (!isOpen) return null;
 
     const displayedReleases = selectedVersion === 'all' 
         ? CHANGELOG_VERSIONS 
@@ -16,11 +17,7 @@ export default function VersionChangelogModal({ isOpen, onClose }) {
 
     return (
         <AnimatePresence>
-            <div 
-                id="version-changelog-backdrop"
-                onClick={onClose}
-                className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[95] animate-in fade-in duration-200"
-            >
+            <ModalFrame id="version-changelog-backdrop" className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[95] animate-in fade-in duration-200" onClose={onClose} label="Notas de versão">
                 <motion.div 
                     id="version-changelog-modal"
                     initial={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -196,7 +193,7 @@ export default function VersionChangelogModal({ isOpen, onClose }) {
                         </button>
                     </div>
                 </motion.div>
-            </div>
+            </ModalFrame>
         </AnimatePresence>
     );
 }
