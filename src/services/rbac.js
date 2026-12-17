@@ -44,7 +44,7 @@ export const ROLES = [
         label: 'Operacional',
         badgeColor: 'bg-emerald-100 text-emerald-800 border-emerald-200',
         activeBadgeColor: 'bg-emerald-600 text-white',
-        description: 'Analista de atendimento operacional. Acessa somente os seus próprios dados, além de escalas, organograma e rankings.'
+        description: 'Analista de atendimento operacional. Acessa somente os seus próprios dados, além de escalas e organograma.'
     },
     {
         id: 'qualidade',
@@ -61,6 +61,14 @@ export const DEFAULT_ACCESS_LEVEL = 'colaborador';
 
 // Só o Supervisor (id 'gestor') gerencia níveis, cadastra e inativa colaboradores
 export const MANAGER_LEVEL = 'gestor';
+
+// Níveis que leem as avaliações semanais, auditorias e 1:1 de toda a equipe (firestore.rules: gestão + Qualidade).
+// Os demais só leem os próprios registros.
+export const TEAM_METRICS_LEVELS = ['gestor', 'supervisor', 'qualidade'];
+
+// Telas que mostram dados individuais de toda a equipe: nunca liberadas para Apoio e Operacional,
+// mesmo que a matriz de permissões marque "ver" (as regras do Firestore negariam a leitura).
+export const TEAM_METRICS_MODULES = ['rankings', 'hub', 'dashboard', 'audits', 'monthly_evaluations', 'data_manager'];
 
 // -------------------------------------------------------------
 // LISTA DE MÓDULOS / TELAS DO SISTEMA
@@ -274,17 +282,17 @@ export const DEFAULT_ROLE_PERMISSIONS = {
         my_profile: { view: true, edit: true },
         my_dashboard: { view: true, edit: false },
         my_history: { view: true, edit: false },
-        dashboard: { view: true, edit: false },
-        hub: { view: true, edit: false },
+        dashboard: { view: false, edit: false },
+        hub: { view: false, edit: false },
         orgchart: { view: true, edit: false },
-        metrics: { view: true, edit: false },
+        metrics: { view: false, edit: false },
         monthly_evaluations: { view: false, edit: false },
         DailyQueueTracker: { view: true, edit: true },
         reports: { view: true, edit: true },
-        audits: { view: true, edit: false },
+        audits: { view: false, edit: false },
         third_party_audits: { view: true, edit: true },
         smart_pre: { view: true, edit: true },
-        rankings: { view: true, edit: false },
+        rankings: { view: false, edit: false },
         schedules_hub: { view: true, edit: true },
         day_off_schedule: { view: true, edit: true },
         daily_schedule: { view: true, edit: false },
@@ -310,7 +318,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
         audits: { view: false, edit: false },
         third_party_audits: { view: false, edit: false },
         smart_pre: { view: false, edit: false },
-        rankings: { view: true, edit: false },
+        rankings: { view: false, edit: false },
         schedules_hub: { view: true, edit: false },
         day_off_schedule: { view: true, edit: false },
         daily_schedule: { view: true, edit: false },

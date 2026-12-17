@@ -10,6 +10,7 @@ import {
     Download, FileSpreadsheet, ChevronDown
 } from 'lucide-react';
 import { doc, deleteDoc, updateDoc } from 'firebase/firestore';
+import { refreshWeeklyShiftStats } from '../services/weeklyShiftStatsService';
 const collectionMap = {
     "feedbacks": "feedbacks",
     "metrics": "weekly_evaluations",
@@ -529,6 +530,7 @@ const DataManager = () => {
     const handleDelete = async () => {
         try {
             await deleteDoc(doc(db, collectionMap[activeTab], deletingItem.id));
+            if (collectionMap[activeTab] === 'weekly_evaluations') void refreshWeeklyShiftStats();
             showToast("Registro apagado com sucesso!", "success");
             setDeletingItem(null);
         } catch (error) {
@@ -540,6 +542,7 @@ const DataManager = () => {
         try {
             const docRef = doc(db, collectionMap[activeTab], editingItem.id);
             await updateDoc(docRef, updatedData);
+            if (collectionMap[activeTab] === 'weekly_evaluations') void refreshWeeklyShiftStats();
             showToast("Registro atualizado com sucesso!", "success");
             setEditingItem(null);
         } catch (error) {

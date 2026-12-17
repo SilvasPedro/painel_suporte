@@ -6,8 +6,31 @@ import { useNavigate } from 'react-router-dom';
 import { CURRENT_VERSION } from '../data/changelogData';
 
 export default function AccountInactive() {
-  const { currentUser } = useAuth();
+  const { currentUser, accessIssue } = useAuth();
   const navigate = useNavigate();
+
+  // Textos por motivo do bloqueio: desativado, conta sem cadastro de colaborador ou falha ao verificar o cadastro
+  const COPY = {
+    inactive: {
+      badge: 'Acesso Suspenso',
+      title: 'Usuário Desativado',
+      message: 'Este usuário foi desativado no sistema. O acesso às funcionalidades e painéis da plataforma foi bloqueado.',
+      help: 'para verificar o status do seu cadastro e solicitar a reativação.'
+    },
+    unregistered: {
+      badge: 'Sem Cadastro',
+      title: 'Conta sem cadastro',
+      message: 'Esta conta não está cadastrada como colaborador no HubDesk, por isso o acesso aos painéis está bloqueado.',
+      help: 'para solicitar o seu cadastro na equipe.'
+    },
+    error: {
+      badge: 'Não Verificado',
+      title: 'Não foi possível verificar seu cadastro',
+      message: 'Houve uma falha ao consultar o seu cadastro. Verifique a conexão e tente novamente.',
+      help: 'se o problema continuar.'
+    }
+  };
+  const copy = COPY[accessIssue] || COPY.inactive;
 
   const handleLogout = async () => {
     try {
@@ -36,17 +59,17 @@ export default function AccountInactive() {
         {/* Badge de Status */}
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold uppercase tracking-wider mb-4">
           <ShieldAlert className="w-3.5 h-3.5" />
-          <span>Acesso Suspenso</span>
+          <span>{copy.badge}</span>
         </div>
 
         {/* Título Principal */}
         <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-3">
-          Usuário Desativado
+          {copy.title}
         </h1>
 
         {/* Mensagem Principal */}
         <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-md mb-6">
-          Este usuário foi desativado no sistema. O acesso às funcionalidades e painéis da plataforma foi bloqueado.
+          {copy.message}
         </p>
 
         {/* Caixa de Orientação e Contato */}
@@ -58,7 +81,7 @@ export default function AccountInactive() {
                 Como proceder?
               </h2>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                Por favor, entre em contato diretamente com o <strong className="text-zinc-200">administrador da plataforma</strong> ou com a sua liderança para verificar o status do seu cadastro e solicitar a reativação.
+                Por favor, entre em contato diretamente com o <strong className="text-zinc-200">administrador da plataforma</strong> ou com a sua liderança {copy.help}
               </p>
             </div>
           </div>
@@ -73,6 +96,16 @@ export default function AccountInactive() {
             </div>
           )}
         </div>
+
+        {accessIssue === 'error' && (
+          <button
+            id="btn-inactive-retry"
+            onClick={() => window.location.reload()}
+            className="w-full sm:w-auto mb-3 text-zinc-200 text-sm font-semibold underline underline-offset-4 cursor-pointer"
+          >
+            Tentar novamente
+          </button>
+        )}
 
         {/* Botão de Ação para Sair da Conta */}
         <button

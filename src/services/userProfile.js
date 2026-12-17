@@ -75,7 +75,7 @@ export const saveUserProfileData = async (user, profileData) => {
             await setDoc(colabRef, {
                 uid: firestoreId,
                 email: user.email || currentAuthUser?.email || '',
-                role: user.role || 'Gestor',
+                role: user.role || 'Operacional',
                 shift: normalizeShift(user.shift),
                 status: 'Ativo',
                 badges: Array.isArray(profileData.badges) ? profileData.badges : [],
@@ -474,7 +474,10 @@ export const evaluateCollaboratorBadges = ({
     weeklyEvaluations = [],
     qaAudits = [],
     thirdPartyAudits = [],
-    manualBadges = []
+    manualBadges = [],
+    // Totais por turno (system_settings/weekly_shift_stats). Quem não pode ler as avaliações dos colegas
+    // passa só as próprias em weeklyEvaluations e a média do turno vem daqui.
+    shiftStats = null
 }) => {
     const colabIds = [
         collaborator?.id,
@@ -528,7 +531,11 @@ export const evaluateCollaboratorBadges = ({
     let shiftTotalPoints = 0;
     let shiftEvalsCount = 0;
 
-    (weeklyEvaluations || []).forEach(ev => {
+    if (shiftStats) {
+        const bucket = shiftStats.byShift?.[colabShift];
+        shiftTotalPoints = bucket?.sum || 0;
+        shiftEvalsCount = bucket?.count || 0;
+    } else (weeklyEvaluations || []).forEach(ev => {
         if (!ev) return;
         let evShift = ev.shift ? normalizeShiftName(ev.shift) : null;
         if (!evShift) {

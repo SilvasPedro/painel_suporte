@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { collection, query, where, getDocs, getDoc, doc, onSnapshot } from 'firebase/firestore';
+import { getDoc, doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import { resolveAccessLevel } from '../services/rbac';
 
@@ -23,38 +23,14 @@ export const AuthProvider = ({ children }) => {
 
             if (user) {
                 try {
-                    // Busca o colaborador no banco pelo email que logou (tentando exato e minúsculo)
-                    let colabDoc = null;
-                    let colabData = null;
-
-                    const q = query(collection(db, "collaborators"), where("email", "==", user.email));
-                    let querySnapshot = await getDocs(q);
-
-                    if (querySnapshot.empty && user.email) {
-                        const qLower = query(collection(db, "collaborators"), where("email", "==", user.email.toLowerCase()));
-                        querySnapshot = await getDocs(qLower);
-                    }
-
-                    colabDoc = querySnapshot.empty ? null : querySnapshot.docs[0];
-
-                    // Conta master fora da tabela de equipe: os contatos obrigatórios gravam collaborators/{uid}
-                    // sem e-mail, então a busca por e-mail não o acha. Procura também pelo uid, senão a tela de
-                    // contatos reaparece a cada novo login.
-                    let foundByUidOnly = false;
-                    if (!colabDoc && user.uid) {
-                        const byUid = await getDoc(doc(db, "collaborators", user.uid));
-                        if (byUid.exists()) {
-                            colabDoc = byUid;
-                            foundByUidOnly = true;
-                        }
-                    }
+                    // O cadastro fica em collaborators/{uid} (registerCollaborator grava assim) e é por esse
+                    // documento que as regras do Firestore reconhecem um membro. Quem não tem cadastro só pode
+                    // ler o próprio documento, então a busca é sempre pelo uid.
+                    const byUid = await getDoc(doc(db, "collaborators", user.uid));
+                    const colabDoc = byUid.exists() ? byUid : null;
 
                     if (colabDoc) {
-                        colabData = colabDoc.data();
-                        
-                        const applyColabData = (rawData, docId) => {
-                            // Documento achado só pelo uid e sem cargo = a conta master (mesmo padrão do fallback abaixo)
-                            const data = foundByUidOnly && !rawData.role ? { ...rawData, role: 'Gestor' } : rawData;
+                        const applyColabData = (data, docId) => {
                             // Nível de acesso (accessLevel; sem ele, derivado do cargo). Qualquer nível diferente de Operacional é equipe.
                             const hasAdminAccess = resolveAccessLevel(data) !== 'colaborador';
                             
@@ -69,11 +45,12 @@ export const AuthProvider = ({ children }) => {
                                 ...data,
                                 active: data.active !== false && String(data.status || '').toLowerCase() !== 'inativo',
                                 isInactive,
+                                accessIssue: isInactive ? 'inactive' : null,
                                 role: data.role || (hasAdminAccess ? 'Gestor' : 'Operacional') 
                             });
                         };
 
-                        applyColabData(colabData, colabDoc.id);
+                        applyColabData(colabDoc.data(), colabDoc.id);
 
                         // Escuta alterações em tempo real no documento do colaborador (ex: se o admin desativar o usuário enquanto ele estiver logado)
                         unsubscribeDoc = onSnapshot(doc(db, "collaborators", colabDoc.id), (snap) => {
@@ -82,20 +59,31 @@ export const AuthProvider = ({ children }) => {
                             }
                         });
                     } else {
-                        // Se for uma conta master que criou o firebase mas não tá na tabela de equipe
-                        setUserRole('admin');
+                        // Conta que existe no Firebase Auth mas não tem cadastro de colaborador:
+                        // não recebe nível nenhum (antes caía como Gestor) e fica bloqueada na tela de aviso.
+                        setUserRole('colab');
                         setCurrentUser({ 
                             ...user, 
                             firestoreId: user.uid, 
-                            role: 'Gestor', 
-                            active: true, 
-                            isInactive: false 
+                            role: 'Sem cadastro', 
+                            accessLevel: 'colaborador',
+                            active: false, 
+                            isInactive: true,
+                            accessIssue: 'unregistered'
                         });
                     }
                 } catch (error) {
                     console.error("Erro ao buscar perfil:", error);
-                    setUserRole('colab'); // Por segurança, se der erro ele vai pra visão restrita
-                    setCurrentUser({ ...user, active: true, isInactive: false });
+                    // Sem confirmar o cadastro não libera o painel: mostra a tela de aviso com opção de tentar de novo
+                    setUserRole('colab');
+                    setCurrentUser({
+                        ...user,
+                        role: 'Sem cadastro',
+                        accessLevel: 'colaborador',
+                        active: false,
+                        isInactive: true,
+                        accessIssue: 'error'
+                    });
                 }
             } else {
                 // Ninguém logado
@@ -112,9 +100,11 @@ export const AuthProvider = ({ children }) => {
     }, []);
 
     const isInactive = Boolean(currentUser?.isInactive);
+    // Motivo do bloqueio: 'inactive' (desativado), 'unregistered' (sem cadastro) ou 'error' (falha ao verificar)
+    const accessIssue = currentUser?.accessIssue || (isInactive ? 'inactive' : null);
 
     return (
-        <AuthContext.Provider value={{ currentUser, userRole, isInactive, loading }}>
+        <AuthContext.Provider value={{ currentUser, userRole, isInactive, accessIssue, loading }}>
             {children}
         </AuthContext.Provider>
     );

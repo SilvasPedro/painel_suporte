@@ -23,6 +23,8 @@ import { SCHEDULE_5X2_COLLECTION } from '../utils/schedule5x2';
 import { DAILY_SCHEDULE_COLLECTION, DAILY_FIXED_DOC, DAILY_SCHEDULED_DOC, resolveDailySchedule, dayKeyOfIso, findRoleOfPerson, ROLE_LABELS } from '../utils/dailyScheduleProgram';
 import { upcomingWorkSundays } from '../utils/sundayPlantao';
 import { isShift } from '../utils/shifts';
+import { usePermissions } from '../context/PermissionsContext';
+import { WEEKLY_SHIFT_STATS_COLLECTION, WEEKLY_SHIFT_STATS_DOC, latestWeekAverageFromStats } from '../utils/weeklyShiftStats';
 import {
     SCHEDULE_5X2_CYCLE_DOC, CYCLE_START, isCycleActive, findCycleAssignment, upcomingRestDays, isoToBr, rotationWeekOf, ROTATION_WEEKS
 } from '../utils/schedule5x2Cycle';
@@ -262,6 +264,29 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
     const [myAudits, setMyAudits] = useState([]);
     const [myVacationEntries, setMyVacationEntries] = useState([]);
     const [myAgendaEvents, setMyAgendaEvents] = useState([]);
+    const [shiftStats, setShiftStats] = useState(null);
+
+    // Avaliações semanais são privadas (firestore.rules): só a gestão (Supervisor/Líder) e a Qualidade leem as
+    // de todos. Os demais baixam só as próprias, e a média do turno vem dos totais agregados (weekly_shift_stats).
+    const { isMasterAdmin, normalizedRole } = usePermissions();
+    const canReadTeamMetrics = isMasterAdmin || ['gestor', 'supervisor', 'qualidade'].includes(normalizedRole);
+
+    useEffect(() => {
+        if (!currentUserId) return;
+        const unsubEvals = subscribeSharedCollection("weekly_evaluations", (items) => {
+            const evals = [...items]; 
+            evals.sort((a, b) => (a.createdAt?.toMillis ? a.createdAt.toMillis() : new Date(a.createdAt || 0).getTime()) - (b.createdAt?.toMillis ? b.createdAt.toMillis() : new Date(b.createdAt || 0).getTime()));
+            setAllEvals(evals); 
+            setLoading(false);
+        }, canReadTeamMetrics ? {} : { where: [['colabId', '==', currentUserId]] }, () => setLoading(false));
+        const unsubStats = canReadTeamMetrics
+            ? () => {}
+            : subscribeSharedDocument(WEEKLY_SHIFT_STATS_COLLECTION, WEEKLY_SHIFT_STATS_DOC, (docData) => setShiftStats(docData || null));
+        return () => {
+            unsubEvals();
+            unsubStats();
+        };
+    }, [currentUserId, canReadTeamMetrics]);
 
     useEffect(() => {
         if (!currentUserId) {
@@ -362,13 +387,6 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             setColabsFull(map);
         });
 
-        const unsubEvals = subscribeSharedCollection("weekly_evaluations", (items) => {
-            const evals = [...items]; 
-            evals.sort((a, b) => (a.createdAt?.toMillis ? a.createdAt.toMillis() : new Date(a.createdAt || 0).getTime()) - (b.createdAt?.toMillis ? b.createdAt.toMillis() : new Date(b.createdAt || 0).getTime()));
-            setAllEvals(evals); 
-            setLoading(false);
-        });
-
         const unsubReports = subscribeSharedCollection("critical_reports", (items) => {
             let pending = 0; 
             let inProgress = 0; 
@@ -409,7 +427,6 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             unsubVacation();
             unsubAgenda();
             unsubKpi();
-            unsubEvals(); 
             unsubGoals(); 
             unsubColabs(); 
             unsubReports(); 
@@ -571,7 +588,12 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
 
         let shiftSum = 0; 
         let shiftCount = 0;
-        currentWeekAll.forEach(e => {
+        if (!canReadTeamMetrics) {
+            // Sem acesso às avaliações dos colegas: média do turno pelos totais agregados
+            const avg = latestWeekAverageFromStats(shiftStats, isMyNight);
+            shiftSum = avg;
+            shiftCount = avg > 0 ? 1 : 0;
+        } else currentWeekAll.forEach(e => {
             const cId = e.colabId || e.collaboratorId;
             let cColab = colabsFull[cId];
             if (!cColab && e.colabName) cColab = colabsFull[e.colabName.trim().toLowerCase()];
@@ -609,7 +631,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
             chartData: formattedChartData,
             shiftAvgPts: shiftCount > 0 ? Math.round(shiftSum / shiftCount) : 0
         };
-    }, [allEvals, currentUserId, currentUser, colabsFull]);
+    }, [allEvals, currentUserId, currentUser, colabsFull, canReadTeamMetrics, shiftStats]);
 
     if (loading) {
         return (

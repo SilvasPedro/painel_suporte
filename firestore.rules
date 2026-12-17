@@ -53,33 +53,57 @@ service cloud.firestore {
         : roleFallback();
     }
 
+    // Cadastro de colaborador válido: existe collaborators/{uid} e não está inativo
+    // (inativo = active false ou status "Inativo", mesma regra do AuthContext)
+    function isActiveColab() {
+      return hasColab() &&
+        colabData().get('active', true) != false &&
+        !(colabData().get('status', '') is string && colabData().get('status', '').trim().lower() == 'inativo');
+    }
+
+    function isMasterAccount() {
+      return isSignedIn() && request.auth.token.email == "pedrosouzactt@gmail.com";
+    }
+
+    function isAdminDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Membro da plataforma: conta master, admin do console ou colaborador ativo cadastrado.
+    // Uma conta que só existe no Firebase Auth (sem cadastro) NÃO é membro e não lê nada.
+    function isMember() {
+      return isMasterAccount() || isActiveColab() || isAdminDoc();
+    }
+
     // Qualidade: visualiza tudo e nunca escreve
     function isQualidade() {
-      return hasColab() && accessLevel() == 'qualidade';
+      return isActiveColab() && accessLevel() == 'qualidade';
     }
 
     // Verifica se o usuário tem privilégio administrativo ou supervisão (Supervisor e Líder)
     function isStaffAdmin() {
-      return isSignedIn() && (
-        request.auth.token.email == "pedrosouzactt@gmail.com" ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (hasColab() && accessLevel() in ['gestor', 'supervisor'])
-      );
+      return isMasterAccount() ||
+        (isActiveColab() && accessLevel() in ['gestor', 'supervisor']) ||
+        isAdminDoc();
     }
 
     // Gestão (somente Supervisor/Admin/Diretor): usado onde o Líder NÃO escreve
     // (ex.: escala de férias, níveis de acesso, cadastro/inativação, Configurações)
     function isManager() {
-      return isSignedIn() && (
-        request.auth.token.email == "pedrosouzactt@gmail.com" ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (hasColab() && accessLevel() == 'gestor')
-      );
+      return isMasterAccount() ||
+        (isActiveColab() && accessLevel() == 'gestor') ||
+        isAdminDoc();
     }
 
     // Equipe do Smart Pre: gestão/supervisão (isStaffAdmin) + Apoio
     function isSmartPreTeam() {
-      return isStaffAdmin() || (hasColab() && accessLevel() == 'apoio');
+      return isStaffAdmin() || (isActiveColab() && accessLevel() == 'apoio');
+    }
+
+    // Registro pessoal (1:1, auditoria, avaliação semanal): pertence a quem está em colabId ou collaboratorId
+    function isOwnRecord() {
+      return resource.data.colabId == request.auth.uid ||
+        resource.data.collaboratorId == request.auth.uid;
     }
 
     function isOwner(userId) {
@@ -96,7 +120,7 @@ service cloud.firestore {
     // ==========================================
     match /critical_reports/{reportId} {
       // Gestores/Supervisores/NOC lêem todos; colaboradores lêem chamados públicos ou seus próprios
-      allow read: if isSignedIn() && (
+      allow read: if isMember() && (
         isStaffAdmin() ||
         resource.data.creatorId == request.auth.uid ||
         resource.data.assigneeId == request.auth.uid ||
@@ -109,14 +133,14 @@ service cloud.firestore {
       );
 
       // Criação de novos chamados com integridade de autoria
-      allow create: if isSignedIn() && !isQualidade() && (
+      allow create: if isMember() && !isQualidade() && (
         incoming().creatorId == request.auth.uid ||
         isStaffAdmin()
       ) && incoming().title is string
         && incoming().title.size() <= 200;
 
       // Atualização: operadores só alteram status e comentários; admins alteram tudo
-      allow update: if isSignedIn() && !isQualidade() && (
+      allow update: if isMember() && !isQualidade() && (
         isStaffAdmin() ||
         (
           resource.data.creatorId == request.auth.uid &&
@@ -137,7 +161,8 @@ service cloud.firestore {
     // COLEÇÃO: COLABORADORES (collaborators)
     // ==========================================
     match /collaborators/{colabId} {
-      allow read: if isSignedIn();
+      // Membros leem a equipe; quem não é membro (inativo) só lê o próprio cadastro, para a tela de aviso
+      allow read: if isMember() || isOwner(colabId);
       // Só o Supervisor cadastra e exclui colaboradores
       allow create, delete: if isManager();
       // Supervisor: altera tudo, menos o próprio nível (accessLevel).
@@ -154,7 +179,7 @@ service cloud.firestore {
         ) ||
         (
           request.auth.uid == colabId &&
-          !incoming().diff(existing()).affectedKeys().hasAny(['role', 'accessLevel', 'isInactive', 'permissions', 'discordUserId'])
+          !incoming().diff(existing()).affectedKeys().hasAny(['role', 'accessLevel', 'active', 'status', 'isInactive', 'permissions', 'discordUserId'])
         )
       );
     }
@@ -163,7 +188,9 @@ service cloud.firestore {
     // COLEÇÃO: AUDITORIAS QA (qa_audits)
     // ==========================================
     match /qa_audits/{auditId} {
-      allow read: if isSignedIn();
+      // Cada colaborador lê só as próprias auditorias; gestão (Supervisor/Líder) e Qualidade leem todas.
+      // Consultas de quem não é gestão precisam filtrar por colabId == uid, senão são negadas.
+      allow read: if isMember() && (isStaffAdmin() || isQualidade() || isOwnRecord());
       allow create, update, delete: if isStaffAdmin();
     }
 
@@ -172,7 +199,7 @@ service cloud.firestore {
     // ==========================================
     match /feedbacks/{feedbackId} {
       // Leitura permitida para o colaborador avaliado ou equipe de gestão
-      allow read: if isSignedIn() && (
+      allow read: if isMember() && (
         isStaffAdmin() ||
         isQualidade() ||
         resource.data.colabId == request.auth.uid ||
@@ -181,7 +208,7 @@ service cloud.firestore {
       // Criação e gestão exclusiva de liderança
       allow create, delete: if isStaffAdmin();
       // Colaborador pode apenas marcar como lido: o app grava também quem leu e quando (readBy*, updatedAt)
-      allow update: if isSignedIn() && (
+      allow update: if isMember() && (
         isStaffAdmin() ||
         (
           (resource.data.colabId == request.auth.uid || resource.data.collaboratorId == request.auth.uid) &&
@@ -197,27 +224,27 @@ service cloud.firestore {
     // COLEÇÕES OPERACIONAIS DE TELECOM & ESCALAS
     // ==========================================
     match /dailyDemand/{demandId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && !isQualidade();
+      allow read: if isMember();
+      allow write: if isMember() && !isQualidade();
     }
 
     match /sector_kpis/{kpiId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if isStaffAdmin();
     }
 
     match /qa_processes/{processId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if isManager();
     }
 
     match /feedback_tags/{tagId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if isManager();
     }
 
     match /third_party_audits/{auditId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if isStaffAdmin();
     }
 
@@ -238,20 +265,23 @@ service cloud.firestore {
     }
 
     match /third_party_operators/{opId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if isStaffAdmin();
     }
 
     match /weekly_evaluations/{evalId} {
-      allow read: if isSignedIn();
+      // Cada colaborador lê só as próprias avaliações; gestão (Supervisor/Líder) e Qualidade leem todas.
+      // As médias por turno para os demais ficam em system_settings/weekly_shift_stats (só totais).
+      allow read: if isMember() && (isStaffAdmin() || isQualidade() || isOwnRecord());
       allow write: if isStaffAdmin();
     }
 
     match /monthly_evaluations/{evalId} {
-      allow read: if isSignedIn();
+      // 1:1: só o próprio colaborador, a gestão (Supervisor/Líder) e a Qualidade leem
+      allow read: if isMember() && (isStaffAdmin() || isQualidade() || isOwnRecord());
       allow create, delete: if isStaffAdmin();
       // O colaborador avaliado confirma a ciência do 1:1 (mesmos campos de leitura dos feedbacks)
-      allow update: if isSignedIn() && (
+      allow update: if isMember() && (
         isStaffAdmin() ||
         (
           (resource.data.colabId == request.auth.uid || resource.data.collaboratorId == request.auth.uid) &&
@@ -264,49 +294,49 @@ service cloud.firestore {
     }
 
     match /sunday_schedules/{schedId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if isStaffAdmin();
     }
 
     // Escala 5x2 (vale a partir de 16/12/2026): dias de folga por colaborador
     match /schedule_5x2/{schedId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if isStaffAdmin();
     }
 
     // Chat de dúvidas da Escala 5x2: sala única; todos leem e escrevem (menos Qualidade, que só lê).
     // Cada pessoa só cria mensagem em seu nome e apaga a própria; a gestão modera.
     match /schedule_5x2_chat/{msgId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && !isQualidade()
+      allow read: if isMember();
+      allow create: if isMember() && !isQualidade()
         && incoming().authorId == request.auth.uid
         && incoming().content is string
         && incoming().content.size() <= 1500
         && incoming().get('attachments', []).size() <= 6;
-      allow delete: if isSignedIn() && (existing().authorId == request.auth.uid || isStaffAdmin());
+      allow delete: if isMember() && (existing().authorId == request.auth.uid || isStaffAdmin());
       allow update: if false;
     }
 
     match /daily_schedules/{schedId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if isStaffAdmin();
     }
 
     match /day_off_schedules/{schedId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if isStaffAdmin();
     }
 
     // Escala de férias (documento por ano, ex.: 2027): todos leem; só o Gestor edita
     match /vacation_schedules/{year} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if isManager();
     }
 
     // Agenda: um documento por evento. A Gestão cria, edita e apaga; cada convidado só altera a
     // PRÓPRIA resposta (confirmar/recusar). Leitura: gestão/supervisão, quem marcou e os convidados.
     match /agenda_events/{eventId} {
-      allow read: if isSignedIn() && (
+      allow read: if isMember() && (
         isStaffAdmin() ||
         isQualidade() ||
         resource.data.creatorId == request.auth.uid ||
@@ -314,7 +344,7 @@ service cloud.firestore {
       );
       allow create: if isManager() && incoming().creatorId == request.auth.uid;
       allow update: if isManager() || (
-        isSignedIn() &&
+        isMember() &&
         request.auth.uid in resource.data.participantIds &&
         incoming().diff(existing()).affectedKeys().hasOnly(['responses']) &&
         incoming().responses.diff(existing().responses).affectedKeys().hasOnly([request.auth.uid]) &&
@@ -325,13 +355,13 @@ service cloud.firestore {
     }
 
     match /system_settings/{settingId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       // A matriz de permissões (roles_permissions) e as metas do setor são do Supervisor;
       // o Líder grava os demais documentos (ex.: organograma)
       // A Central de Links (home_links) também é gravada pelo Apoio, que recebe acesso à tela de Configurações
       allow write: if isManager() ||
         (isStaffAdmin() && !(settingId in ['roles_permissions', 'sector_goals'])) ||
-        (settingId == 'home_links' && hasColab() && accessLevel() == 'apoio');
+        (settingId == 'home_links' && isActiveColab() && accessLevel() == 'apoio');
     }
 
     // ==========================================
@@ -339,14 +369,14 @@ service cloud.firestore {
     // Gravados por quem lança o item; lidos e marcados como lidos pelo destinatário.
     // ==========================================
     match /notifications/{notifId} {
-      allow read: if isSignedIn() && (
+      allow read: if isMember() && (
         isStaffAdmin() ||
         resource.data.toUserId == request.auth.uid
       );
       allow create: if isStaffAdmin()
         && incoming().toUserId is string
         && incoming().event is string;
-      allow update: if isSignedIn() && (
+      allow update: if isMember() && (
         isStaffAdmin() ||
         (
           resource.data.toUserId == request.auth.uid &&
@@ -365,7 +395,7 @@ service cloud.firestore {
     }
 
     match /admins/{adminId} {
-      allow read: if isSignedIn();
+      allow read: if isMember();
       allow write: if false; // Gerenciado apenas via console/backend seguro
     }
   }

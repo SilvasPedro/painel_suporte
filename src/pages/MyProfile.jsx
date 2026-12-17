@@ -6,12 +6,13 @@ import {
     Sparkles, Plus, Trash2, Loader2, Save,
     Headphones, Users, Search,
     ArrowLeft, Eye, ChevronRight, TrendingUp, Palette, Image as ImageIcon,
-    Bot, Ban
+    Bot, Ban, Lock
 } from 'lucide-react';
 import { ProfileThemeModal } from '../components/profile/ProfileThemeModal';
 import { ProfileThemeLayer } from '../components/profile/ProfileThemeLayer';
 import { sanitizeProfileTheme } from '../utils/profileTheme';
-import { subscribeSharedCollection } from '../services/dataCache';
+import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
+import { WEEKLY_SHIFT_STATS_COLLECTION, WEEKLY_SHIFT_STATS_DOC } from '../utils/weeklyShiftStats';
 import { useAuth } from '../context/AuthContext';
 import { usePermissions } from '../context/PermissionsContext';
 import { useNotification } from '../context/NotificationContext';
@@ -114,6 +115,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
     // Coleções necessárias para cálculo automático dos 6 emblemas oficiais
     const [weeklyEvals, setWeeklyEvals] = useState([]);
     const [qaAuditsList, setQaAuditsList] = useState([]);
+    const [shiftStats, setShiftStats] = useState(null);
 
     // Carrega a lista completa de colaboradores e métricas da operação
     useEffect(() => {
@@ -123,13 +125,8 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
             setCollaboratorsList(list);
         });
 
-        const unsubEvals = subscribeSharedCollection('weekly_evaluations', (items) => {
-            setWeeklyEvals(items || []);
-        });
-
         return () => {
             unsubColabs();
-            unsubEvals();
         };
     }, []);
 
@@ -156,12 +153,38 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
     // Auditorias QA apenas do colaborador exibido (o cálculo dos emblemas só usa as dele).
     // As auditorias terceirizadas não entram: não possuem colabId e nunca eram atribuídas a um colaborador.
     const badgeColabId = user?.id || user?.firestoreId || user?.uid;
+
+    // Avaliações semanais e auditorias são privadas (firestore.rules): só a gestão (Supervisor/Líder) e a
+    // Qualidade leem as de todos. Os demais leem só as próprias, e no perfil de um colega os emblemas ficam ocultos.
+    const canReadTeamMetrics = isMasterAdmin || ['gestor', 'supervisor', 'qualidade'].includes(normalizedRole);
+    const badgesHidden = isViewingOther && !canReadTeamMetrics;
+
     useEffect(() => {
-        if (!badgeColabId) return;
+        if (canReadTeamMetrics) {
+            return subscribeSharedCollection('weekly_evaluations', (items) => {
+                setWeeklyEvals(items || []);
+            });
+        }
+        if (!badgeColabId || badgesHidden) return;
+        return subscribeSharedCollection('weekly_evaluations', (items) => {
+            setWeeklyEvals(items || []);
+        }, { where: [['colabId', '==', badgeColabId]] });
+    }, [canReadTeamMetrics, badgeColabId, badgesHidden]);
+
+    // Sem acesso às avaliações da equipe, a média do turno (emblema de Desempenho) vem dos totais agregados
+    useEffect(() => {
+        if (canReadTeamMetrics) return;
+        return subscribeSharedDocument(WEEKLY_SHIFT_STATS_COLLECTION, WEEKLY_SHIFT_STATS_DOC, (docData) => {
+            setShiftStats(docData || { byShift: {} });
+        });
+    }, [canReadTeamMetrics]);
+
+    useEffect(() => {
+        if (!badgeColabId || badgesHidden) return;
         return subscribeSharedCollection('qa_audits', (items) => {
             setQaAuditsList(items || []);
         }, { where: [['colabId', '==', badgeColabId]] });
-    }, [badgeColabId]);
+    }, [badgeColabId, badgesHidden]);
 
     const isGestor = isMasterAdmin || normalizedRole === 'gestor';
 
@@ -257,17 +280,20 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                 shift: formData.shift || user?.shift
             },
             allCollaborators: collaboratorsList,
-            weeklyEvaluations: weeklyEvals,
-            qaAudits: qaAuditsList,
+            // Perfil de colega sem permissão: nada é consultado (listas antigas da tela são descartadas)
+            weeklyEvaluations: badgesHidden ? [] : weeklyEvals,
+            qaAudits: badgesHidden ? [] : qaAuditsList,
             thirdPartyAudits: [],
-            manualBadges: []
+            manualBadges: [],
+            shiftStats: canReadTeamMetrics ? null : (shiftStats || { byShift: {} })
         });
-    }, [user, formData.shift, collaboratorsList, weeklyEvals, qaAuditsList]);
+    }, [user, formData.shift, collaboratorsList, weeklyEvals, qaAuditsList, canReadTeamMetrics, shiftStats, badgesHidden]);
 
     // Insígnias ativas no momento (100% automatizadas pelas avaliações e auditorias)
     const activeBadgeList = useMemo(() => {
+        if (badgesHidden) return [];
         return badgeEvaluation.activeBadges || [];
-    }, [badgeEvaluation.activeBadges]);
+    }, [badgeEvaluation.activeBadges, badgesHidden]);
 
     // Nível calculado com base nos emblemas ativos reais (de 1 a 6)
     const userLevel = useMemo(() => {
@@ -687,7 +713,8 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                                     <span>Status: {userOperationalStatus}</span>
                                 </div>
 
-                                {/* Badge de Nível (1 a 6) */}
+                                {/* Badge de Nível (1 a 6): oculto no perfil de um colega para quem não é gestão */}
+                                {!badgesHidden && (
                                 <div 
                                     className="px-3.5 py-1.5 rounded-xl border font-bold flex items-center gap-1.5 bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400 shadow-2xs"
                                     title={`Nível do Colaborador: ${userLevel} de 6 (${activeBadgeList.length} de 6 emblemas conquistados)`}
@@ -698,6 +725,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                                         {activeBadgeList.length}/6
                                     </span>
                                 </div>
+                                )}
 
                                 {/* Role RBAC */}
                                 <div className={`px-3 py-1.5 rounded-xl border font-bold flex items-center gap-1.5 shadow-2xs ${roleInfo.badgeColor}`}>
@@ -771,14 +799,22 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                                     </p>
                                 </div>
 
+                                {!badgesHidden && (
                                 <div className="flex items-center gap-2">
                                     <span className="text-xs font-mono font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-2.5 py-1 rounded-full flex items-center gap-1 shadow-2xs">
                                         <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                                         {activeBadgeList.length} de {BADGES_CATALOG.length} Conquistados
                                     </span>
                                 </div>
+                                )}
                             </div>
 
+                            {badgesHidden ? (
+                                <div className="p-4 rounded-2xl bg-subtle border border-subtle text-xs text-muted-hub flex items-start gap-2">
+                                    <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+                                    <span>Os emblemas são calculados a partir das avaliações e auditorias, que são privadas. Só o próprio colaborador e a gestão podem vê-los.</span>
+                                </div>
+                            ) : (<>
                             {/* Barra de Progresso de Nível de Conquistas */}
                             <div className="p-4 rounded-2xl bg-subtle border border-subtle space-y-2">
                                 <div className="flex items-center justify-between text-xs font-bold">
@@ -891,6 +927,7 @@ const MyProfile = ({ currentUserId, currentUser: propUser }) => {
                                     );
                                 })}
                             </div>
+                            </>)}
                         </div>
                     </div>
 

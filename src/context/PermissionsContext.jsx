@@ -6,6 +6,8 @@ import {
     SYSTEM_MODULES,
     DEFAULT_ROLE_PERMISSIONS,
     MANAGER_LEVEL,
+    TEAM_METRICS_LEVELS,
+    TEAM_METRICS_MODULES,
     resolveAccessLevel,
     subscribeRolesPermissions,
     saveRolesPermissions
@@ -95,6 +97,8 @@ export const PermissionsProvider = ({ children }) => {
     const canView = useCallback((moduleId) => {
         if (!moduleId) return false;
         if (isMasterAdmin) return true;
+        // Rankings, Hub, Visão Geral, Auditorias, 1:1 e Gestão de Dados mostram dados de toda a equipe: só gestão e Qualidade
+        if (TEAM_METRICS_MODULES.includes(moduleId) && !TEAM_METRICS_LEVELS.includes(normalizedRole)) return false;
         const rolePerms = permissionsMatrix[normalizedRole];
         if (!rolePerms || !rolePerms[moduleId]) {
             return DEFAULT_ROLE_PERMISSIONS[normalizedRole]?.[moduleId]?.view ?? false;

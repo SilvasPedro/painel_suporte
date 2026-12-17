@@ -15,6 +15,7 @@ import { BorderBeam } from '../components/magicui/BorderBeam';
 import { calculatePerformanceScore, getHuggyStats } from '../utils/scoringCalculations';
 import { buildNotification, addNotificationToBatch, dispatchTeamWebhook } from '../services/notificationEvents';
 import { sendDiscordDms } from '../services/discordDm';
+import { refreshWeeklyShiftStats } from '../services/weeklyShiftStatsService';
 import { SHIFTS_MAP, OPERATIONAL_SHIFT_IDS, normalizeShift, isShift } from '../utils/shifts';
 
 const SHIFT_BADGES = {
@@ -382,6 +383,9 @@ const WeeklyMetrics = () => {
                 });
                 await batch.commit();
             }
+
+            // Médias por turno para Meu Desempenho e emblemas (o Operacional não lê as avaliações dos colegas)
+            void refreshWeeklyShiftStats();
 
             // Aviso genérico ao canal da equipe (sem nomes ou notas); falhas não atrapalham o salvamento
             void dispatchTeamWebhook({ event: 'weekly_evaluation' });
