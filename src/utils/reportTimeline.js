@@ -147,6 +147,21 @@ export const parseComment = (comment) => {
     return { ...comment, isOpinion: false, text: content };
 };
 
+const LEGACY_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?/;
+
+/**
+ * Instante do comentário em ms. O formato atual guarda `createdAt` (ISO). Comentários antigos (gravados pelo painel
+ * lateral) só têm `date`, um texto "dd/mm/aaaa, hh:mm:ss" de pt-BR; os dois formatos são aceitos. null se não houver data.
+ */
+export const commentMillis = (comment) => {
+    const fromCreated = toMillis(comment?.createdAt);
+    if (fromCreated !== null) return fromCreated;
+    const m = LEGACY_DATE.exec(String(comment?.date || '').trim());
+    if (!m) return null;
+    const ms = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6] || 0)).getTime();
+    return Number.isNaN(ms) ? null : ms;
+};
+
 /**
  * Linha do tempo única, do mais antigo ao mais recente.
  * Itens: { key, kind: 'created'|'event'|'comment', at (ms|null), ... }
@@ -163,7 +178,7 @@ export const buildActivityFeed = (report) => {
         items.push({ ...e, key: e.id || `evt_${i}`, kind: 'event', at: toMillis(e.createdAt) });
     });
     (Array.isArray(report.comments) ? report.comments : []).forEach((c, i) => {
-        items.push({ ...parseComment(c), key: c.id || `cmt_${i}`, kind: 'comment', at: toMillis(c.createdAt) });
+        items.push({ ...parseComment(c), key: c.id || `cmt_${i}`, kind: 'comment', at: commentMillis(c) });
     });
     // estável: itens sem data ficam na ordem original, depois dos datados do mesmo instante
     return items
@@ -206,7 +221,7 @@ export const getLastActivityMillis = (report) => {
     const candidates = [
         toMillis(report?.lastActivityAt), toMillis(report?.updatedAt),
         ...(Array.isArray(report?.events) ? report.events.map(e => toMillis(e.createdAt)) : []),
-        ...(Array.isArray(report?.comments) ? report.comments.map(c => toMillis(c.createdAt)) : [])
+        ...(Array.isArray(report?.comments) ? report.comments.map(c => commentMillis(c)) : [])
     ].filter(v => v !== null);
     return candidates.length ? Math.max(...candidates) : toMillis(report?.createdAt);
 };

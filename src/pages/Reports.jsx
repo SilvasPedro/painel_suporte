@@ -8,7 +8,7 @@ import {
     User, ShieldCheck, Check, Sparkles, AlertOctagon, RotateCcw, Hourglass, Lock,
     CornerDownRight, MessageCircle, ChevronUp, ChevronDown, UserCheck, CheckSquare, ArrowUpDown
 } from 'lucide-react';
-import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, addDoc, updateDoc, deleteDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { subscribeSharedCollection } from '../services/dataCache';
 import { useNotification } from '../context/NotificationContext';
@@ -38,7 +38,7 @@ import {
     isUserTaskCreator
 } from '../types/request.types';
 import { sendReportDm } from '../services/discordDm';
-import { formatDateTime } from '../utils/reportTimeline';
+import { formatDateTime, createComment, parseComment } from '../utils/reportTimeline';
 import {
     SORT_OPTIONS, UNASSIGNED_FILTER, MINE_FILTER, getDefaultSortDir, getAssigneeName, getLastChange,
     formatRelativeTime, isStale, matchesAssigneeFilter, listAssignees, sortReports
@@ -875,15 +875,20 @@ const Reports = () => {
         }
         try {
             const reportRef = doc(db, "critical_reports", reportId);
-            const currentComments = Array.isArray(target?.comments) ? target.comments : [];
-            const newComment = {
-                authorId: currentUser?.uid || 'user',
-                authorName: currentUser?.name || currentUser?.email?.split('@')[0] || 'Técnico',
-                content: content.trim(),
-                date: new Date().toLocaleString('pt-BR')
-            };
+            // Mesmo formato do modal de detalhes (createComment) e gravação com arrayUnion: dois comentários
+            // simultâneos não se sobrescrevem
+            const newComment = createComment({
+                text: content,
+                actor: {
+                    id: currentUser?.firestoreId || currentUser?.uid || 'user',
+                    name: currentUser?.name || currentUser?.displayName || resolveUserName(currentUser?.email) || 'Técnico',
+                    role: currentUser?.role || normalizedRole || ''
+                },
+                isStaff: Boolean(canManageTickets)
+            });
             await updateDoc(reportRef, {
-                comments: [...currentComments, newComment],
+                comments: arrayUnion(newComment),
+                lastActivityAt: new Date(),
                 updatedAt: new Date()
             });
             void sendReportDm({ report: target, kind: 'comment' });
@@ -952,21 +957,17 @@ const Reports = () => {
             const userName = currentUser?.name || currentUser?.displayName || resolveUserName(currentUser?.email) || 'Usuário';
             const userRole = currentUser?.role || normalizedRole || 'Colaborador';
 
-            const newComment = {
-                id: 'cmt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8),
-                authorId: userUid,
-                authorName: userName,
-                authorRole: userRole,
-                isStaff: Boolean(canManageTickets),
-                content: newCommentText.trim(),
-                createdAt: new Date().toISOString()
-            };
+            const newComment = createComment({
+                text: newCommentText,
+                actor: { id: userUid, name: userName, role: userRole },
+                isStaff: Boolean(canManageTickets)
+            });
 
             const existingComments = Array.isArray(viewingReport.comments) ? viewingReport.comments : [];
-            const updatedComments = [...existingComments, newComment];
 
+            // arrayUnion: acrescenta sem reescrever a lista inteira (não perde comentário de quem escreveu ao mesmo tempo)
             const updateData = {
-                comments: updatedComments,
+                comments: arrayUnion(newComment),
                 lastActivityAt: new Date(),
                 lastUpdatedBy: userName,
                 updatedAt: new Date()
@@ -978,6 +979,8 @@ const Reports = () => {
             }
 
             await updateDoc(doc(db, "critical_reports", viewingReport.id), updateData);
+            // Na tela, o valor especial do arrayUnion vira a lista real
+            const localUpdate = { ...updateData, comments: [...existingComments, newComment] };
 
             // DM ao solicitante: mudança de status (com comentário junto) ou só o comentário
             const statusChanged = Boolean(updateData.status && updateData.status !== viewingReport.status);
@@ -985,7 +988,8 @@ const Reports = () => {
 
             setViewingReport(prev => ({
                 ...prev,
-                ...updateData
+                ...localUpdate,
+                comments: [...(Array.isArray(prev?.comments) ? prev.comments : existingComments).filter(c => c.id !== newComment.id), newComment]
             }));
 
             setNewCommentText('');
@@ -1018,20 +1022,22 @@ const Reports = () => {
             };
 
             // Se um comentário/parecer for preenchido, adiciona também na thread de comentários
+            let quickNewComment = null;
             if (quickComment && quickComment.trim()) {
                 const existingComments = Array.isArray(viewingReport.comments) ? viewingReport.comments : [];
                 const lastComment = existingComments[existingComments.length - 1];
-                if (!lastComment || lastComment.content !== quickComment.trim()) {
-                    const newComment = {
-                        id: 'cmt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8),
-                        authorId: userUid,
-                        authorName: userName,
-                        authorRole: userRole,
+                const lastText = parseComment(lastComment).text.trim();
+                if (!lastComment || lastText !== quickComment.trim()) {
+                    // Parecer no formato único (kind 'opinion' + status), gravado com arrayUnion
+                    quickNewComment = createComment({
+                        text: quickComment,
+                        actor: { id: userUid, name: userName, role: userRole },
                         isStaff: true,
-                        content: `[Parecer da Gestão • Status: ${quickStatus}]\n${quickComment.trim()}`,
-                        createdAt: new Date().toISOString()
-                    };
-                    updatePayload.comments = [...existingComments, newComment];
+                        kind: 'opinion',
+                        status: quickStatus
+                    });
+                    updatePayload.comments = arrayUnion(quickNewComment);
+                    updatePayload.lastActivityAt = new Date();
                 }
             }
 
@@ -1039,16 +1045,19 @@ const Reports = () => {
 
             // DM ao solicitante: status mudou (com parecer junto) ou só o parecer
             const quickStatusChanged = Boolean(updatePayload.status && updatePayload.status !== viewingReport.status);
-            const quickCommentAdded = Boolean(updatePayload.comments);
+            const quickCommentAdded = Boolean(quickNewComment);
             if (quickStatusChanged) {
                 void sendReportDm({ report: viewingReport, kind: 'status', withComment: quickCommentAdded });
             } else if (quickCommentAdded) {
                 void sendReportDm({ report: viewingReport, kind: 'comment' });
             }
             showToast("Andamento e parecer atualizados com sucesso!", "success");
-            setViewingReport(prev => ({ 
-                ...prev, 
-                ...updatePayload
+            setViewingReport(prev => ({
+                ...prev,
+                ...updatePayload,
+                comments: quickNewComment
+                    ? [...(Array.isArray(prev?.comments) ? prev.comments : []), quickNewComment]
+                    : prev?.comments
             }));
         } catch (err) {
             showToast("Erro ao atualizar ticket: " + err.message, "error");

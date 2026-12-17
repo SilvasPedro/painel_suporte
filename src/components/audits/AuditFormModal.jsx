@@ -6,7 +6,12 @@ import {
     CheckCheck, RotateCcw, MessageCircle, Sliders, Sparkles,
     CalendarCheck, ArrowDown
 } from 'lucide-react';
-import { findDuplicateAudit } from '../../utils/auditProtocol';
+import { findDuplicateAudit, normalizeProtocol } from '../../utils/auditProtocol';
+import { findRemoteDuplicateAudit } from '../../services/auditDuplicates';
+import { useAuth } from '../../context/AuthContext';
+import { useFormDraft } from '../../hooks/useFormDraft';
+import { DRAFT_FORMS } from '../../utils/draftStorage';
+import { DraftRestoreBanner, DraftCloseDialog } from '../common/DraftUi';
 
 const CHANNELS = [
     { id: 'Telefone', label: 'Ligação / Voz', icon: Phone },
@@ -44,22 +49,60 @@ function AuditFormModalContent({
     const [expandedNoteIndex, setExpandedNoteIndex] = useState(null);
     const [listFilter, setListFilter] = useState('all'); // 'all' | 'pending' | 'failed'
 
-    // Esc fecha o modal (exceto durante o salvamento)
-    useEffect(() => {
-        const onKey = (e) => { if (e.key === 'Escape' && !isSaving) onClose(); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose, isSaving]);
-
     // Controle de status e override manual
     const [manualStatusOverride, setManualStatusOverride] = useState(!!auditToEdit?.status);
     const [manualStatus, setManualStatus] = useState(auditToEdit?.status || 'Conforme');
 
+    // Rascunho automático da auditoria nova (a checklist longa não se perde se o modal fechar) e aviso ao sair.
+    // Edição de auditoria já salva não usa rascunho. O pai apaga o rascunho depois de gravar com sucesso.
+    const { currentUser } = useAuth();
+    const [baseline] = useState(() => ({
+        colabId: '', date: new Date().toISOString().split('T')[0], protocol: '', channel: 'Telefone', processId: '', notes: '',
+        checklistResults: {}, checklistNotes: {}, manualStatusOverride: false, manualStatus: 'Conforme'
+    }));
+    const draft = useFormDraft({
+        uid: currentUser?.uid,
+        formId: DRAFT_FORMS.auditNew.formId,
+        scope: DRAFT_FORMS.auditNew.scope,
+        enabled: !auditToEdit,
+        values: { colabId, date, protocol, channel, processId, notes, checklistResults, checklistNotes, manualStatusOverride, manualStatus },
+        baseline,
+        busy: isSaving,
+        onRestore: (v) => {
+            setColabId(v.colabId); setDate(v.date); setProtocol(v.protocol); setChannel(v.channel); setProcessId(v.processId);
+            setNotes(v.notes); setChecklistResults(v.checklistResults || {}); setChecklistNotes(v.checklistNotes || {});
+            setManualStatusOverride(Boolean(v.manualStatusOverride)); setManualStatus(v.manualStatus || 'Conforme');
+        }
+    });
+    const requestClose = draft.guardClose(onClose);
+
+    // Esc fecha o modal (exceto durante o salvamento; com texto digitado, pede confirmação)
+    useEffect(() => {
+        const onKey = (e) => { if (e.key === 'Escape' && !isSaving && !draft.dialogProps.open) requestClose(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
+
     // Protocolo já auditado? (evita analisar o mesmo atendimento duas vezes)
-    const duplicateAudit = useMemo(
+    // Duas fontes: a lista carregada na tela (resposta imediata) e uma consulta ao servidor pelo protocolo
+    // (cobre auditorias que a lista não trouxe). A consulta lê só os documentos que casam (0 ou 1 leitura).
+    const localDuplicate = useMemo(
         () => findDuplicateAudit(existingAudits, protocol, auditToEdit?.id || null),
         [existingAudits, protocol, auditToEdit]
     );
+    const [remoteDuplicate, setRemoteDuplicate] = useState({ key: '', audit: null });
+    const protocolKey = normalizeProtocol(protocol);
+    useEffect(() => {
+        if (localDuplicate || protocolKey.length < 3) return undefined;
+        let alive = true;
+        const timer = setTimeout(async () => {
+            const audit = await findRemoteDuplicateAudit(protocol, auditToEdit?.id || null);
+            if (alive) setRemoteDuplicate({ key: protocolKey, audit });
+        }, 600);
+        return () => { alive = false; clearTimeout(timer); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [protocolKey, localDuplicate, auditToEdit?.id]);
+    const duplicateAudit = localDuplicate || (remoteDuplicate.key === protocolKey ? remoteDuplicate.audit : null);
     const duplicateColabName = duplicateAudit
         ? (collaboratorsList.find(c => c.id === duplicateAudit.colabId)?.name || 'colaborador não identificado')
         : '';
@@ -171,9 +214,15 @@ function AuditFormModalContent({
     };
 
     // Submissão
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         if (duplicateAudit) return;
+        // Confirmação final no servidor, caso o protocolo tenha sido digitado e salvo antes da checagem terminar
+        const confirmed = await findRemoteDuplicateAudit(protocol, auditToEdit?.id || null);
+        if (confirmed) {
+            setRemoteDuplicate({ key: protocolKey, audit: confirmed });
+            return;
+        }
         if (pendingCount > 0 && !window.confirm(`Ainda há ${pendingCount} critério(s) sem resposta. Salvar mesmo assim?`)) return;
         onSave({
             colabId,
@@ -230,7 +279,7 @@ function AuditFormModalContent({
 
                     <button 
                         type="button" 
-                        onClick={onClose}
+                        onClick={requestClose}
                         className="p-2 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-full transition-colors cursor-pointer"
                     >
                         <X className="w-5 h-5" />
@@ -239,6 +288,11 @@ function AuditFormModalContent({
 
                 {/* Corpo do Formulário com Scroll */}
                 <div className="overflow-y-auto flex-1 p-4 sm:p-6 bg-subtle">
+                    {draft.pending && (
+                        <div className="mb-4">
+                            <DraftRestoreBanner pending={draft.pending} onRestore={draft.restore} onDismiss={draft.dismiss} />
+                        </div>
+                    )}
                     <form id="auditForm" onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                         
                         {/* COLUNA ESQUERDA (5 colunas no desktop): Dados Básicos e Resultado */}
@@ -752,7 +806,7 @@ if (listFilter === 'failed' && currentVal !== 'Falhou') return null;
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                         <button
                             type="button"
-                            onClick={onClose}
+                            onClick={requestClose}
                             disabled={isSaving}
                             className="flex-1 sm:flex-none px-5 py-2.5 border border-strong text-secondary-hub rounded-xl hover:bg-subtle font-bold text-xs transition-colors cursor-pointer"
                         >
@@ -780,6 +834,7 @@ title={duplicateAudit ? 'Este protocolo já foi auditado' : !colabId ? 'Selecion
                     </div>
                 </div>
             </div>
+            <DraftCloseDialog {...draft.dialogProps} />
         </div>
     );
 }

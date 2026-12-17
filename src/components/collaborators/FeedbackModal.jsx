@@ -11,6 +11,8 @@ import { subscribeFeedbackTags, DEFAULT_FEEDBACK_TAGS } from '../../services/fee
 import { deleteAttachment } from '../../services/attachments';
 import MarkdownEditor from '../reports/form/MarkdownEditor';
 import AttachmentField from '../reports/form/AttachmentField';
+import { useFormDraft } from '../../hooks/useFormDraft';
+import { DraftRestoreBanner, DraftCloseDialog } from '../common/DraftUi';
 
 const FEEDBACK_TYPES = [
     { 
@@ -43,6 +45,11 @@ const METHODS = [
     { id: 'Sistema (ERP)', label: 'Sistema (ERP)', icon: Monitor }
 ];
 
+const FEEDBACK_BASELINE = {
+    type: 'Elogio', method: 'Presencial', hasProtocol: null, protocol: '',
+    praiseReason: '', guidanceText: '', improvementError: '', improvementCorrect: '', improvementDeadline: '', selectedTags: []
+};
+
 export const FeedbackModal = ({ colab, onClose }) => {
     const { currentUser } = useAuth();
     const { showToast } = useNotification();
@@ -73,6 +80,28 @@ export const FeedbackModal = ({ colab, onClose }) => {
     const attachmentsRef = useRef([]);
     useEffect(() => { attachmentsRef.current = attachments; }, [attachments]);
     const uploader = { uid: currentUser?.uid, name: currentUser?.name };
+
+    // Rascunho automático (só textos e escolhas; anexos não entram) e aviso ao fechar com texto digitado
+    const draftValues = {
+        type, method, hasProtocol, protocol, praiseReason, guidanceText,
+        improvementError, improvementCorrect, improvementDeadline, selectedTags
+    };
+    const draft = useFormDraft({
+        uid: currentUser?.uid,
+        formId: 'feedback',
+        scope: colab?.id,
+        values: draftValues,
+        baseline: FEEDBACK_BASELINE,
+        extraDirty: attachments.length > 0,
+        busy: loading,
+        onRestore: (v) => {
+            setType(v.type); setMethod(v.method); setHasProtocol(v.hasProtocol); setProtocol(v.protocol);
+            setPraiseReason(v.praiseReason); setGuidanceText(v.guidanceText);
+            setImprovementError(v.improvementError); setImprovementCorrect(v.improvementCorrect);
+            setImprovementDeadline(v.improvementDeadline); setSelectedTags(Array.isArray(v.selectedTags) ? v.selectedTags : []);
+        }
+    });
+    const requestClose = draft.guardClose(onClose);
 
     // Fechar sem registrar apaga do Storage as fotos que ficaram soltas
     useEffect(() => () => {
@@ -186,6 +215,7 @@ export const FeedbackModal = ({ colab, onClose }) => {
 
             await registerFeedback(colab.id, feedbackPayload, currentUser);
             savedRef.current = true;
+            draft.clear();
             showToast("Feedback registrado com sucesso!", "success");
             onClose();
         } catch (error) {
@@ -214,7 +244,7 @@ export const FeedbackModal = ({ colab, onClose }) => {
                     </div>
                     <button 
                         type="button"
-                        onClick={onClose} 
+                        onClick={requestClose} 
                         className="text-red-200 hover:text-white p-1.5 rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
                         title="Fechar janela"
                     >
@@ -224,6 +254,7 @@ export const FeedbackModal = ({ colab, onClose }) => {
 
                 {/* Conteúdo com Scroll */}
                 <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 p-5 sm:p-6 space-y-5 bg-surface">
+                    <DraftRestoreBanner pending={draft.pending} onRestore={draft.restore} onDismiss={draft.dismiss} />
                     
                     {/* 1. TIPO DE FEEDBACK */}
                     <div>
@@ -508,7 +539,7 @@ export const FeedbackModal = ({ colab, onClose }) => {
                     <div className="pt-3 flex items-center justify-end gap-3 border-t border-subtle">
                         <button 
                             type="button" 
-                            onClick={onClose} 
+                            onClick={requestClose} 
                             disabled={loading}
                             className="px-5 py-2.5 border border-strong text-secondary-hub text-xs font-semibold rounded-xl hover:bg-subtle transition-colors cursor-pointer"
                         >
@@ -524,6 +555,7 @@ export const FeedbackModal = ({ colab, onClose }) => {
                     </div>
                 </form>
             </div>
+            <DraftCloseDialog {...draft.dialogProps} />
         </div>
     );
 };

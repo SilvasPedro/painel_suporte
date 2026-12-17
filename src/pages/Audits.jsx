@@ -16,6 +16,7 @@ import AuditFilters from '../components/audits/AuditFilters';
 import AuditRanking from '../components/audits/AuditRanking';
 import AuditTable from '../components/audits/AuditTable';
 import AuditFormModal from '../components/audits/AuditFormModal';
+import { clearDraft, draftKey, DRAFT_FORMS } from '../utils/draftStorage';
 import AuditDetailsModal from '../components/audits/AuditDetailsModal';
 
 export default function Audits() {
@@ -336,6 +337,7 @@ export default function Audits() {
                 dataToSave.createdAt = new Date();
                 
                 await addDoc(collection(db, "qa_audits"), dataToSave);
+                clearDraft(draftKey(currentUser?.uid, DRAFT_FORMS.auditNew.formId, DRAFT_FORMS.auditNew.scope));
                 showToast("Auditoria registrada com sucesso!", "success");
             }
             setIsFormModalOpen(false);

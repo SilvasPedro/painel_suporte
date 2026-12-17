@@ -5,7 +5,7 @@ import {
     ShieldAlert, Award, Hash, CheckCircle2, PhoneCall, PhoneOff,
     MessageSquare, CheckSquare, Zap, RefreshCw, BarChart3, AlertCircle, AlertTriangle, X
 } from 'lucide-react';
-import { collection, doc, writeBatch } from 'firebase/firestore';
+import { doc, writeBatch } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { subscribeSharedCollection } from '../services/dataCache';
 import { useNotification } from '../context/NotificationContext';
@@ -16,6 +16,11 @@ import { calculatePerformanceScore, getHuggyStats } from '../utils/scoringCalcul
 import { buildNotification, addNotificationToBatch, dispatchTeamWebhook } from '../services/notificationEvents';
 import { sendDiscordDms } from '../services/discordDm';
 import { refreshWeeklyShiftStats } from '../services/weeklyShiftStatsService';
+import { fetchWeekEvals } from '../services/weeklyEvaluations';
+import { dateVariants } from '../utils/weeklyPeriods';
+import { findConflicts, planWeeklyWrites } from '../utils/weeklyDuplicates';
+import { useFormDraft } from '../hooks/useFormDraft';
+import { DraftRestoreBanner } from '../components/common/DraftUi';
 import { SHIFTS_MAP, OPERATIONAL_SHIFT_IDS, normalizeShift, isShift } from '../utils/shifts';
 
 const SHIFT_BADGES = {
@@ -47,6 +52,17 @@ const isFilled = (v) => v !== null && v !== undefined && String(v).trim() !== ''
 
 const getShiftBadge = (shift) => SHIFT_BADGES[normalizeShift(shift, '')] || { icon: Sun, style: 'bg-subtle text-muted-hub border-subtle', dot: 'bg-zinc-400' };
 
+// Rascunho da grade: só os campos preenchidos (por colaborador) e a data de referência
+const compactMetrics = (metricsData) => {
+    const out = {};
+    Object.entries(metricsData || {}).forEach(([id, row]) => {
+        const filled = {};
+        Object.entries(row || {}).forEach(([k, v]) => { if (isFilled(v)) filled[k] = String(v); });
+        if (Object.keys(filled).length > 0) out[id] = filled;
+    });
+    return out;
+};
+
 const WeeklyMetrics = () => {
     const { showToast } = useNotification();
     const { currentUser } = useAuth();
@@ -56,6 +72,7 @@ const WeeklyMetrics = () => {
     const [saving, setSaving] = useState(false);
     const [hiddenNoShift, setHiddenNoShift] = useState([]); // ativos que não aparecem por falta de turno
     const [review, setReview] = useState(null); // resultado da validação aguardando confirmação
+    const [dupReview, setDupReview] = useState(null); // colaboradores que já têm avaliação na data (aguardando decisão)
     const [highlightIds, setHighlightIds] = useState(() => new Set()); // linhas vazias a revisar
 
     const fileInputRef = useRef(null);
@@ -66,6 +83,28 @@ const WeeklyMetrics = () => {
 
     // Estado para a data de referência (formato YYYY-MM-DD para o input)
     const [referenceDate, setReferenceDate] = useState(new Date().toISOString().split('T')[0]);
+
+    // Rascunho automático da grade (se a aba fechar no meio do lançamento, os números voltam). Só neste navegador.
+    const [baselineDraft] = useState(() => ({ referenceDate: new Date().toISOString().split('T')[0], metrics: {} }));
+    const metricsDraft = useFormDraft({
+        uid: currentUser?.uid,
+        formId: 'weekly-grid',
+        enabled: !loading,
+        values: { referenceDate, metrics: compactMetrics(metricsData) },
+        baseline: baselineDraft,
+        busy: saving,
+        onRestore: (v) => {
+            if (v.referenceDate) setReferenceDate(v.referenceDate);
+            // Só aplica a quem ainda está na lista; campos novos vazios continuam vazios
+            setMetricsData((prev) => {
+                const next = { ...prev };
+                Object.entries(v.metrics || {}).forEach(([id, row]) => {
+                    if (next[id]) next[id] = { ...next[id], ...row };
+                });
+                return next;
+            });
+        }
+    });
 
     useEffect(() => {
         const unsubscribe = subscribeSharedCollection("collaborators", (items) => {
@@ -315,20 +354,42 @@ const WeeklyMetrics = () => {
         setReview(null);
     };
 
-    // Grava tudo em um único lote: ou todos recebem a avaliação, ou nenhum (sem duplicar em nova tentativa)
-    const persistMetrics = async (readyColabs) => {
+    // Grava em lotes. Cada colaborador tem no máximo uma avaliação por data: antes de gravar, confere o que já existe
+    // (`mode`: 'skip' pula quem já tem; 'replace' corrige o registro existente) e novos documentos usam ID fixo.
+    const persistMetrics = async (readyColabs, mode = null) => {
         setSaving(true);
         try {
             const [year, month, day] = referenceDate.split('-');
             const dateString = `${day}/${month}/${year}`;
-            // Cada colaborador gera 2 documentos (avaliação + aviso): 200 colaboradores por lote
+
+            // Leitura sempre fresca do servidor (TTL 0): a conferência não pode usar cache de outra pessoa
+            const existing = await fetchWeekEvals({ dates: dateVariants(dateString) }, 0);
+            if (!mode) {
+                const conflicts = findConflicts(readyColabs, existing);
+                if (conflicts.length > 0) {
+                    setDupReview({ ready: readyColabs, conflicts, dateString });
+                    return;
+                }
+            }
+            const plan = planWeeklyWrites(readyColabs, existing, dateString, mode || 'skip');
+            const writes = [
+                ...plan.creates.map((w) => ({ ...w, isNew: true })),
+                ...plan.replaces.map((w) => ({ ...w, isNew: false }))
+            ];
+            if (writes.length === 0) {
+                showToast('Todos já tinham avaliação nesta data; nada foi gravado.', 'info');
+                setDupReview(null);
+                return;
+            }
+
+            // Cada colaborador novo gera 2 documentos (avaliação + aviso): 200 por lote
             const BATCH_SIZE = 200;
             const authorName = currentUser?.name || currentUser?.displayName || 'Liderança';
             const dmRecipients = []; // quem recebe DM no Discord (a função só envia a quem vinculou o ID)
 
-            for (let i = 0; i < readyColabs.length; i += BATCH_SIZE) {
+            for (let i = 0; i < writes.length; i += BATCH_SIZE) {
                 const batch = writeBatch(db);
-                readyColabs.slice(i, i + BATCH_SIZE).forEach((colab) => {
+                writes.slice(i, i + BATCH_SIZE).forEach(({ colab, id: evalId, isNew, existing: previous }) => {
                     const metrics = metricsData[colab.id] || {};
                     const finalizados = Number(metrics.Atendimentos_Finalizados) || 0;
                     const ligAtendidas = Number(metrics.Ligacoes_Atendidas) || 0;
@@ -347,7 +408,7 @@ const WeeklyMetrics = () => {
                         Ligacoes_Perdidas: ligPerdidas
                     });
 
-                    const evalRef = doc(collection(db, "weekly_evaluations"));
+                    const evalRef = doc(db, "weekly_evaluations", evalId);
                     batch.set(evalRef, {
                         colabId: colab.id,
                         colabName: colab.name || '',
@@ -364,8 +425,12 @@ const WeeklyMetrics = () => {
                         TMA_Huggy: String(metrics.TMA_Huggy || '').trim() || "00:00:00",
                         TME_Telefonia: String(metrics.TME_Telefonia || '').trim() || "00:00:00",
                         pontuacao: pontuacaoTotal,
-                        createdAt: new Date()
+                        createdAt: isNew ? new Date() : (previous?.createdAt || new Date()),
+                        ...(isNew ? {} : { updatedAt: new Date(), updatedBy: authorName })
                     });
+
+                    // Correção de uma semana já lançada: sem novo aviso nem DM (evita avisar duas vezes)
+                    if (!isNew) return;
 
                     dmRecipients.push({ id: colab.id, params: { pontuacao: pontuacaoTotal, date: dateString } });
 
@@ -385,17 +450,21 @@ const WeeklyMetrics = () => {
             }
 
             // Médias por turno para Meu Desempenho e emblemas (o Operacional não lê as avaliações dos colegas)
-            void refreshWeeklyShiftStats();
+            void refreshWeeklyShiftStats({ dates: [dateString] });
+            setDupReview(null);
 
             // Aviso genérico ao canal da equipe (sem nomes ou notas); falhas não atrapalham o salvamento
             void dispatchTeamWebhook({ event: 'weekly_evaluation' });
             void sendDiscordDms({ event: 'weekly_evaluation', recipients: dmRecipients });
 
             const skipped = collaborators.length - readyColabs.length;
+            const parts = [`${plan.creates.length} avaliações novas`];
+            if (plan.replaces.length > 0) parts.push(`${plan.replaces.length} corrigida(s)`);
+            if (plan.skipped.length > 0) parts.push(`${plan.skipped.length} já lançada(s) e mantida(s)`);
             showToast(
                 skipped > 0
-                    ? `${readyColabs.length} avaliações salvas. ${skipped} colaborador(es) ficaram sem avaliação nesta data.`
-                    : `${readyColabs.length} avaliações salvas com sucesso no banco de dados!`,
+                    ? `${parts.join(', ')}. ${skipped} colaborador(es) ficaram sem avaliação nesta data.`
+                    : `${parts.join(', ')} salvas com sucesso!`,
                 "success"
             );
 
@@ -410,10 +479,11 @@ const WeeklyMetrics = () => {
             setMetricsData(resetMetrics);
             setHighlightIds(new Set());
             setReview(null);
+            metricsDraft.clear();
 
         } catch (error) {
             console.error(error);
-            showToast("Erro ao salvar avaliações (nenhuma foi gravada, pode tentar novamente): " + error.message, "error");
+            showToast("Erro ao salvar avaliações (pode tentar novamente: quem já foi gravado não duplica): " + error.message, "error");
         } finally {
             setSaving(false);
         }
@@ -494,7 +564,14 @@ const WeeklyMetrics = () => {
 
     return (
         <div className="flex-1 p-4 sm:p-6 lg:p-8 h-full overflow-y-auto bg-canvas font-sans space-y-6">
-            
+
+            <DraftRestoreBanner
+                pending={metricsDraft.pending}
+                onRestore={metricsDraft.restore}
+                onDismiss={metricsDraft.dismiss}
+                note="Restaurar traz de volta a data e os números já digitados."
+            />
+
             {/* HERO HEADER EXECUTIVO COM DESIGN BENTO */}
             <div className="relative">
 
@@ -1071,6 +1148,65 @@ const WeeklyMetrics = () => {
                             >
                                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                                 <span>Confirmar e salvar {review.ready.length} avaliações</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* AVALIAÇÃO JÁ LANÇADA NA DATA: decidir entre pular e corrigir */}
+            {dupReview && (
+                <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-xs">
+                    <div className="bg-surface border border-subtle rounded-3xl shadow-2xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
+                        <div className="px-6 py-5 border-b border-subtle flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+                                <AlertTriangle className="w-5 h-5" />
+                            </div>
+                            <div>
+                                <h2 className="font-brand text-lg font-bold text-primary-hub">Semana já lançada</h2>
+                                <p className="text-xs text-secondary-hub mt-0.5">
+                                    {dupReview.conflicts.length} de {dupReview.ready.length} colaborador(es) já têm avaliação em <strong className="text-primary-hub">{dupReview.dateString}</strong>.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="px-6 py-4 overflow-y-auto space-y-3 text-xs">
+                            <div className="flex flex-wrap gap-1.5">
+                                {dupReview.conflicts.map(({ colab, existing }) => (
+                                    <span key={colab.id} className="px-2 py-1 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold">
+                                        {colab.name}{existing.length > 1 ? ` (${existing.length} registros)` : ''}
+                                    </span>
+                                ))}
+                            </div>
+                            <p className="text-secondary-hub leading-relaxed">
+                                <strong className="text-primary-hub">Manter o que já existe</strong> grava só quem ainda não tem avaliação nesta data.{' '}
+                                <strong className="text-primary-hub">Corrigir as existentes</strong> troca os números pelos desta tela (sem novo aviso ao colaborador).
+                            </p>
+                        </div>
+                        <div className="px-6 py-4 border-t border-subtle flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setDupReview(null)}
+                                disabled={saving}
+                                className="px-5 py-2.5 rounded-xl border border-strong text-secondary-hub hover:bg-subtle text-xs font-bold cursor-pointer disabled:opacity-50"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => persistMetrics(dupReview.ready, 'skip')}
+                                disabled={saving}
+                                className="px-5 py-2.5 rounded-xl border border-strong text-primary-hub hover:bg-subtle text-xs font-bold cursor-pointer disabled:opacity-50"
+                            >
+                                Manter o que já existe
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => persistMetrics(dupReview.ready, 'replace')}
+                                disabled={saving}
+                                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                            >
+                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                <span>Corrigir as existentes</span>
                             </button>
                         </div>
                     </div>

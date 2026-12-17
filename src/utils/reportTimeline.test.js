@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     normalizeStatus, isClosedStatus, toMillis, formatDateOnly, formatDateTime, createEvent, createComment,
-    resolveAuthorPhoto, parseComment, buildActivityFeed, getStageDates, getLastActivityMillis, getIdleLabel, describeEvent, validateComposer, sortFeed
+    resolveAuthorPhoto, parseComment, commentMillis, buildActivityFeed, getStageDates, getLastActivityMillis, getIdleLabel, describeEvent, validateComposer, sortFeed
 } from './reportTimeline';
 
 const at = (iso) => new Date(iso).getTime();
@@ -164,5 +164,29 @@ describe('validateComposer', () => {
         expect(validateComposer({ tab: 'opinion', text: '', status: 'Em Andamento', currentStatus: 'Pendente' })).toEqual([]);
         expect(validateComposer({ tab: 'opinion', text: '', status: 'Pendente', currentStatus: 'Pendente' })[0]).toMatch(/parecer/);
         expect(validateComposer({ tab: 'opinion', text: 'feito', status: 'Resolvido', currentStatus: 'Pendente' })).toEqual([]);
+    });
+});
+
+describe('commentMillis (formato único de data dos comentários)', () => {
+    it('usa createdAt (ISO) quando existe', () => {
+        expect(commentMillis({ createdAt: '2026-11-11T08:30:00.000Z' })).toBe(at('2026-11-11T08:30:00.000Z'));
+    });
+    it('lê a data em texto dos comentários antigos, com ou sem vírgula', () => {
+        const esperado = new Date(2026, 11, 17, 15, 30, 5).getTime();
+        expect(commentMillis({ date: '17/12/2026, 15:30:05' })).toBe(esperado);
+        expect(commentMillis({ date: '17/12/2026 15:30:05' })).toBe(esperado);
+        expect(commentMillis({ date: '7/1/2026 09:05' })).toBe(new Date(2026, 0, 7, 9, 5, 0).getTime());
+    });
+    it('devolve null sem data ou com texto inválido', () => {
+        expect(commentMillis({})).toBeNull();
+        expect(commentMillis(null)).toBeNull();
+        expect(commentMillis({ date: 'ontem' })).toBeNull();
+    });
+    it('o comentário antigo entra na linha do tempo e conta na última atividade', () => {
+        const report = { createdAt: '2026-12-01T10:00:00Z', comments: [{ id: 'a', content: 'velho', date: '17/12/2026, 15:30:05' }] };
+        const feed = buildActivityFeed(report);
+        expect(feed.map(i => i.key)).toEqual(['created', 'a']);
+        expect(feed[1].at).toBe(new Date(2026, 11, 17, 15, 30, 5).getTime());
+        expect(getLastActivityMillis(report)).toBe(new Date(2026, 11, 17, 15, 30, 5).getTime());
     });
 });

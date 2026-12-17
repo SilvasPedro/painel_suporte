@@ -4,6 +4,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { getDoc, doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import { resolveAccessLevel } from '../services/rbac';
+import { clearAllDrafts, pruneExpiredDrafts } from '../utils/draftStorage';
 
 const AuthContext = createContext();
 
@@ -22,6 +23,8 @@ export const AuthProvider = ({ children }) => {
             }
 
             if (user) {
+                // Rascunhos de formulário vencidos saem do navegador ao entrar
+                pruneExpiredDrafts();
                 try {
                     // O cadastro fica em collaborators/{uid} (registerCollaborator grava assim) e é por esse
                     // documento que as regras do Firestore reconhecem um membro. Quem não tem cadastro só pode
@@ -86,7 +89,8 @@ export const AuthProvider = ({ children }) => {
                     });
                 }
             } else {
-                // Ninguém logado
+                // Ninguém logado: rascunhos de formulário não ficam para a próxima pessoa que usar este navegador
+                clearAllDrafts();
                 setCurrentUser(null);
                 setUserRole(null);
             }

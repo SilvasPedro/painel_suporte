@@ -26,6 +26,27 @@ import MarkdownRenderer from '../components/common/MarkdownRenderer';
 import { BorderBeam } from '../components/magicui/BorderBeam';
 import { buildNotification, createNotification, dispatchTeamWebhook } from '../services/notificationEvents';
 import { sendDiscordDms } from '../services/discordDm';
+import { useFormDraft } from '../hooks/useFormDraft';
+import { DraftRestoreBanner, DraftCloseDialog } from '../components/common/DraftUi';
+
+// Formulário de 1:1 em branco (estado inicial e base de comparação do rascunho)
+const blankEvalForm = () => ({
+    colabId: '',
+    colabName: '',
+    referenceMonth: new Date().toISOString().slice(0, 7), // Formato YYYY-MM
+    classification: 'Positiva',
+    title: 'Alinhamento 1:1 Consolidado',
+    contentMarkdown: DEFAULT_1ON1_MARKDOWN_TEMPLATE,
+    performance: '',
+    performanceScore: '',
+    behavior: '',
+    behaviorScore: '',
+    punctuality: '',
+    punctualityScore: '',
+    quality: '',
+    qualityScore: '',
+    generalComments: ''
+});
 
 const MonthlyEvaluations = () => {
     const { showToast } = useNotification();
@@ -52,24 +73,21 @@ const MonthlyEvaluations = () => {
     const [isEditingLegacy, setIsEditingLegacy] = useState(false);
     const [activeTabForm, setActiveTabForm] = useState('write'); // 'write' | 'preview'
     
-    const [formData, setFormData] = useState({
-        colabId: '',
-        colabName: '',
-        referenceMonth: new Date().toISOString().slice(0, 7), // Formato YYYY-MM
-        classification: 'Positiva',
-        title: 'Alinhamento 1:1 Consolidado',
-        contentMarkdown: DEFAULT_1ON1_MARKDOWN_TEMPLATE,
-        performance: '',
-        performanceScore: '',
-        behavior: '',
-        behaviorScore: '',
-        punctuality: '',
-        punctualityScore: '',
-        quality: '',
-        qualityScore: '',
-        generalComments: ''
-    });
+    const [formData, setFormData] = useState(blankEvalForm);
     const [saving, setSaving] = useState(false);
+
+    // Rascunho automático do 1:1 novo (texto longo) e aviso ao fechar com conteúdo digitado.
+    // Edição de 1:1 já salvo não usa rascunho. O texto fica só neste navegador, por usuário, e some ao sair da conta.
+    const evalDraft = useFormDraft({
+        uid: currentUser?.uid,
+        formId: 'one-on-one',
+        enabled: isModalOpen && !editingId,
+        values: formData,
+        baseline: blankEvalForm(),
+        busy: saving,
+        onRestore: (v) => setFormData(v)
+    });
+    const closeEvalModal = evalDraft.guardClose(() => setIsModalOpen(false));
 
     useEffect(() => {
         // Busca Colaboradores Ativos
@@ -149,19 +167,7 @@ const MonthlyEvaluations = () => {
         setEditingId(null);
         setIsEditingLegacy(false);
         setActiveTabForm('write');
-        setFormData({
-            colabId: '', 
-            colabName: '', 
-            referenceMonth: new Date().toISOString().slice(0, 7),
-            classification: 'Positiva',
-            title: 'Alinhamento 1:1 Consolidado',
-            contentMarkdown: DEFAULT_1ON1_MARKDOWN_TEMPLATE,
-            performance: '', performanceScore: '', 
-            behavior: '', behaviorScore: '', 
-            punctuality: '', punctualityScore: '', 
-            quality: '', qualityScore: '', 
-            generalComments: ''
-        });
+        setFormData(blankEvalForm());
         setIsModalOpen(true);
     };
 
@@ -269,6 +275,7 @@ const MonthlyEvaluations = () => {
 
                 showToast("Novo Feedback 1:1 em Markdown registrado e notificação enviada ao colaborador!", "success");
             }
+            evalDraft.clear();
             setIsModalOpen(false);
         } catch (error) {
             showToast("Erro ao salvar: " + error.message, "error");
@@ -628,7 +635,7 @@ const MonthlyEvaluations = () => {
                                 </div>
                             </div>
                             <button 
-                                onClick={() => setIsModalOpen(false)} 
+                                onClick={closeEvalModal} 
                                 className="p-2 text-muted-hub hover:text-primary-hub hover:bg-subtle rounded-xl transition-colors cursor-pointer"
                             >
                                 <X className="w-5 h-5" />
@@ -637,6 +644,7 @@ const MonthlyEvaluations = () => {
                         
                         {/* CORPO DO FORMULÁRIO */}
                         <div className="p-5 sm:p-6 overflow-y-auto flex-1 bg-canvas space-y-5">
+                            <DraftRestoreBanner pending={evalDraft.pending} onRestore={evalDraft.restore} onDismiss={evalDraft.dismiss} />
                             {isEditingLegacy && (
                                 <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-xs text-amber-700 dark:text-amber-400 flex items-center gap-2">
                                     <Archive className="w-4 h-4 text-amber-500 shrink-0" />
@@ -781,7 +789,7 @@ const MonthlyEvaluations = () => {
                         <div className="p-4 bg-surface border-t border-subtle flex justify-end gap-3 shrink-0">
                             <button 
                                 type="button" 
-                                onClick={() => setIsModalOpen(false)} 
+                                onClick={closeEvalModal} 
                                 className="px-5 py-2.5 border border-subtle text-secondary-hub hover:text-primary-hub text-xs font-bold rounded-xl hover:bg-subtle transition-colors cursor-pointer"
                             >
                                 Cancelar
@@ -801,6 +809,8 @@ const MonthlyEvaluations = () => {
                     </div>
                 </div>
             )}
+
+            <DraftCloseDialog {...evalDraft.dialogProps} />
 
             {/* MODAL UNIFICADO DE VISUALIZAÇÃO (LEGADO & MARKDOWN) */}
             {viewingEval && (

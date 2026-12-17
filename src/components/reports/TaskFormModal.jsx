@@ -7,6 +7,8 @@ import { canUserAssignResponsible, canUserManageWatchers, getTaskAssignee } from
 import MarkdownEditor from './form/MarkdownEditor';
 import AttachmentField from './form/AttachmentField';
 import { deleteAttachment } from '../../services/attachments';
+import { useFormDraft } from '../../hooks/useFormDraft';
+import { DraftRestoreBanner } from '../common/DraftUi';
 import {
     CATEGORIES_CONFIG, TONE_CLASSES, PRIORITIES_CONFIG,
     buildInitialFormState, validateTaskForm, buildTaskPayload, isFormDirty,
@@ -96,6 +98,18 @@ function TaskFormBody({ onClose, onSave, editingReport = null, saving = false, u
     const canManageWatchers = canUserManageWatchers(editingReport, user);
     const initialAssignee = getTaskAssignee(editingReport);
     const busy = saving || submitting;
+
+    // Rascunho automático da solicitação nova (só textos e escolhas; anexos e visualizadores não entram)
+    const draftOf = (f) => { const { attachments, watchers, ...rest } = f; void attachments; void watchers; return rest; };
+    const draft = useFormDraft({
+        uid: user?.uid,
+        formId: 'task-new',
+        enabled: !editingReport,
+        values: draftOf(form),
+        baseline: draftOf(initial),
+        busy,
+        onRestore: (v) => setForm((prev) => ({ ...prev, ...v, attachments: prev.attachments, watchers: prev.watchers }))
+    });
     const category = CATEGORIES_CONFIG.find((c) => c.id === form.type) || CATEGORIES_CONFIG[0];
     const CategoryIcon = category.icon;
     const tone = TONE_CLASSES[category.tone];
@@ -121,10 +135,11 @@ function TaskFormBody({ onClose, onSave, editingReport = null, saving = false, u
     };
 
     // ---------- fechar ----------
-    const discardAndClose = () => {
+    const closeAndDeleteUploads = () => {
         form.attachments.filter((a) => newUploads.current.includes(a.path)).forEach((a) => { void deleteAttachment(a); });
         onClose();
     };
+    const discardAndClose = () => { draft.clear(); closeAndDeleteUploads(); };
     const requestClose = () => {
         if (busy) return;
         if (isFormDirty(form, initial)) setConfirmDiscard(true);
@@ -183,6 +198,7 @@ function TaskFormBody({ onClose, onSave, editingReport = null, saving = false, u
             if (result !== false) {
                 removedSaved.current.forEach((a) => { void deleteAttachment(a); });
                 newUploads.current = [];
+                draft.clear();
             }
         } finally {
             setSubmitting(false);
@@ -239,6 +255,11 @@ function TaskFormBody({ onClose, onSave, editingReport = null, saving = false, u
 
                 {/* CORPO */}
                 <div ref={bodyRef} className="flex-1 min-h-0 overflow-y-auto bg-canvas p-4 sm:p-5">
+                    {draft.pending && (
+                        <div className="mb-4">
+                            <DraftRestoreBanner pending={draft.pending} onRestore={draft.restore} onDismiss={draft.dismiss} note="Anexos e visualizadores não são guardados." />
+                        </div>
+                    )}
                     <form id="taskFormModalForm" onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate
                         className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
 
@@ -483,11 +504,18 @@ function TaskFormBody({ onClose, onSave, editingReport = null, saving = false, u
                             <div className="w-11 h-11 mx-auto rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600">
                                 <AlertTriangle className="w-5 h-5" aria-hidden="true" />
                             </div>
-                            <h4 id="discard-title" className="text-sm font-bold text-primary-hub">Descartar as alterações?</h4>
-                            <p className="text-xs text-secondary-hub">O que você escreveu e os anexos enviados nesta tela serão perdidos.</p>
-                            <div className="flex gap-2 pt-1">
-                                <button type="button" autoFocus onClick={() => setConfirmDiscard(false)} className="flex-1 py-2.5 border border-subtle hover:bg-subtle text-secondary-hub rounded-xl text-xs font-bold cursor-pointer">Continuar editando</button>
-                                <button type="button" onClick={discardAndClose} className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold cursor-pointer">Descartar</button>
+                            <h4 id="discard-title" className="text-sm font-bold text-primary-hub">Sair sem criar a solicitação?</h4>
+                            <p className="text-xs text-secondary-hub">
+                                {editingReport
+                                    ? 'As alterações e os anexos enviados nesta tela serão perdidos.'
+                                    : 'O que você escreveu fica guardado como rascunho neste navegador por 7 dias. Os anexos enviados nesta tela são descartados.'}
+                            </p>
+                            <div className="flex flex-col gap-2 pt-1">
+                                <button type="button" autoFocus onClick={() => setConfirmDiscard(false)} className="py-2.5 border border-subtle hover:bg-subtle text-secondary-hub rounded-xl text-xs font-bold cursor-pointer">Continuar editando</button>
+                                {!editingReport && (
+                                    <button type="button" onClick={closeAndDeleteUploads} className="py-2.5 border border-strong hover:bg-subtle text-primary-hub rounded-xl text-xs font-bold cursor-pointer">Sair e manter rascunho</button>
+                                )}
+                                <button type="button" onClick={discardAndClose} className="py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold cursor-pointer">Descartar tudo</button>
                             </div>
                         </div>
                     </div>

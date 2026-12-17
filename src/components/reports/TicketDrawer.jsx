@@ -16,6 +16,7 @@ import {
     isUserWatcherOnly
 } from '../../types/request.types';
 import SafeMarkdown from './SafeMarkdown';
+import { commentMillis, formatDateTime } from '../../utils/reportTimeline';
 import AttachmentGallery from './attachments/AttachmentGallery';
 
 export default function TicketDrawer({
@@ -513,7 +514,7 @@ export default function TicketDrawer({
                                         <div key={i} className="p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/50 space-y-1 text-xs">
                                             <div className="flex items-center justify-between text-[10px] text-slate-400">
                                                 <span className="font-semibold text-slate-300">{c.authorName || 'Técnico'}</span>
-                                                <span>{c.date || 'Recentemente'}</span>
+                                                <span>{formatDateTime(commentMillis(c)) || c.date || 'Recentemente'}</span>
                                             </div>
                                             {c.content ? <p className="text-slate-200 leading-relaxed">{c.content}</p> : null}
                                             {Array.isArray(c.attachments) && c.attachments.length > 0 && (
