@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { generateKeyPairSync } from 'node:crypto';
 import { getApps, deleteApp } from 'firebase-admin/app';
-import { getAiReaderDb, getAgendaDb } from './adminDb.js';
+import { getAiReaderDb, getAgendaDb, getSecretsDb } from './adminDb.js';
 
 // Chave RSA de verdade (gerada na hora): o SDK valida o formato da conta de serviço ao abrir a conexão.
 // Este teste usa o firebase-admin real (sem rede), justamente o que um banco falso não pega:
@@ -19,6 +19,7 @@ describe('adminDb', () => {
     it('sem conta de serviço devolve null (o chat segue sem banco)', () => {
         expect(getAiReaderDb({})).toBeNull();
         expect(getAgendaDb({})).toBeNull();
+        expect(getSecretsDb({})).toBeNull();
     });
 
     it('abre o Firestore com a conta de serviço de IA e reaproveita o app', () => {

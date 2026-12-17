@@ -32,6 +32,12 @@ export const getAiReaderDb = (env = process.env) => {
     return raw ? openDb('ai-reader', raw, env) : null;
 };
 
+/** Cofre da credencial do EasyAuth (/api/easyauth): lê e grava smart_pre_secrets e easyauth_log. */
+export const getSecretsDb = (env = process.env) => {
+    const raw = env.FIREBASE_SERVICE_ACCOUNT;
+    return raw ? openDb('easyauth-vault', raw, env) : null;
+};
+
 /** Banco usado pelo lembrete da Agenda (precisa de leitura e de gravação em remindersSent). */
 export const getAgendaDb = (env = process.env) => {
     const raw = env.FIREBASE_SERVICE_ACCOUNT;

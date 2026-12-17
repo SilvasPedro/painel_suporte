@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../../services/firebase', () => ({ db: {} }));
-vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn() }));
+vi.mock('../../services/easyAuthService', () => ({ getEasyAuthInfo: vi.fn(), revealEasyAuthPassword: vi.fn(), saveEasyAuthCredentials: vi.fn() }));
 vi.mock('../../context/NotificationContext', () => ({ useNotification: () => ({ showToast: vi.fn() }) }));
 import { renderToString } from 'react-dom/server';
 import SmartPreDashboard from './SmartPreDashboard';

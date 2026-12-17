@@ -1,13 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ExternalLink, KeyRound, Copy, Check, Loader2, ChevronDown, Settings2, Save } from 'lucide-react';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db } from '../../services/firebase';
+import { getEasyAuthInfo, revealEasyAuthPassword, saveEasyAuthCredentials } from '../../services/easyAuthService';
 import { useNotification } from '../../context/NotificationContext';
 import { cn } from '../../utils/cn';
 import easyAuthLogo from '../../assets/easyauth_logo.png';
 
 export const EASYAUTH_URL = 'https://app.easyauth.net/signin';
-const SETTINGS_DOC = ['smart_pre_settings', 'easyauth'];
 
 const fieldCls = 'w-full px-3 py-2 rounded-xl bg-surface border border-subtle text-sm text-primary-hub placeholder:text-muted-hub focus:outline-none focus:ring-2 focus:ring-rose-500/30';
 
@@ -44,14 +42,15 @@ const CopyButton = ({ label, onCopy }) => {
 
 /**
  * Atalho para o portal de autenticação dos clientes (EasyAuth) + credenciais compartilhadas da equipe.
- * As credenciais NÃO ficam no código (o pacote do site é público): ficam no Firestore (`smart_pre_settings/easyauth`),
- * legíveis só pela equipe do Smart Pre. A senha nunca é exibida na tela, apenas copiada.
+ * As credenciais NÃO ficam no código (o pacote do site é público) nem em texto puro no Firestore: a senha fica cifrada
+ * no servidor e só é entregue por /api/easyauth no momento de copiar (cada cópia fica registrada).
+ * O navegador só conhece o e-mail; a senha nunca é exibida na tela, apenas copiada.
  */
 export default function EasyAuthShortcut({ canConfigure }) {
     const { showToast } = useNotification();
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [creds, setCreds] = useState(null); // null = ainda não carregou; {} = não configurado
+    const [creds, setCreds] = useState(null); // null = ainda não carregou; { configured, email } depois
     const [editing, setEditing] = useState(false);
     const [form, setForm] = useState({ email: '', password: '' });
     const [saving, setSaving] = useState(false);
@@ -74,12 +73,11 @@ export default function EasyAuthShortcut({ canConfigure }) {
     const load = async () => {
         setLoading(true);
         try {
-            const snap = await getDoc(doc(db, ...SETTINGS_DOC));
-            setCreds(snap.exists() ? snap.data() : {});
+            setCreds(await getEasyAuthInfo());
         } catch (error) {
             console.error('Erro ao carregar credenciais do EasyAuth:', error);
-            showToast(error?.code === 'permission-denied' ? 'Sem permissão para ver as credenciais. Publique as regras do Firestore.' : 'Não foi possível carregar as credenciais.', 'error');
-            setCreds({});
+            showToast(error?.status === 403 ? 'Sem permissão para ver as credenciais.' : (error?.message || 'Não foi possível carregar as credenciais.'), 'error');
+            setCreds({ configured: false, email: '' });
         } finally {
             setLoading(false);
         }
@@ -91,7 +89,14 @@ export default function EasyAuthShortcut({ canConfigure }) {
         if (next && creds === null) load();
     };
 
-    const copy = async (value, what) => {
+    const copy = async (getValue, what) => {
+        let value;
+        try {
+            value = await getValue();
+        } catch (error) {
+            showToast(error?.message || 'Não foi possível obter a credencial.', 'error');
+            return false;
+        }
         const ok = await copyText(value);
         showToast(ok ? `${what} copiado.` : 'Não foi possível copiar. Copie manualmente.', ok ? 'success' : 'error');
         return ok;
@@ -106,20 +111,20 @@ export default function EasyAuthShortcut({ canConfigure }) {
         }
         setSaving(true);
         try {
-            await setDoc(doc(db, ...SETTINGS_DOC), { email, password: form.password, updatedAt: new Date() });
-            setCreds({ email, password: form.password });
+            await saveEasyAuthCredentials({ email, password: form.password });
+            setCreds({ configured: true, email });
             setForm({ email: '', password: '' });
             setEditing(false);
             showToast('Credenciais salvas.', 'success');
         } catch (error) {
             console.error('Erro ao salvar credenciais do EasyAuth:', error);
-            showToast('Não foi possível salvar. Apenas a gestão pode alterar as credenciais.', 'error');
+            showToast(error?.status === 403 ? 'Apenas a gestão pode alterar as credenciais.' : (error?.message || 'Não foi possível salvar.'), 'error');
         } finally {
             setSaving(false);
         }
     };
 
-    const configured = Boolean(creds?.email && creds?.password);
+    const configured = Boolean(creds?.configured && creds?.email);
 
     return (
         <div ref={rootRef} className="relative flex flex-col items-stretch sm:items-end gap-2">
@@ -169,16 +174,16 @@ export default function EasyAuthShortcut({ canConfigure }) {
                                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-hub mb-1">E-mail</p>
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-sm text-primary-hub truncate select-all">{creds.email}</span>
-                                    <CopyButton label="Copiar e-mail" onCopy={() => copy(creds.email, 'E-mail')} />
+                                    <CopyButton label="Copiar e-mail" onCopy={() => copy(async () => creds.email, 'E-mail')} />
                                 </div>
                             </div>
                             <div>
                                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-hub mb-1">Senha</p>
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-sm text-primary-hub tracking-widest select-none" aria-label="Senha oculta">••••••••••</span>
-                                    <CopyButton label="Copiar senha" onCopy={() => copy(creds.password, 'Senha')} />
+                                    <CopyButton label="Copiar senha" onCopy={() => copy(revealEasyAuthPassword, 'Senha')} />
                                 </div>
-                                <p className="text-[10px] text-muted-hub mt-1">A senha fica oculta; use o botão para copiar.</p>
+                                <p className="text-[10px] text-muted-hub mt-1">A senha fica oculta; use o botão para copiar. Cada cópia fica registrada.</p>
                             </div>
                         </>
                     ) : (
