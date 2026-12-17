@@ -1,12 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, X, ArrowUpRight, Compass, Loader2 } from 'lucide-react';
+import { Search, X, ArrowUpRight, Compass, Loader2, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePermissions } from '../context/PermissionsContext';
+import { resolveAccessLevel } from '../services/rbac';
 import { subscribeHomeLinks } from '../services/homeLinks';
 import { groupLinksByCategory, firstName, normalizeHomeLinks, UNCATEGORIZED_ID } from '../utils/homeLinks';
 import { MagicCard } from '../components/magicui';
 import { EmptyState } from '../components/ui';
 import LinkIcon from '../components/home/LinkIcon';
+import QuickAddLinkModal from '../components/home/QuickAddLinkModal';
+
+// Quem pode cadastrar links direto da Central (espelha as regras do Firestore: Supervisor, Líder e Apoio; Colaborador e Qualidade não gravam)
+const LINK_EDITOR_LEVELS = ['gestor', 'supervisor', 'apoio'];
 
 // Cor do ícone por posição da categoria (ícones de lista; imagens ficam em tile claro)
 const TILE_COLORS = [
@@ -61,6 +66,7 @@ const Home = ({ onNavigate }) => {
     const [loading, setLoading] = useState(true);
     const [query, setQuery] = useState('');
     const [activeCategory, setActiveCategory] = useState('all');
+    const [addOpen, setAddOpen] = useState(false);
 
     useEffect(() => {
         const unsubscribe = subscribeHomeLinks((fresh) => {
@@ -79,6 +85,7 @@ const Home = ({ onNavigate }) => {
     const totalLinks = data.links.length;
     const name = firstName(currentUser?.name || currentUser?.email?.split('@')[0]);
     const canManage = canView('settings');
+    const canAddLinks = LINK_EDITOR_LEVELS.includes(resolveAccessLevel(currentUser));
 
     return (
         <div className="flex-1 overflow-y-auto bg-canvas">
@@ -94,6 +101,16 @@ const Home = ({ onNavigate }) => {
                             Central de Links: acesso rápido aos sistemas e serviços do dia a dia do suporte.
                         </p>
                     </div>
+                    <div className="flex w-full sm:w-auto items-center gap-2">
+                    {canAddLinks && (
+                        <button
+                            type="button"
+                            onClick={() => setAddOpen(true)}
+                            className="btn-3d inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                        >
+                            <Plus className="w-4 h-4" aria-hidden="true" /> Novo link
+                        </button>
+                    )}
                     <div className="relative w-full sm:w-72">
                         <Search className="w-4 h-4 text-secondary-hub absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                         <input
@@ -114,6 +131,7 @@ const Home = ({ onNavigate }) => {
                                 <X className="w-4 h-4" />
                             </button>
                         )}
+                    </div>
                     </div>
                 </header>
 
@@ -183,6 +201,7 @@ const Home = ({ onNavigate }) => {
                     })
                 )}
             </div>
+            {canAddLinks && <QuickAddLinkModal isOpen={addOpen} onClose={() => setAddOpen(false)} data={data} />}
         </div>
     );
 };
