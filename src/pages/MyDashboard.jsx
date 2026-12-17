@@ -5,8 +5,9 @@ import {
     CheckCircle2, TrendingUp, TrendingDown, CalendarDays, Coffee, Calendar, 
     ChevronRight, LifeBuoy, Activity, Sparkles, Layers, Shield, FileText,
     Spline, LineChart as LineChartIcon, BarChart3, AreaChart as AreaChartIcon, Footprints,
-    Plane, CalendarCheck, BellRing, CalendarRange
+    Plane, CalendarCheck, BellRing, CalendarRange, CalendarClock
 } from 'lucide-react';
+import { formatDateBR, formatDateTimeBR, summarizeWeeklyReference } from '../utils/dataReference';
 import { subscribeSharedCollection, subscribeSharedDocument } from '../services/dataCache';
 import {
     AreaChart, Area, LineChart, Line, BarChart, Bar, Legend,
@@ -203,6 +204,20 @@ const EvolutionChart = ({ data, series, type = 'smooth', yFormatter, tooltipForm
         <ResponsiveContainer width="100%" height="100%">
             {chart}
         </ResponsiveContainer>
+    );
+};
+
+/** Faixa que informa a data dos números mostrados abaixo e quando foram lançados. */
+const ReferenceNote = ({ items }) => {
+    const visible = items.filter(i => i.value);
+    if (visible.length === 0) return null;
+    return (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-3 text-[11px] text-secondary-hub">
+            <CalendarClock className="w-3.5 h-3.5 text-muted-hub shrink-0" aria-hidden="true" />
+            {visible.map(i => (
+                <span key={i.label}>{i.label}: <strong className="text-primary-hub">{i.value}</strong></span>
+            ))}
+        </p>
     );
 };
 
@@ -591,6 +606,12 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
         };
     }, [allEvals, currentUserId, currentUser, colabsFull, shiftStats]);
 
+    const weeklyRef = useMemo(
+        () => summarizeWeeklyReference(allEvals.filter(e => e.colabId === currentUserId || e.collaboratorId === currentUserId)),
+        [allEvals, currentUserId]
+    );
+    const shiftWeekDate = shiftStats?.latestWeek?.date || '';
+
     if (loading) {
         return (
             <div className="flex-1 flex flex-col items-center justify-center p-12 bg-canvas h-full">
@@ -956,6 +977,11 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                         Minhas Médias & Indicadores Pessoais
                     </h2>
                 </div>
+                <ReferenceNote items={[
+                    { label: 'Última semana avaliada', value: weeklyRef.weekDate },
+                    { label: 'Lançada no sistema em', value: formatDateTimeBR(weeklyRef.launchedAt) },
+                    { label: 'Base de cálculo', value: weeklyRef.count > 0 ? `${weeklyRef.count} semana(s) lançada(s)` : '' }
+                ]} />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <DashboardCard 
                         title="Pontuação Total" 
@@ -966,7 +992,7 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                     <DashboardCard 
                         title="Média do Meu Turno" 
                         value={shiftAvgPts} 
-                        subtitle="Última semana (Equipe)" 
+                        subtitle={shiftWeekDate ? `Semana de ${shiftWeekDate} (Equipe)` : 'Última semana (Equipe)'} 
                         icon={<Users className="w-5 h-5 text-blue-500" />} 
                     />
                     <DashboardCard 
@@ -1021,6 +1047,11 @@ const MyDashboard = ({ currentUserId, currentUser }) => {
                         KPIs Globais de Referência do Setor
                     </h2>
                 </div>
+                <ReferenceNote items={[
+                    { label: 'Dados referentes a', value: formatDateBR(globalKpi.date) },
+                    { label: 'Lançados no sistema em', value: formatDateTimeBR(globalKpi.updatedAt || globalKpi.createdAt) },
+                    { label: 'Comparado com', value: prevGlobalKpi ? formatDateBR(prevGlobalKpi.date) : '' }
+                ]} />
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <DashboardCard 
                         title="TMR Global" 
