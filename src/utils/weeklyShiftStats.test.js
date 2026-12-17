@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeWeeklyShiftStats, shiftAverageFromStats, latestWeekAverageFromStats } from './weeklyShiftStats';
+import { computeWeeklyShiftStats, shiftAverageFromStats, latestWeekAverageFromStats, buildWeekBucket, combineWeekBuckets } from './weeklyShiftStats';
 import { evaluateCollaboratorBadges } from '../services/userProfile';
 
 const colabs = [
@@ -45,5 +45,33 @@ describe('weeklyShiftStats', () => {
             });
             expect(own.activeBadges.includes('emblema_desempenho')).toBe(full.activeBadges.includes('emblema_desempenho'));
         }
+    });
+
+    it('guarda o catálogo de semanas com totais por semana (sem dados individuais)', () => {
+        expect(Object.keys(stats.weeks).sort()).toEqual(['2026-12-01', '2026-12-08']);
+        expect(stats.weeks['2026-12-08'].n).toBe(4);
+        expect(stats.evalCount).toBe(7);
+        expect(JSON.stringify(stats.weeks)).not.toMatch(/colabId|Ana|Bia/);
+    });
+
+    it('recalcular só uma semana e juntar dá o mesmo resultado que recalcular tudo', () => {
+        const partial = { ...stats.weeks };
+        // a semana 08/12 foi editada: a Bia passou de 70 para 80
+        const edited = evals.map(e => (e.colabId === 'b' && e.date === '08/12/2026' ? { ...e, pontuacao: 80 } : e));
+        partial['2026-12-08'] = buildWeekBucket(edited.filter(e => e.date === '08/12/2026'), colabs);
+        const viaBuckets = { ...combineWeekBuckets(partial), weeks: partial };
+        const viaFull = computeWeeklyShiftStats(edited, colabs);
+        expect(viaBuckets).toEqual(viaFull);
+    });
+
+    it('semana apagada sai dos totais; datas AAAA-MM-DD entram na mesma semana', () => {
+        const mixed = computeWeeklyShiftStats([...evals, { colabId: 'a', date: '2026-12-08', pontuacao: 10, shift: 'Abertura' }], colabs);
+        expect(mixed.weeks['2026-12-08'].n).toBe(5);
+        const withoutLatest = { ...stats.weeks };
+        delete withoutLatest['2026-12-08'];
+        const combined = combineWeekBuckets(withoutLatest);
+        expect(combined.latestWeek.date).toBe('01/12/2026');
+        expect(combined.evalCount).toBe(3);
+        expect(combineWeekBuckets({}).latestWeek).toEqual({ date: '', day: { sum: 0, count: 0 }, night: { sum: 0, count: 0 } });
     });
 });
