@@ -3,12 +3,7 @@ import { useLocation } from 'react-router-dom';
 import {
     getChristmas,
     subscribeChristmas,
-    applyChristmas,
-    createPile,
-    addSnow,
-    smoothPile,
-    PILE_STEP,
-    PILE_MAX
+    applyChristmas
 } from '../../utils/christmasMode';
 import { startChristmasFrames } from '../../utils/christmasFrames';
 
@@ -49,7 +44,7 @@ function drawCrystal(ctx, x, y, size, rot) {
     ctx.restore();
 }
 
-// Camada fixa de neve: flocos caindo, monte de neve acumulando no rodapé e
+// Camada fixa de neve: flocos caindo (sem acumular no rodapé) e
 // flocos extras ao passar o mouse em botões e links. Um único canvas, sem dependências.
 export default function ChristmasTheme() {
     const enabled = useSyncExternalStore(subscribeChristmas, getChristmas, () => false);
@@ -90,7 +85,6 @@ export default function ChristmasTheme() {
         let width = 0;
         let height = 0;
         let flakes = [];
-        let pile = createPile(1);
         const bursts = [];
         let raf = 0;
         let last = 0;
@@ -102,7 +96,6 @@ export default function ChristmasTheme() {
             const w = window.innerWidth;
             const h = window.innerHeight;
             if (w === width && h === height) return;
-            const old = pile;
             width = w;
             height = h;
             canvas.width = Math.round(w * dpr);
@@ -110,58 +103,11 @@ export default function ChristmasTheme() {
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             const count = Math.round(Math.min(70, Math.max(28, (w * h) / 24000)) * (quality === 1 ? 0.4 : 1));
             flakes = Array.from({ length: count }, () => makeFlake(w, h, true));
-            pile = createPile(w);
-            // Preserva o acúmulo existente ao redimensionar.
-            for (let i = 0; i < pile.length; i++) {
-                pile[i] = old[Math.min(old.length - 1, Math.round((i / pile.length) * old.length))] || 0;
-            }
         };
         resize();
 
         const isDarkScene = () =>
             forceDarkRef.current || document.documentElement.getAttribute('data-theme') === 'dark';
-
-        // O monte de neve (com sombra suave) é desenhado num canvas pequeno e só refeito quando muda;
-        // a cada frame o canvas principal apenas copia essa faixa (shadowBlur por frame era o item mais caro).
-        const pileCanvas = document.createElement('canvas');
-        const pileCtx = pileCanvas.getContext('2d');
-        const PILE_H = PILE_MAX + 10;
-        let pileVisible = false;
-        let pileDark = null;
-
-        const renderPile = (dark) => {
-            let peak = 0;
-            for (let i = 0; i < pile.length; i++) if (pile[i] > peak) peak = pile[i];
-            pileVisible = peak >= 0.4;
-            if (!pileVisible) return;
-            if (pileCanvas.width !== Math.round(width * dpr) || pileCanvas.height !== Math.round(PILE_H * dpr)) {
-                pileCanvas.width = Math.round(width * dpr);
-                pileCanvas.height = Math.round(PILE_H * dpr);
-            }
-            pileCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            pileCtx.clearRect(0, 0, width, PILE_H);
-            pileCtx.beginPath();
-            pileCtx.moveTo(0, PILE_H);
-            for (let i = 0; i < pile.length; i++) pileCtx.lineTo(i * PILE_STEP, PILE_H - pile[i]);
-            pileCtx.lineTo(width, PILE_H);
-            pileCtx.closePath();
-            const grad = pileCtx.createLinearGradient(0, PILE_H - PILE_MAX, 0, PILE_H);
-            grad.addColorStop(0, dark ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.98)');
-            grad.addColorStop(1, dark ? 'rgba(214,228,246,0.9)' : 'rgba(221,234,250,0.95)');
-            pileCtx.fillStyle = grad;
-            pileCtx.shadowColor = dark ? 'rgba(186,214,255,0.35)' : 'rgba(96,140,200,0.35)';
-            pileCtx.shadowBlur = 6;
-            pileCtx.shadowOffsetY = -1;
-            pileCtx.fill();
-            pileCtx.shadowColor = 'transparent';
-            pileCtx.shadowBlur = 0;
-            pileCtx.shadowOffsetY = 0;
-        };
-
-        const drawPile = () => {
-            if (!pileVisible) return;
-            ctx.drawImage(pileCanvas, 0, 0, pileCanvas.width, pileCanvas.height, 0, height - PILE_H, width, PILE_H);
-        };
 
         const step = (now) => {
             raf = requestAnimationFrame(step);
@@ -216,11 +162,8 @@ export default function ChristmasTheme() {
                 if (f.x > width + 4) f.x = -4;
                 if (f.x < -4) f.x = width + 4;
 
-                const col = Math.min(pile.length - 1, Math.max(0, Math.round(f.x / PILE_STEP)));
-                if (f.y >= height - pile[col] - 1) {
-                    // Pousou: acumula um pouquinho (flocos maiores acumulam mais) e volta ao topo.
-                    // Telas largas têm mais colunas para cobrir: escala com a largura para o ritmo ser parecido.
-                    addSnow(pile, f.x, (0.45 + f.r * 0.3) * Math.min(3, Math.max(0.7, width / 800)));
+                if (f.y >= height + 2) {
+                    // Chegou ao rodapé: some e volta ao topo (a neve não acumula)
                     Object.assign(f, makeFlake(width, height, false));
                     continue;
                 }
@@ -237,16 +180,6 @@ export default function ChristmasTheme() {
                 }
                 ctx.fill();
             }
-            if (frame % 6 === 0) {
-                smoothPile(pile);
-                renderPile(dark);
-                pileDark = dark;
-            } else if (pileDark !== null && pileDark !== dark) {
-                renderPile(dark);
-                pileDark = dark;
-            }
-            drawPile();
-
             // Flocos de hover (cristais pequenos que descem e somem).
             if (bursts.length) {
                 ctx.lineWidth = 1;
