@@ -15,6 +15,7 @@ import {
 import { resolveUserName } from '../../utils/userResolvers';
 import { calculatePerformanceScore, getHuggyStats } from '../../utils/scoringCalculations';
 import { getRoleLabel } from '../../services/rbac';
+import { ModalFrame } from '../ui/Modal';
 
 // --- UTILITÁRIOS DE CONVERSÃO E FORMATAÇÃO ROBUSTOS ---
 const parseDateObj = (dateStr) => {
@@ -203,6 +204,10 @@ export const ReportDashboardModal = ({ colab, onClose }) => {
     useEffect(() => {
         if (!colab?.id) return;
 
+        // Todas as consultas são escopadas pela pessoa do relatório: baixam o histórico COMPLETO dela (sem o teto
+        // das 300/400 mais recentes da coleção) e só os documentos dela (algumas dezenas, e não a coleção inteira).
+        const scopeIds = [...new Set([colab.id, colab.firestoreId, colab.uid].filter(Boolean))];
+
         // 1. Avaliações Semanais via cache compartilhado
         const unsubWeekly = subscribeSharedCollection("weekly_evaluations", (items) => {
             const list = [];
@@ -242,7 +247,7 @@ export const ReportDashboardModal = ({ colab, onClose }) => {
 
             setWeeklyEvals(list);
             setLoading(false);
-        });
+        }, { where: [['colabId', 'in', scopeIds]] });
 
         // 2. Auditorias QA via cache compartilhado
         const unsubAudits = subscribeSharedCollection("qa_audits", (items) => {
@@ -255,44 +260,34 @@ export const ReportDashboardModal = ({ colab, onClose }) => {
                 }
             });
             setAudits(list);
-        }, { disableLimit: true }); // histórico completo, não só as 300 mais recentes
+        }, { where: [['colabId', 'in', scopeIds]] });
 
         // 3. Feedbacks via cache compartilhado
-        // Duas fontes mescladas por id: a coleção geral (limitada pelo FinOps, cobre registros legados
-        // que casam por e-mail/nome) e a consulta escopada por colabId (histórico completo, sem teto).
-        let generalItems = [];
-        let scopedItems = [];
-        const colabIdentifiers = [colab.id, colab.firestoreId, colab.uid].filter(Boolean);
-        const colabEmail = colab.email?.toLowerCase();
-        const colabName = colab.name?.toLowerCase();
+        // Dois escopos mesclados por id: registros novos gravam `colabId` e os legados só `collaboratorId`.
+        let byColabId = [];
+        let byCollaboratorId = [];
 
         const publishFeedbacks = () => {
             const byId = new Map();
-            generalItems.forEach((dt) => {
-                const targetId = dt.collaboratorId || dt.colabId;
-                const matchesId = targetId && colabIdentifiers.includes(targetId);
-                const matchesEmail = colabEmail && dt.collaboratorEmail?.toLowerCase() === colabEmail;
-                const matchesName = colabName && (dt.collaboratorName?.toLowerCase() === colabName || dt.colabName?.toLowerCase() === colabName);
-                if (matchesId || matchesEmail || matchesName) byId.set(dt.id, dt);
-            });
-            scopedItems.forEach((dt) => byId.set(dt.id, dt));
+            byColabId.forEach((dt) => byId.set(dt.id, dt));
+            byCollaboratorId.forEach((dt) => byId.set(dt.id, dt));
             setFeedbacks(Array.from(byId.values()));
         };
 
         const unsubFeedbacks = subscribeSharedCollection("feedbacks", (items) => {
-            generalItems = items;
+            byColabId = items;
             publishFeedbacks();
-        });
-        const unsubFeedbacksScoped = subscribeSharedCollection("feedbacks", (items) => {
-            scopedItems = items;
+        }, { where: [['colabId', 'in', scopeIds]] });
+        const unsubFeedbacksLegacy = subscribeSharedCollection("feedbacks", (items) => {
+            byCollaboratorId = items;
             publishFeedbacks();
-        }, { where: [['colabId', '==', colab.id]] });
+        }, { where: [['collaboratorId', 'in', scopeIds]] });
 
         return () => {
             unsubWeekly();
             unsubAudits();
             unsubFeedbacks();
-            unsubFeedbacksScoped();
+            unsubFeedbacksLegacy();
         };
     }, [colab?.id, colab?.firestoreId, colab?.uid, colab?.email, colab?.name]);
 
@@ -565,10 +560,7 @@ export const ReportDashboardModal = ({ colab, onClose }) => {
     }
 
     return (
-        <div 
-            id="collaborator-report-dashboard-backdrop"
-            className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center p-2 sm:p-4 z-[75] backdrop-blur-xs animate-in fade-in duration-150"
-        >
+        <ModalFrame id="collaborator-report-dashboard-backdrop" className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center p-2 sm:p-4 z-[75] backdrop-blur-xs animate-in fade-in duration-150" onClose={onClose} closeOnOverlay={false} label="Relatório do colaborador">
             <div 
                 id="collaborator-report-dashboard-modal"
                 className="bg-subtle rounded-2xl shadow-2xl w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden border border-subtle"
@@ -1602,11 +1594,7 @@ export const ReportDashboardModal = ({ colab, onClose }) => {
             {/* SUB-MODAL DE INSPEÇÃO DA SEMANA SELECIONADA */}
             {/* ======================================================== */}
             {selectedWeekModal && (
-                <div 
-                    id="selected-week-modal-backdrop"
-                    onClick={() => setSelectedWeekModal(null)}
-                    className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center p-4 z-[90] backdrop-blur-xs animate-in fade-in duration-150"
-                >
+                <ModalFrame id="selected-week-modal-backdrop" className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center p-4 z-[90] backdrop-blur-xs animate-in fade-in duration-150" onClose={() => setSelectedWeekModal(null)} label="Detalhe da semana">
                     <div 
                         id="selected-week-modal-content"
                         onClick={(e) => e.stopPropagation()}
@@ -1687,9 +1675,9 @@ export const ReportDashboardModal = ({ colab, onClose }) => {
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
-        </div>
+        </ModalFrame>
     );
 };
 

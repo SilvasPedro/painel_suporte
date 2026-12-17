@@ -28,6 +28,7 @@ import { buildNotification, createNotification, dispatchTeamWebhook } from '../s
 import { sendDiscordDms } from '../services/discordDm';
 import { useFormDraft } from '../hooks/useFormDraft';
 import { DraftRestoreBanner, DraftCloseDialog } from '../components/common/DraftUi';
+import { ModalFrame } from '../components/ui/Modal';
 
 // Formulário de 1:1 em branco (estado inicial e base de comparação do rascunho)
 const blankEvalForm = () => ({
@@ -612,7 +613,7 @@ const MonthlyEvaluations = () => {
 
             {/* MODAL DE CRIAÇÃO / EDIÇÃO DE FEEDBACK 1:1 EM MARKDOWN */}
             {isModalOpen && (
-                <div className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center p-3 sm:p-5 z-[80] backdrop-blur-xs overflow-y-auto">
+                <ModalFrame className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center p-3 sm:p-5 z-[80] backdrop-blur-xs overflow-y-auto" onClose={closeEvalModal} closeOnOverlay={false} label="Feedback 1:1">
                     <div className="relative bg-surface rounded-3xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[94vh] border border-subtle animate-in zoom-in-95 duration-150">
                         <BorderBeam size={200} duration={8} colorFrom="#f43f5e" colorTo="#e11d48" borderWidth={1.5} />
 
@@ -807,7 +808,7 @@ const MonthlyEvaluations = () => {
                             )}
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
             <DraftCloseDialog {...evalDraft.dialogProps} />
@@ -825,7 +826,7 @@ const MonthlyEvaluations = () => {
 
             {/* MODAL DE DELEÇÃO */}
             {deletingEval && (
-                <div className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[90] backdrop-blur-xs">
+                <ModalFrame className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-4 z-[90] backdrop-blur-xs" onClose={() => setDeletingEval(null)} label="Excluir feedback 1:1" role="alertdialog">
                     <div className="bg-surface rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden text-center p-6 animate-in zoom-in-95 border border-subtle">
                         <div className="w-14 h-14 bg-rose-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4 text-rose-500 border border-rose-500/20">
                             <AlertTriangle className="w-7 h-7" />
@@ -849,7 +850,7 @@ const MonthlyEvaluations = () => {
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
         </div>

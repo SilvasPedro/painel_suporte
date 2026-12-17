@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
     Hourglass,
     X, Clock, User, CheckCircle2, AlertTriangle, ShieldCheck, 
@@ -18,6 +18,7 @@ import {
 import SafeMarkdown from './SafeMarkdown';
 import { commentMillis, formatDateTime } from '../../utils/reportTimeline';
 import AttachmentGallery from './attachments/AttachmentGallery';
+import { ModalFrame } from '../ui/Modal';
 
 export default function TicketDrawer({
     report,
@@ -32,17 +33,6 @@ export default function TicketDrawer({
     const [copiedField, setCopiedField] = useState(null);
     const [submittingComment, setSubmittingComment] = useState(false);
     const [selectedScript, setSelectedScript] = useState(null);
-
-    // Fechar com tecla ESC
-    useEffect(() => {
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape' && isOpen) {
-                onClose();
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, onClose]);
 
     if (!isOpen || !report) return null;
 
@@ -76,7 +66,7 @@ export default function TicketDrawer({
     };
 
     return (
-        <div className="fixed inset-0 z-50 overflow-hidden">
+        <ModalFrame className="fixed inset-0 z-50 overflow-hidden" onClose={onClose} closeOnOverlay={false} label="Painel lateral do chamado">
             {/* Backdrop suave que mantém a lista visível ao fundo */}
             <div 
                 className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px] transition-opacity cursor-pointer"
@@ -565,6 +555,6 @@ export default function TicketDrawer({
 
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }

@@ -22,6 +22,7 @@ import { findConflicts, planWeeklyWrites } from '../utils/weeklyDuplicates';
 import { useFormDraft } from '../hooks/useFormDraft';
 import { DraftRestoreBanner } from '../components/common/DraftUi';
 import { SHIFTS_MAP, OPERATIONAL_SHIFT_IDS, normalizeShift, isShift } from '../utils/shifts';
+import { ModalFrame } from '../components/ui/Modal';
 
 const SHIFT_BADGES = {
     'Abertura': { icon: Sun, style: SHIFTS_MAP['Abertura'].chip, dot: SHIFTS_MAP['Abertura'].dot },
@@ -1040,7 +1041,7 @@ const WeeklyMetrics = () => {
 
             {/* VALIDAÇÃO ANTES DE SALVAR: quem não receberá avaliação */}
             {review && (
-                <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-xs">
+                <ModalFrame className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-xs" onClose={() => setReview(null)} closeOnOverlay={false} label="Validação antes de salvar">
                     <div className="bg-surface border border-subtle rounded-3xl shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
                         <div className="px-6 py-5 border-b border-subtle flex items-start justify-between gap-4">
                             <div className="flex items-start gap-3">
@@ -1151,12 +1152,12 @@ const WeeklyMetrics = () => {
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
 
             {/* AVALIAÇÃO JÁ LANÇADA NA DATA: decidir entre pular e corrigir */}
             {dupReview && (
-                <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-xs">
+                <ModalFrame className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-xs" onClose={() => setDupReview(null)} closeOnOverlay={false} label="Avaliação já lançada nesta data">
                     <div className="bg-surface border border-subtle rounded-3xl shadow-2xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
                         <div className="px-6 py-5 border-b border-subtle flex items-start gap-3">
                             <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
@@ -1210,7 +1211,7 @@ const WeeklyMetrics = () => {
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalFrame>
             )}
         </div>
     );

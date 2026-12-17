@@ -14,6 +14,7 @@ import {
     buildInitialFormState, validateTaskForm, buildTaskPayload, isFormDirty,
     ERROR_FIELD_ORDER, addDaysISO, taskFormKey
 } from './form/formConfig';
+import { ModalFrame } from '../ui/Modal';
 
 const FIELD_DOM_ID = {
     title: 'task-title', description: 'task-description', assignee: 'task-assignee', due_date: 'task-due-date',
@@ -205,11 +206,10 @@ function TaskFormBody({ onClose, onSave, editingReport = null, saving = false, u
         }
     };
 
-    // Esc fecha (com aviso se há alterações); Ctrl+Enter salva
+    // Ctrl+Enter salva (Esc fecha pela ModalFrame, com aviso se há alterações)
     useEffect(() => {
         const onKey = (e) => {
-            if (e.key === 'Escape') { if (confirmDiscard) setConfirmDiscard(false); else requestClose(); }
-            else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submit(); }
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submit(); }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -219,11 +219,8 @@ function TaskFormBody({ onClose, onSave, editingReport = null, saving = false, u
     const missing = Object.values(errors).filter(Boolean).length;
 
     return (
-        <div className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-2 sm:p-4 z-[90] backdrop-blur-md">
+        <ModalFrame className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-2 sm:p-4 z-[90] backdrop-blur-md" onClose={() => { if (confirmDiscard) setConfirmDiscard(false); else requestClose(); }} closeOnOverlay={false} labelledBy="task-form-modal-title">
             <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="task-form-modal-title"
                 className="relative bg-surface rounded-3xl shadow-2xl w-full max-w-6xl overflow-hidden flex flex-col max-h-[94vh] border border-subtle text-primary-hub animate-in fade-in zoom-in-95 duration-200"
             >
                 {/* CABEÇALHO */}
@@ -521,7 +518,7 @@ function TaskFormBody({ onClose, onSave, editingReport = null, saving = false, u
                     </div>
                 )}
             </div>
-        </div>
+        </ModalFrame>
     );
 }
 

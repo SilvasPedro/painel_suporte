@@ -9,6 +9,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { SHIFTS } from '../../utils/shifts';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../services/firebase';
+import { ModalFrame } from '../ui/Modal';
 
 // Níveis de acesso. O id é o valor salvo em collaborators.accessLevel (ids internos, ver services/rbac.js).
 // O cargo é um campo à parte, de texto livre.
@@ -135,7 +136,7 @@ export const CreateCollaboratorModal = ({ onClose, onSuccess }) => {
     };
 
     return (
-        <div className="fixed inset-0 bg-zinc-950/60 flex items-center justify-center p-4 z-[70] backdrop-blur-xs overflow-y-auto">
+        <ModalFrame className="fixed inset-0 bg-zinc-950/60 flex items-center justify-center p-4 z-[70] backdrop-blur-xs overflow-y-auto" onClose={onClose} closeOnOverlay={false} label="Novo colaborador">
             <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-8 border border-subtle animate-in fade-in zoom-in-95 duration-150">
                 {/* Header Moderno no tema do sistema */}
                 <div className="p-6 bg-zinc-950 flex justify-between items-start text-white border-b border-zinc-800">
@@ -401,7 +402,7 @@ export const CreateCollaboratorModal = ({ onClose, onSuccess }) => {
                     </div>
                 </form>
             </div>
-        </div>
+        </ModalFrame>
     );
 };
 export default CreateCollaboratorModal;

@@ -13,6 +13,7 @@ import MarkdownEditor from '../reports/form/MarkdownEditor';
 import AttachmentField from '../reports/form/AttachmentField';
 import { useFormDraft } from '../../hooks/useFormDraft';
 import { DraftRestoreBanner, DraftCloseDialog } from '../common/DraftUi';
+import { ModalFrame } from '../ui/Modal';
 
 const FEEDBACK_TYPES = [
     { 
@@ -226,7 +227,7 @@ export const FeedbackModal = ({ colab, onClose }) => {
     };
 
     return (
-        <div className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-3 sm:p-5 z-[80] backdrop-blur-xs overflow-y-auto">
+        <ModalFrame className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-3 sm:p-5 z-[80] backdrop-blur-xs overflow-y-auto" onClose={requestClose} closeOnOverlay={false} label="Registrar feedback">
             <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden my-6 border border-subtle animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]">
                 
                 {/* Header do Modal */}
@@ -556,7 +557,7 @@ export const FeedbackModal = ({ colab, onClose }) => {
                 </form>
             </div>
             <DraftCloseDialog {...draft.dialogProps} />
-        </div>
+        </ModalFrame>
     );
 };
 

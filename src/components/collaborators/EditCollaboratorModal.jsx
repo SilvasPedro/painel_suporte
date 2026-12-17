@@ -15,6 +15,7 @@ import { resolveAccessLevel } from '../../services/rbac';
 import { isValidDiscordId } from '../../services/discordDm';
 import { SHIFTS, normalizeShift } from '../../utils/shifts';
 import { BADGES_CATALOG, calculateUserLevel, THIRD_PARTY_SCHEDULE_INFO, LEGACY_BADGE_MAP } from '../../services/userProfile';
+import { ModalFrame } from '../ui/Modal';
 
 const BADGE_ICONS = {
     ThumbsUp,
@@ -142,7 +143,7 @@ export const EditCollaboratorModal = ({ colab, activeSupervisorCount = 0, onClos
     };
 
     return (
-        <div className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-3 sm:p-5 z-[70] backdrop-blur-xs">
+        <ModalFrame className="fixed inset-0 bg-zinc-950/70 flex items-center justify-center p-3 sm:p-5 z-[70] backdrop-blur-xs" onClose={onClose} closeOnOverlay={false} label="Editar colaborador">
             {/* Modal Formatado na Proporção 16:9 Widescreen (Altura Contida na Tela) */}
             <div className="bg-surface rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-4xl lg:max-w-5xl max-h-[90vh] flex flex-col overflow-hidden border border-subtle animate-in fade-in zoom-in-95 duration-150">
                 
@@ -441,7 +442,7 @@ export const EditCollaboratorModal = ({ colab, activeSupervisorCount = 0, onClos
                 </div>
 
             </div>
-        </div>
+        </ModalFrame>
     );
 };
 export default EditCollaboratorModal;

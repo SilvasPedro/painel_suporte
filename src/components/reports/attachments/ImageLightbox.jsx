@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ModalFrame } from '../../ui/Modal';
 import { X, ChevronLeft, ChevronRight, Download, ZoomIn, ZoomOut } from 'lucide-react';
 
 /**
@@ -9,7 +10,6 @@ import { X, ChevronLeft, ChevronRight, Download, ZoomIn, ZoomOut } from 'lucide-
  */
 export default function ImageLightbox({ images = [], index = 0, onClose, onIndexChange }) {
     const [zoomed, setZoomed] = useState(false);
-    const closeRef = useRef(null);
     const current = images[index];
     const hasMany = images.length > 1;
 
@@ -19,33 +19,26 @@ export default function ImageLightbox({ images = [], index = 0, onClose, onIndex
         onIndexChange((index + step + images.length) % images.length);
     };
 
+    // Setas trocam de imagem. Esc, foco e Tab ficam com a ModalFrame (por cima do modal do chamado, só ela reage)
     useEffect(() => {
         if (!current) return undefined;
-        const previous = document.activeElement;
-        closeRef.current?.focus();
         const handle = (e) => {
-            if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
-            else if (e.key === 'ArrowLeft') { e.stopPropagation(); go(-1); }
+            if (e.key === 'ArrowLeft') { e.stopPropagation(); go(-1); }
             else if (e.key === 'ArrowRight') { e.stopPropagation(); go(1); }
         };
-        // fase de captura: o modal do chamado, que também ouve Esc e setas, não recebe estas teclas
+        // fase de captura: o modal do chamado, que também ouve as setas, não recebe estas teclas
         window.addEventListener('keydown', handle, true);
-        return () => {
-            window.removeEventListener('keydown', handle, true);
-            if (previous && typeof previous.focus === 'function') previous.focus();
-        };
+        return () => window.removeEventListener('keydown', handle, true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [current, index, images.length]);
 
     if (!current || typeof document === 'undefined') return null;
 
     return createPortal(
-        <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Imagem ${index + 1} de ${images.length}: ${current.name || 'anexo'}`}
+        <ModalFrame
+            label={`Imagem ${index + 1} de ${images.length}: ${current.name || 'anexo'}`}
             className="fixed inset-0 z-[200] bg-zinc-950/90 backdrop-blur-sm flex flex-col"
-            onClick={onClose}
+            onClose={onClose}
         >
             <div className="flex items-center justify-between gap-3 px-4 py-3 text-white" onClick={(e) => e.stopPropagation()}>
                 <div className="min-w-0">
@@ -62,13 +55,13 @@ export default function ImageLightbox({ images = [], index = 0, onClose, onIndex
                     <a href={current.url} target="_blank" rel="noopener noreferrer" download={current.name || undefined} className="p-2 rounded-xl hover:bg-white/10" aria-label="Abrir ou baixar o original" title="Abrir ou baixar">
                         <Download className="w-5 h-5" />
                     </a>
-                    <button ref={closeRef} type="button" onClick={onClose} className="p-2 rounded-xl hover:bg-white/10 cursor-pointer" aria-label="Fechar (Esc)" title="Fechar (Esc)">
+                    <button data-autofocus type="button" onClick={onClose} className="p-2 rounded-xl hover:bg-white/10 cursor-pointer" aria-label="Fechar (Esc)" title="Fechar (Esc)">
                         <X className="w-5 h-5" />
                     </button>
                 </div>
             </div>
 
-            <div className={`relative flex-1 min-h-0 flex items-center justify-center ${zoomed ? 'overflow-auto' : 'overflow-hidden'} px-4 pb-4`}>
+            <div onClick={onClose} className={`relative flex-1 min-h-0 flex items-center justify-center ${zoomed ? 'overflow-auto' : 'overflow-hidden'} px-4 pb-4`}>
                 {hasMany && (
                     <button type="button" onClick={(e) => { e.stopPropagation(); go(-1); }} className="fixed left-3 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 hover:bg-black/60 text-white cursor-pointer z-10" aria-label="Imagem anterior">
                         <ChevronLeft className="w-6 h-6" />
@@ -87,7 +80,7 @@ export default function ImageLightbox({ images = [], index = 0, onClose, onIndex
                     </button>
                 )}
             </div>
-        </div>,
+        </ModalFrame>,
         document.body
     );
 }

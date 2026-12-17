@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useId } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import {
     X, Check, AlertTriangle, Eye, Copy, ChevronLeft, ChevronRight,
     FileText, Bug, CheckSquare, Monitor, Building, Sparkles, ShieldCheck, Hourglass
@@ -34,6 +34,7 @@ import ActivityFeed from './detail/ActivityFeed';
 import Composer from './detail/Composer';
 import StatusActions from './detail/StatusActions';
 import DetailSidebar from './detail/DetailSidebar';
+import { ModalFrame } from '../ui/Modal';
 
 const CATEGORY_ICON = {
     error_analysis: <Bug className="w-5 h-5 text-rose-500" aria-hidden="true" />,
@@ -71,41 +72,23 @@ export default function ReportDetailModal({
     const [sending, setSending] = useState(false);
     const [copiedSummary, setCopiedSummary] = useState(false);
     const [copiedSolution, setCopiedSolution] = useState(false);
-    const dialogRef = useRef(null);
     const titleId = useId();
 
-    // Atalhos: Esc fecha; setas trocam de chamado, mas nunca enquanto a pessoa digita
+    // Atalhos: setas trocam de chamado, mas nunca enquanto a pessoa digita (Esc e Tab ficam com a ModalFrame)
     useEffect(() => {
         if (!isOpen) return undefined;
         const handleKeyDown = (e) => {
             const tag = e.target?.tagName;
             const typing = FIELD_TAGS.includes(tag) || e.target?.isContentEditable;
-            if (e.key === 'Escape') {
-                onClose();
-            } else if (!typing && !e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft' && hasPrev) {
+            if (!typing && !e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft' && hasPrev) {
                 onNavigate('prev');
             } else if (!typing && !e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowRight' && hasNext) {
                 onNavigate('next');
-            } else if (e.key === 'Tab' && dialogRef.current) {
-                const focusable = dialogRef.current.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])');
-                if (focusable.length === 0) return;
-                const first = focusable[0];
-                const last = focusable[focusable.length - 1];
-                if (e.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) { e.preventDefault(); last.focus(); }
-                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, onClose, hasPrev, hasNext, onNavigate]);
-
-    // Foco no diálogo ao abrir e de volta ao elemento anterior ao fechar
-    useEffect(() => {
-        if (!isOpen) return undefined;
-        const previous = document.activeElement;
-        dialogRef.current?.focus();
-        return () => { if (previous && typeof previous.focus === 'function') previous.focus(); };
-    }, [isOpen]);
+    }, [isOpen, hasPrev, hasNext, onNavigate]);
 
     if (!isOpen || !report) return null;
 
@@ -331,20 +314,10 @@ export default function ReportDetailModal({
     };
 
     // Clicar no fundo escuro fecha (mouse pressionado e solto fora do diálogo)
-    const handleBackdropMouseDown = (e) => {
-        if (e.target === e.currentTarget) onClose();
-    };
-
     return (
-        <div
-            className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center p-2 sm:p-4 z-[85] overflow-y-auto"
-            onMouseDown={handleBackdropMouseDown}
-        >
+        <ModalFrame className="fixed inset-0 bg-zinc-950/80 flex items-center justify-center p-2 sm:p-4 z-[85] overflow-y-auto" onClose={onClose} labelledBy={titleId}>
             <div
-                ref={dialogRef}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={titleId}
+                data-autofocus
                 tabIndex={-1}
                 className="relative bg-surface rounded-3xl shadow-2xl w-full max-w-5xl xl:max-w-6xl overflow-hidden flex flex-col max-h-[92vh] border border-subtle text-primary-hub outline-none animate-in fade-in zoom-in-95 duration-200"
             >
@@ -506,6 +479,6 @@ export default function ReportDetailModal({
                     </div>
                 </div>
             </div>
-        </div>
+        </ModalFrame>
     );
 }

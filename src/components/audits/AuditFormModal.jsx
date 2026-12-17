@@ -12,6 +12,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useFormDraft } from '../../hooks/useFormDraft';
 import { DRAFT_FORMS } from '../../utils/draftStorage';
 import { DraftRestoreBanner, DraftCloseDialog } from '../common/DraftUi';
+import { ModalFrame } from '../ui/Modal';
 
 const CHANNELS = [
     { id: 'Telefone', label: 'Ligação / Voz', icon: Phone },
@@ -75,13 +76,6 @@ function AuditFormModalContent({
         }
     });
     const requestClose = draft.guardClose(onClose);
-
-    // Esc fecha o modal (exceto durante o salvamento; com texto digitado, pede confirmação)
-    useEffect(() => {
-        const onKey = (e) => { if (e.key === 'Escape' && !isSaving && !draft.dialogProps.open) requestClose(); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    });
 
     // Protocolo já auditado? (evita analisar o mesmo atendimento duas vezes)
     // Duas fontes: a lista carregada na tela (resposta imediata) e uma consulta ao servidor pelo protocolo
@@ -244,10 +238,7 @@ function AuditFormModalContent({
     };
 
     return (
-        <div 
-            id="audit-form-modal-backdrop"
-            className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-3 sm:p-6 z-[85] backdrop-blur-xs animate-in fade-in duration-150"
-        >
+        <ModalFrame id="audit-form-modal-backdrop" className="fixed inset-0 bg-zinc-950/75 flex items-center justify-center p-3 sm:p-6 z-[85] backdrop-blur-xs animate-in fade-in duration-150" onClose={() => { if (!isSaving) requestClose(); }} closeOnOverlay={false} label="Nova auditoria de QA">
             <div 
                 id="audit-form-modal-container"
                 className="bg-surface rounded-3xl shadow-2xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[94vh] border border-subtle"
@@ -835,7 +826,7 @@ title={duplicateAudit ? 'Este protocolo já foi auditado' : !colabId ? 'Selecion
                 </div>
             </div>
             <DraftCloseDialog {...draft.dialogProps} />
-        </div>
+        </ModalFrame>
     );
 }
 
