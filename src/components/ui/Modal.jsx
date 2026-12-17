@@ -1,4 +1,5 @@
 import React, { useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
@@ -39,7 +40,7 @@ export const ModalFrame = ({
     const down = useRef(null);
     useDialogBehavior(ref, { onClose, closeOnEsc, lockScroll });
 
-    return (
+    const node = (
         <div
             {...rest}
             ref={ref}
@@ -60,6 +61,8 @@ export const ModalFrame = ({
             {children}
         </div>
     );
+    // Portal no body: sem isso, um ancestral com transform/overflow prende o 'fixed' e o modal fica sob a barra do topo, sem o desfoque cobrindo a tela.
+    return typeof document === 'undefined' ? node : createPortal(node, document.body);
 };
 
 const ModalLayer = ({ onClose, title, description, children, footer, size, className, showCloseButton, closeOnEsc, closeOnOverlay }) => {
@@ -77,7 +80,7 @@ const ModalLayer = ({ onClose, title, description, children, footer, size, class
             aria-label={title ? undefined : 'Janela'}
             aria-describedby={description ? descId : undefined}
             tabIndex={-1}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto outline-none"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto outline-none"
         >
           {/* Backdrop Fosco com Blur */}
           <motion.div
@@ -160,7 +163,8 @@ export const Modal = ({
   showCloseButton = true,
   closeOnEsc = true,
   closeOnOverlay = true,
-}) => (
+}) => {
+    const tree = (
     <AnimatePresence>
       {isOpen && (
         <ModalLayer
@@ -178,6 +182,8 @@ export const Modal = ({
         </ModalLayer>
       )}
     </AnimatePresence>
-);
+    );
+    return typeof document === 'undefined' ? tree : createPortal(tree, document.body);
+};
 
 export default Modal;
