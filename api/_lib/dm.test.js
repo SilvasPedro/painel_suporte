@@ -14,7 +14,11 @@ import {
     cleanBlock,
     buildDmContent,
     processDmRequest,
-    MAX_RECIPIENTS
+    MAX_RECIPIENTS,
+    accessLevelOfDoc,
+    isStaffDoc,
+    isChatStaffDoc,
+    isStaffUser
 } from './dm.js';
 
 const FAKE_TOKEN = 'MTIzNDU2.abcdEF.ghijKLmnop-qrst_uvw';
@@ -761,5 +765,43 @@ describe('processDmRequest: convite da Agenda', () => {
         const { json: res, calls } = await run({ callerDocs: docs, body: { recipients: [{ id: 'ana' }] } });
         expect(res.summary).toMatchObject({ sent: 0, disabled: 1 });
         expect(calls.discord).toHaveLength(0);
+    });
+});
+
+
+describe('nível de acesso da gestão (espelha as regras do Firestore)', () => {
+    it('accessLevel válido vence o cargo', () => {
+        expect(accessLevelOfDoc(fsDoc({ role: 'Gestor', accessLevel: 'apoio' }))).toBe('apoio');
+        expect(accessLevelOfDoc(fsDoc({ role: 'Analista', accessLevel: 'gestor' }))).toBe('gestor');
+    });
+
+    it('sem accessLevel válido deriva do cargo (admin/gestor/diretor, supervisor/noc, apoio)', () => {
+        expect(accessLevelOfDoc(fsDoc({ role: ' Diretor ' }))).toBe('gestor');
+        expect(accessLevelOfDoc(fsDoc({ role: 'NOC' }))).toBe('supervisor');
+        expect(accessLevelOfDoc(fsDoc({ role: 'apoio', accessLevel: 'xyz' }))).toBe('apoio');
+        expect(accessLevelOfDoc(fsDoc({ role: 'Analista N1' }))).toBe('colaborador');
+        expect(accessLevelOfDoc(fsDoc({}))).toBe('colaborador');
+    });
+
+    it('isStaffDoc exige Supervisor/Líder ativo', () => {
+        expect(isStaffDoc(fsDoc({ accessLevel: 'gestor' }))).toBe(true);
+        expect(isStaffDoc(fsDoc({ accessLevel: 'supervisor', active: true }))).toBe(true);
+        expect(isStaffDoc(fsDoc({ accessLevel: 'qualidade' }))).toBe(false);
+        expect(isStaffDoc(fsDoc({ role: 'Gestor', accessLevel: 'colaborador' }))).toBe(false);
+        expect(isStaffDoc(fsDoc({ accessLevel: 'gestor', active: false }))).toBe(false);
+        expect(isStaffDoc(fsDoc({ accessLevel: 'gestor', status: 'Inativo' }))).toBe(false);
+        expect(isChatStaffDoc(fsDoc({ role: 'Gestor de turno' }))).toBe(false);
+    });
+
+    it('isStaffUser aceita admins/{uid} e a conta master, e recusa o resto', async () => {
+        const { fetchImpl } = makeFetch({ key: makeKey('k2'), docs: {
+            'collaborators/u1': { accessLevel: 'colaborador', role: 'Gestor' },
+            'collaborators/u2': { accessLevel: 'colaborador' },
+            'admins/u2': { x: 'y' }
+        } });
+        const ctx = { idToken: 't', projectId: PROJECT, fetchImpl };
+        expect(await isStaffUser({ uid: 'u1', email: '' }, ctx)).toBe(false);
+        expect(await isStaffUser({ uid: 'u2', email: '' }, ctx)).toBe(true);
+        expect(await isStaffUser({ uid: 'u3', email: 'pedrosouzactt@gmail.com' }, ctx)).toBe(true);
     });
 });

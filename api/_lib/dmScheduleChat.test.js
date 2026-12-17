@@ -119,10 +119,11 @@ describe('texto e filtro do aviso', () => {
         expect(text).not.toContain('`');
     });
 
-    it('isChatStaffDoc reconhece gestor e supervisor (nível tem prioridade sobre o cargo)', () => {
+    it('isChatStaffDoc reconhece gestor e supervisor (nível tem prioridade sobre o cargo, que só vale por igualdade)', () => {
         expect(isChatStaffDoc(fsDoc({ role: 'Gestor' }))).toBe(true);
-        expect(isChatStaffDoc(fsDoc({ role: 'Supervisor de Suporte' }))).toBe(true);
-        expect(isChatStaffDoc(fsDoc({ accessLevel: 'lider', role: 'Gestor' }))).toBe(false);
+        expect(isChatStaffDoc(fsDoc({ role: 'Supervisor' }))).toBe(true);
+        expect(isChatStaffDoc(fsDoc({ role: 'Supervisor de Suporte' }))).toBe(false);
+        expect(isChatStaffDoc(fsDoc({ accessLevel: 'apoio', role: 'Gestor' }))).toBe(false);
         expect(isChatStaffDoc(fsDoc({ role: 'Operacional' }))).toBe(false);
     });
 });

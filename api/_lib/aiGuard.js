@@ -4,7 +4,7 @@
  * Antes, qualquer pessoa que conhecesse o endereço podia chamar a IA e gastar o saldo da chave.
  * Agora cada chamada precisa de:
  *  1. login válido (ID token do Firebase, com assinatura verificada);
- *  2. perfil da gestão (mesma regra do Firestore: gestor, supervisor, admin, noc, diretor);
+ *  2. perfil da gestão pelo nível de acesso (accessLevel Supervisor ou Líder, cadastro ativo; mesma regra do Firestore);
  *  3. respeitar o limite de chamadas por minuto de cada usuário;
  *  4. corpo dentro dos tamanhos permitidos (evita enviar textos gigantes para a IA).
  *

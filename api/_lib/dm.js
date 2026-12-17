@@ -21,8 +21,10 @@ export const DEFAULT_APP_URL = 'https://hubdesk-etecc.vercel.app';
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const DISCORD_API = 'https://discord.com/api/v10';
 
-// Espelha as regras do Firestore (isStaffAdmin)
-const STAFF_ROLES = ['admin', 'gestor', 'supervisor', 'noc', 'diretor'];
+// Níveis de acesso (collaborators/{uid}.accessLevel), os mesmos das regras do Firestore
+const ACCESS_LEVELS = ['gestor', 'supervisor', 'apoio', 'colaborador', 'qualidade'];
+// Níveis da gestão (Supervisor = 'gestor' e Líder = 'supervisor' no banco)
+const STAFF_LEVELS = ['gestor', 'supervisor'];
 const MASTER_EMAIL = 'pedrosouzactt@gmail.com';
 
 // Eventos de tarefas/relatórios: status vai ao SOLICITANTE; comentário vai ao SOLICITANTE e ao RESPONSÁVEL.
@@ -212,19 +214,34 @@ export const listFirestoreDocs = async (collection, { idToken, projectId, fetchI
     return docs;
 };
 
-// Gestor ou supervisor (quem acompanha o chat de dúvidas), a partir do cadastro do colaborador
-export const isChatStaffDoc = (doc) => {
-    const level = readString(doc, 'accessLevel').trim().toLowerCase();
+// Nível de acesso do cadastro. Espelha as regras do Firestore (accessLevel/roleFallback):
+// usa o campo accessLevel quando válido; sem ele, deriva do cargo (texto livre, sem diferenciar maiúsculas).
+export const accessLevelOfDoc = (doc) => {
+    const level = readString(doc, 'accessLevel');
+    if (ACCESS_LEVELS.includes(level)) return level;
     const role = readString(doc, 'role').trim().toLowerCase();
-    if (level) return level === 'gestor' || level === 'supervisor';
-    return role.includes('gestor') || role.includes('supervis');
+    if (['admin', 'gestor', 'diretor'].includes(role)) return 'gestor';
+    if (['supervisor', 'noc'].includes(role)) return 'supervisor';
+    if (role === 'apoio') return 'apoio';
+    return 'colaborador';
 };
 
-// A pessoa é da gestão? Mesma regra do Firestore (isStaffAdmin).
+// Cadastro ativo: não está com active=false nem status "Inativo" (mesma regra das regras e do AuthContext)
+export const isActiveColabDoc = (doc) =>
+    readBoolean(doc, 'active') !== false && readString(doc, 'status').trim().toLowerCase() !== 'inativo';
+
+// Gestão ativa (Supervisor ou Líder) pelo nível de acesso, nunca só pelo cargo digitado
+export const isStaffDoc = (doc) => isActiveColabDoc(doc) && STAFF_LEVELS.includes(accessLevelOfDoc(doc));
+
+// Quem acompanha o chat de dúvidas: a gestão ativa
+export const isChatStaffDoc = (doc) => isStaffDoc(doc);
+
+// A pessoa é da gestão? Mesma regra do Firestore (isStaffAdmin): conta master, nível de acesso
+// Supervisor/Líder com cadastro ativo, ou documento em admins/{uid}.
 export const isStaffUser = async ({ uid, email }, ctx) => {
     if (email && email === MASTER_EMAIL) return true;
     const colab = await getFirestoreDoc(`collaborators/${uid}`, ctx).catch(() => null);
-    if (colab && STAFF_ROLES.includes(readString(colab, 'role').trim().toLowerCase())) return true;
+    if (colab && isStaffDoc(colab)) return true;
     const admin = await getFirestoreDoc(`admins/${uid}`, ctx).catch(() => null);
     return Boolean(admin);
 };
@@ -592,7 +609,7 @@ export const processDmRequest = async ({ body, idToken, env = {}, fetchImpl = fe
         }
         const shared = { author: message.authorName || '', content: String(message.content || '') };
         recipients = colabDocs
-            .filter(d => isChatStaffDoc(d) && readBoolean(d, 'active') !== false)
+            .filter(d => isChatStaffDoc(d))
             .map(d => String(d.name || '').split('/').pop())
             .filter(id => isSafeDocId(id) && id !== caller.uid)
             .slice(0, MAX_RECIPIENTS)

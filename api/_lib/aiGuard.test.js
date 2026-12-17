@@ -28,7 +28,7 @@ const makeFetch = (key, docs = {}) => async (url) => {
     if (url.includes('firestore.googleapis.com')) {
         const path = url.split('/documents/')[1];
         return docs[path]
-            ? json(200, { fields: Object.fromEntries(Object.entries(docs[path]).map(([k, v]) => [k, { stringValue: String(v) }])) })
+            ? json(200, { fields: Object.fromEntries(Object.entries(docs[path]).map(([k, v]) => [k, typeof v === 'boolean' ? { booleanValue: v } : { stringValue: String(v) }])) })
             : json(404, {});
     }
     throw new Error(`URL inesperada: ${url}`);
@@ -67,6 +67,43 @@ describe('authorizeAiRequest', () => {
         const result = await authorizeAiRequest({ req: reqWith(signToken(key)), fetchImpl: makeFetch(key, docs), now: NOW });
         expect(result).toMatchObject({ ok: false, status: 403 });
         expect(result.json.error).toBe('sem-permissao');
+    });
+
+    it('o nível de acesso manda: cargo "Gestor" com accessLevel colaborador é recusado', async () => {
+        const docs = { 'collaborators/uid-gestor': { role: 'Gestor', accessLevel: 'colaborador' } };
+        const result = await authorizeAiRequest({ req: reqWith(signToken(key)), fetchImpl: makeFetch(key, docs), now: NOW });
+        expect(result).toMatchObject({ ok: false, status: 403 });
+    });
+
+    it('cargo digitado como "Gestor" não vale quando o nível é Apoio ou Qualidade', async () => {
+        for (const accessLevel of ['apoio', 'qualidade']) {
+            const docs = { 'collaborators/uid-gestor': { role: 'Gestor', accessLevel } };
+            const result = await authorizeAiRequest({ req: reqWith(signToken(key)), fetchImpl: makeFetch(key, docs), now: NOW });
+            expect(result.status).toBe(403);
+        }
+    });
+
+    it('Supervisor e Líder pelo accessLevel são aceitos, mesmo com cargo qualquer', async () => {
+        for (const accessLevel of ['gestor', 'supervisor']) {
+            const docs = { 'collaborators/uid-gestor': { role: 'Analista', accessLevel } };
+            const result = await authorizeAiRequest({ req: reqWith(signToken(key)), fetchImpl: makeFetch(key, docs), now: NOW });
+            expect(result.ok).toBe(true);
+        }
+    });
+
+    it('sem accessLevel válido, o cargo continua valendo (como nas regras), sem diferenciar maiúsculas', async () => {
+        const docs = { 'collaborators/uid-gestor': { role: ' SUPERVISOR ', accessLevel: 'invalido' } };
+        const result = await authorizeAiRequest({ req: reqWith(signToken(key)), fetchImpl: makeFetch(key, docs), now: NOW });
+        expect(result.ok).toBe(true);
+    });
+
+    it('gestão inativa (active false ou status Inativo) é recusada', async () => {
+        const inactive = [{ active: false }, { status: 'Inativo' }];
+        for (const extra of inactive) {
+            const docs = { 'collaborators/uid-gestor': { role: 'Gestor', accessLevel: 'gestor', ...extra } };
+            const result = await authorizeAiRequest({ req: reqWith(signToken(key)), fetchImpl: makeFetch(key, docs), now: NOW });
+            expect(result.status).toBe(403);
+        }
     });
 
     it('sem perfil cadastrado também é recusado', async () => {
