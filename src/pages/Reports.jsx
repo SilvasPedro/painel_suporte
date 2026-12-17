@@ -19,6 +19,7 @@ import TicketDrawer from '../components/reports/TicketDrawer';
 import NewRequestModal from '../components/reports/NewRequestModal';
 import ReportDetailModal from '../components/reports/ReportDetailModal';
 import SafeMarkdown from '../components/reports/SafeMarkdown';
+import MarkdownPreview from '../components/reports/MarkdownPreview';
 import { BorderBeam } from '../components/magicui/BorderBeam';
 import { calculateSlaStatus } from '../utils/ispHelpers';
 import { slaPauseFields } from '../utils/slaPause';
@@ -1725,9 +1726,7 @@ ${report.description || 'Sem descrição'}`;
                                                             {getDisplayTitle(report)}
                                                         </h5>
 
-                                                        <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">
-                                                            {report.description}
-                                                        </p>
+                                                        <MarkdownPreview content={report.description} />
 
                                                         {report.affectedClient === 'Sim' && (
                                                             <div className="px-2 py-1 bg-red-50 text-red-700 border border-red-100 rounded-md text-[10px] font-bold flex items-center gap-1">
